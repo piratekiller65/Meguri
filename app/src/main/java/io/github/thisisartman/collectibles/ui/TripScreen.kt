@@ -49,6 +49,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -150,7 +152,15 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             title = { FirstTip(TipId.TRIP, modifier = Modifier.tourTarget(TourStep.TRIP), lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip)))) { Text(stringResource(R.string.trip_screen)) } },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
             actions = {
-                if (from != null || to != null) IconButton(onClick = { setEnds(null, null); localOnly = false; vm.clearTrip(); alerts.geofences.refreshInBackground() }) {
+                // Clearing the plan can be undone (ergonomics review, finding 9)
+                if (from != null || to != null) IconButton(onClick = {
+                    val was = TripUndo(from, to, localOnly, getOff)
+                    setEnds(null, null); localOnly = false; vm.clearTrip(); alerts.geofences.refreshInBackground()
+                    scope.launch {
+                        val r = snackbar.showSnackbar(context.getString(R.string.trip_cleared), context.getString(R.string.undo), duration = SnackbarDuration.Short)
+                        if (r == SnackbarResult.ActionPerformed) { from = was.from; to = was.to; localOnly = was.localOnly; getOff = was.getOff }
+                    }
+                }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_clear))
                 }
                 IconButton(onClick = { nav.navigate("trip-report") }) {
@@ -184,8 +194,8 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             }
         }
         when {
-            from == null || to == null -> Hint(stringResource(R.string.trip_empty))
-            plan == null -> Hint(stringResource(R.string.trip_no_route))
+            from == null || to == null -> { Hint(stringResource(R.string.trip_empty)); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
+            plan == null -> { Hint(stringResource(R.string.trip_no_route)); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
             else -> {
                 val p = plan
                 val routePts = remember(p) { p.stops.mapNotNull { s -> byId[s.stationId]?.item?.let { i -> i.lat?.let { la -> i.lng?.let { lo -> la to lo } } } } }
@@ -518,4 +528,23 @@ private fun shareTrip(context: Context, p: TripPlan, legs: List<Leg>, byId: Map<
     }.trim()
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     context.startActivity(Intent.createChooser(send, context.getString(R.string.trip_share)))
+}
+
+/** The plan as it was before its clear (X), for Undo. */
+private data class TripUndo(val from: String?, val to: String?, val localOnly: Boolean, val getOff: List<String>)
+
+/** "Stop trip" stays on the page while a trip runs, with or without a plan (ergonomics review, finding 9). */
+@Composable
+private fun StopWhileOn(tripOn: Boolean, until: String, onStop: () -> Unit) {
+    if (!tripOn) return
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider()
+        Text(stringResource(R.string.trip_on_note, until), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = onStop, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp)) {
+            Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.trip_stop_trip))
+        }
+    }
 }
