@@ -611,6 +611,8 @@ fun MoreScreen(
     // Settings as a short list of sections, each its own page (owner's pick B, #71, 2026-11-07). The dialogs and
     // file pickers above stay here, so each section's rows work exactly as before.
     var section by rememberSaveable { mutableStateOf<String?>(null) }
+    // The tour's backup step opens Backup and data (#236)
+    LaunchedEffect(Tour.section) { Tour.section?.let { section = it; Tour.section = null } }
     androidx.activity.compose.BackHandler(enabled = section != null) { section = parentOf(section) }
     val autoWhere = remember(autoTick) { vm.auto.where }
     val autoOn = autoWhere != null
@@ -855,7 +857,7 @@ fun MoreScreen(
                 // Its own choice each time, not the weekly backup's "Include photos" (finding 31)
                 // Each says how its last run went until the next one, and how far it is while it runs (#217)
                 // The first time Backup and data opens: Back up now and Weekly backup (#224)
-                FirstTip(TipId.BACKUP, listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Backup, stringResource(R.string.more_backup), stringResource(R.string.tip_backup)))) {
+                FirstTip(TipId.BACKUP, modifier = Modifier.tourTarget(TourStep.BACKUP), lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Backup, stringResource(R.string.more_backup), stringResource(R.string.tip_backup)))) {
                     JobRow(stringResource(R.string.more_backup), stringResource(R.string.backup_now_sub), DataJob.BACKUP, running, jobResults) { askBackup = true }
                 }
                 SplitSwitchRow(stringResource(R.string.more_auto), autoSub, autoOn, onOpen = { section = S_WEEKLY }) { on ->
@@ -1026,6 +1028,8 @@ fun MoreScreen(
                 MoreRow(stringResource(R.string.help_whats_new), BuildConfig.VERSION_NAME) { whatsNew = true }
                 // The bottom bar's shortcuts, in one line (#223)
                 InfoRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub))
+                // The first-run tour once more (#236), from Nearby
+                MoreRow(stringResource(R.string.tour_again), stringResource(R.string.tour_again_sub)) { Tour.start(); onBack() }
                 // Every first-time tip once more (#224)
                 val tipsDone = stringResource(R.string.tips_again_done)
                 MoreRow(stringResource(R.string.tips_again), stringResource(R.string.tips_again_sub)) {

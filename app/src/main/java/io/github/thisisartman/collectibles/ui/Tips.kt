@@ -99,8 +99,6 @@ class TipLine(val icon: ImageVector, val title: String?, val text: String)
  */
 @Composable
 fun TipBubble(lines: List<TipLine>, onDismiss: () -> Unit, above: Boolean = false) {
-    val ink = MaterialTheme.colorScheme.inverseOnSurface
-    val bg = MaterialTheme.colorScheme.inverseSurface
     val margin = with(LocalDensity.current) { 4.dp.roundToPx() }
     val positioner = remember(above, margin) {
         object : PopupPositionProvider {
@@ -112,22 +110,39 @@ fun TipBubble(lines: List<TipLine>, onDismiss: () -> Unit, above: Boolean = fals
         }
     }
     Popup(popupPositionProvider = positioner, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.padding(horizontal = 4.dp).widthIn(max = 320.dp)) {
-            val caret = @Composable {
-                Canvas(Modifier.padding(start = 20.dp).size(16.dp, 8.dp)) {
-                    val p = if (above) Path().apply { moveTo(0f, 0f); lineTo(size.width / 2, size.height); lineTo(size.width, 0f); close() }
-                    else Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close() }
-                    drawPath(p, bg)
-                }
+        TipBody(lines, if (above) TipCaret.BELOW else TipCaret.ABOVE, 20.dp, onGotIt = onDismiss)
+    }
+}
+
+/** Where a tip's caret points from: above the bubble (target over it), below, or none. */
+enum class TipCaret { ABOVE, BELOW, NONE }
+
+/**
+ * The tip bubble itself (#224), shared by every first-time tip and the tour (#236): the inverse surface, rounded 16 dp,
+ * a caret [caretStart] in from the left, the lines, and Got it on the last line when [onGotIt] is given.
+ */
+@Composable
+fun TipBody(lines: List<TipLine>, caret: TipCaret, caretStart: androidx.compose.ui.unit.Dp, onGotIt: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.inverseOnSurface
+    val bg = MaterialTheme.colorScheme.inverseSurface
+    Column(modifier.padding(horizontal = 4.dp).widthIn(max = 320.dp)) {
+        val tip = @Composable {
+            Canvas(Modifier.padding(start = caretStart).size(16.dp, 8.dp)) {
+                val p = if (caret == TipCaret.BELOW) Path().apply { moveTo(0f, 0f); lineTo(size.width / 2, size.height); lineTo(size.width, 0f); close() }
+                else Path().apply { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height); close() }
+                drawPath(p, bg)
             }
-            if (!above) caret()
-            Surface(color = bg, contentColor = ink, shape = RoundedCornerShape(16.dp), shadowElevation = 6.dp) {
-                Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    lines.forEachIndexed { i, l -> HelpLine(l.icon, l.title, l.text, onGotIt = if (i == lines.lastIndex) onDismiss else null) }
-                }
-            }
-            if (above) caret()
         }
+        if (caret == TipCaret.ABOVE) tip()
+        Surface(color = bg, contentColor = ink, shape = RoundedCornerShape(16.dp), shadowElevation = 6.dp) {
+            Column(
+                Modifier.padding(start = 16.dp, end = if (onGotIt != null) 4.dp else 16.dp, top = 12.dp, bottom = if (onGotIt != null) 2.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                lines.forEachIndexed { i, l -> HelpLine(l.icon, l.title, l.text, onGotIt = if (i == lines.lastIndex) onGotIt else null) }
+            }
+        }
+        if (caret == TipCaret.BELOW) tip()
     }
 }
 
@@ -141,7 +156,7 @@ fun FirstTip(id: String, lines: List<TipLine>, modifier: Modifier = Modifier, ab
     var open by remember { mutableStateOf(false) }
     val log = Tips.log(context)
     LaunchedEffect(id, enabled, log.seen) {
-        if (enabled && id !in log.seen) { kotlinx.coroutines.delay(600); open = Tips.open(context, id) }
+        if (enabled && id !in log.seen && !Tour.running) { kotlinx.coroutines.delay(600); if (!Tour.running) open = Tips.open(context, id) }
     }
     // Leaving the flow with the tip up counts as seen, and frees the way for the next tip
     val isOpen by androidx.compose.runtime.rememberUpdatedState(open)

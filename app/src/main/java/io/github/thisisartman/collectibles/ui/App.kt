@@ -408,5 +408,21 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 )
             }
         }
+        // The first-run tour (#236): offered once after the setup, then step by step over the real screens
+        if (!whatsNew) TourOffer()
+        TourOverlay(onScreen = { s ->
+            showLog = false
+            when (s) {
+                TourScreen.NEARBY -> nav.popBackStack(NEARBY, inclusive = false)
+                TourScreen.PLACE -> {
+                    nav.popBackStack(NEARBY, inclusive = false)
+                    Places.group(vm.rows.value).minByOrNull { vm.distanceTo(it.anchor) ?: Double.MAX_VALUE }
+                        ?.let { nav.openPlace(it.id, open = it.anchor.item.id) }
+                }
+                TourScreen.BOOK -> nav.openBook()
+                TourScreen.TRIP -> nav.navigate("trip") { popUpTo(NEARBY); launchSingleTop = true }
+                TourScreen.BACKUP -> { Tour.section = "data"; nav.navigate(MORE) { popUpTo(NEARBY); launchSingleTop = true } }
+            }
+        })
     } }
 }

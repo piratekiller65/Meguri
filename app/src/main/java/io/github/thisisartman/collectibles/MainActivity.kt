@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A restored activity must not act on its old intent a second time
         if (savedInstanceState == null) request.value = AppRequest.from(intent, InternalToken.get(this))
+        if (savedInstanceState == null) startTourForRecording(intent)
         setContent { CollectiblesTheme { App(request.value, onRequestHandled = { request.value = null }) } }
     }
 
@@ -51,6 +52,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         AppRequest.from(intent, InternalToken.get(this))?.let { request.value = it }
+        startTourForRecording(intent)
+    }
+
+    /**
+     * Dev builds only: adb shell am start -n io.github.thisisartman.collectibles.dev/io.github.thisisartman.collectibles.MainActivity --ez tour true
+     * starts the first-run tour at once, for recording it (#236).
+     */
+    private fun startTourForRecording(intent: Intent?) {
+        if (BuildConfig.APPLICATION_ID.endsWith(".dev") && intent?.getBooleanExtra("tour", false) == true) io.github.thisisartman.collectibles.ui.Tour.start()
     }
 
     companion object {

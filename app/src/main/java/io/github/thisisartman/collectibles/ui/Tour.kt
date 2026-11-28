@@ -1,0 +1,308 @@
+package io.github.thisisartman.collectibles.ui
+
+import android.content.Context
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import io.github.thisisartman.collectibles.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** The screen a tour step stands on (#236). */
+enum class TourScreen { NEARBY, PLACE, BOOK, TRIP, BACKUP }
+
+/** The first-run tour's steps (#236), in order, each on a real screen and pointing at a real control. */
+enum class TourStep(val screen: TourScreen, val title: Int, val text: Int) {
+    NEARBY(TourScreen.NEARBY, R.string.tour_nearby_title, R.string.tour_nearby),
+    PLACE(TourScreen.PLACE, R.string.tour_place_title, R.string.tour_place),
+    HOLD(TourScreen.NEARBY, R.string.tour_hold_title, R.string.tour_hold),
+    PLUS(TourScreen.NEARBY, R.string.tour_plus_title, R.string.tour_plus),
+    PHOTO(TourScreen.PLACE, R.string.tour_photo_title, R.string.tour_photo),
+    BOOK(TourScreen.BOOK, R.string.tour_book_title, R.string.tour_book),
+    TRIP(TourScreen.TRIP, R.string.tour_trip_title, R.string.tour_trip),
+    BACKUP(TourScreen.BACKUP, R.string.tour_backup_title, R.string.tour_backup),
+}
+
+private fun TourStep.icon(): ImageVector = when (this) {
+    TourStep.NEARBY -> Icons.Outlined.LocationOn
+    TourStep.PLACE -> Icons.Outlined.Place
+    TourStep.HOLD -> Icons.Filled.TouchApp
+    TourStep.PLUS -> Icons.Filled.Add
+    TourStep.PHOTO -> Icons.Outlined.AddAPhoto
+    TourStep.BOOK -> Icons.Outlined.CollectionsBookmark
+    TourStep.TRIP -> Icons.Outlined.Route
+    TourStep.BACKUP -> Icons.Outlined.Backup
+}
+
+/** The tour's moves (#236). Pure, so it is unit tested. -1 is "not running". */
+object TourFlow {
+    val steps = TourStep.entries
+
+    /** Next from the last step ends the tour. */
+    fun next(index: Int): Int = if (index + 1 >= steps.size) -1 else index + 1
+
+    /** Back from the first step stays on it. */
+    fun back(index: Int): Int = (index - 1).coerceAtLeast(0)
+
+    /** Offered once, after the setup, and only while it has never been taken or skipped. */
+    fun shouldOffer(done: Boolean, offered: Boolean): Boolean = !done && !offered
+}
+
+/** The tour's state: whether it has been seen (taken or skipped), and the step showing now. */
+object Tour {
+    private const val PREFS = "tour"
+    private val doneState = mutableStateOf<Boolean?>(null)
+    /** The step showing, -1 when the tour is not running. */
+    var index by mutableIntStateOf(-1)
+        private set
+    /** "Take a quick tour?" is waiting to be asked, after the setup. */
+    var offerPending by mutableStateOf(false)
+        private set
+    /** Each step's control, in root coordinates, registered by [tourTarget] as it is laid out. */
+    internal val targets = mutableStateMapOf<TourStep, Rect>()
+    /** A tile for the hold step's demonstration fan, the first one laid out. */
+    internal var demo: DemoTile? = null
+    /** Settings opens on this section for the backup step; read once. */
+    var section by mutableStateOf<String?>(null)
+
+    val running: Boolean get() = index >= 0
+    val step: TourStep? get() = TourFlow.steps.getOrNull(index)
+
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun done(c: Context): Boolean = doneState.value ?: prefs(c).getBoolean("done", false).also { doneState.value = it }
+
+    private fun markDone(c: Context) { prefs(c).edit().putBoolean("done", true).apply(); doneState.value = true }
+
+    /** The setup has just finished: offer the tour, once. */
+    fun offerAfterSetup(c: Context) {
+        if (TourFlow.shouldOffer(done(c), prefs(c).getBoolean("offered", false))) {
+            prefs(c).edit().putBoolean("offered", true).apply()
+            offerPending = true
+        }
+    }
+
+    fun start() { offerPending = false; demo = null; index = 0 }
+    fun next(c: Context) { index = TourFlow.next(index); if (index < 0) markDone(c) }
+    fun back() { index = TourFlow.back(index) }
+    /** Skip tour, from the offer or any step: done, and not offered again. */
+    fun skip(c: Context) { offerPending = false; index = -1; markDone(c) }
+}
+
+/** A tile the hold step fans out over, without collecting anything. */
+internal class DemoTile(val ring: () -> Rect?, val items: List<QuickItem>, val mark: @Composable () -> Unit)
+
+/** Marks the control a tour step points at; its bounds are kept as it is laid out. */
+fun Modifier.tourTarget(step: TourStep): Modifier = this.onGloballyPositioned { Tour.targets[step] = it.boundsInRoot() }
+
+/** Where the tour's bubble goes, and which way its caret points. Pure, so it is unit tested. */
+object TourLayout {
+    /**
+     * Under the [target] when the bubble fits between it and [bottom] (the top of the tour's bar), else over it;
+     * centred on the target and kept [margin] inside the sides. With no target, centred on the screen. The caret's
+     * x is the target's centre, from the bubble's left.
+     */
+    fun place(target: Rect?, bubble: Size, screenW: Float, bottom: Float, margin: Float, gap: Float): Triple<Offset, TipCaret, Float> {
+        if (target == null) return Triple(Offset((screenW - bubble.width) / 2, (bottom - bubble.height) / 2), TipCaret.NONE, 0f)
+        val x = (target.center.x - bubble.width / 2).coerceIn(margin, (screenW - bubble.width - margin).coerceAtLeast(margin))
+        val below = target.bottom + gap + bubble.height <= bottom
+        val y = if (below) target.bottom + gap else (target.top - gap - bubble.height).coerceAtLeast(0f)
+        return Triple(Offset(x, y), if (below) TipCaret.ABOVE else TipCaret.BELOW, target.center.x - x)
+    }
+}
+
+/** "Take a quick tour?" after the setup (#236): Start tour or Skip tour. */
+@Composable
+fun TourOffer() {
+    val c = LocalContext.current
+    if (!Tour.offerPending) return
+    AlertDialog(
+        onDismissRequest = { Tour.skip(c) },
+        icon = { Icon(Icons.Filled.TouchApp, contentDescription = null) },
+        title = { Text(stringResource(R.string.tour_offer_title)) },
+        text = { Text(stringResource(R.string.tour_offer_text)) },
+        confirmButton = { Button(onClick = { Tour.start() }) { Text(stringResource(R.string.tour_start)) } },
+        dismissButton = { TextButton(onClick = { Tour.skip(c) }) { Text(stringResource(R.string.tour_skip)) } },
+    )
+}
+
+/**
+ * The tour over the real screens (#236): dims everything but the step's control, the shared tip bubble pointing at it,
+ * and the bar pinned at the bottom with the step dots, Back, Next and Skip tour. It takes every touch, so nothing on
+ * the screens below changes; the hold step shows the fan of Collect buttons without collecting. [onScreen] opens a
+ * step's screen.
+ */
+@Composable
+fun TourOverlay(onScreen: (TourScreen) -> Unit) {
+    val step = Tour.step ?: return
+    val c = LocalContext.current
+    val density = LocalDensity.current
+    val fan = LocalQuickFan.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var barTop by remember { mutableStateOf(Float.MAX_VALUE) }
+    LaunchedEffect(step) { onScreen(step.screen) }
+    // The hold step: the first tile's fan opens and the buttons light up in turn; nothing is collected
+    LaunchedEffect(step) {
+        if (step != TourStep.HOLD || fan == null) return@LaunchedEffect
+        delay(700)
+        val d = Tour.demo ?: return@LaunchedEffect
+        val ring = d.ring() ?: return@LaunchedEffect
+        val open = FanOpen(ring, d.items, onCollect = {}, mark = d.mark)
+        fan.hovered = -1
+        fan.open = open
+        try {
+            coroutineScopeLaunchAll(fan)
+            var i = 0
+            while (true) { delay(1100); fan.hovered = i % d.items.size.coerceAtLeast(1); i++ }
+        } finally {
+            if (fan.open === open) { fan.open = null; fan.hovered = -1 }
+        }
+    }
+    val target = (if (step == TourStep.HOLD) Tour.demo?.ring?.invoke() else Tour.targets[step])?.translate(-origin)
+    val stepText = stringResource(R.string.tour_step, Tour.index + 1, TourFlow.steps.size)
+    val title = stringResource(step.title)
+    val text = stringResource(step.text)
+    Box(
+        Modifier.fillMaxSize()
+            .onGloballyPositioned { origin = it.positionInRoot(); size = it.size }
+            // Takes every touch: the tour never changes what is on the screens below
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .semantics { paneTitle = stepText },
+    ) {
+        // Dim around the step's control (the hold step's fan dims by itself)
+        if (step != TourStep.HOLD) Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            drawRect(Color.Black.copy(alpha = 0.5f))
+            target?.let { r ->
+                val pad = 8.dp.toPx()
+                drawRoundRect(Color.Black, Offset(r.left - pad, r.top - pad), Size(r.width + 2 * pad, r.height + 2 * pad), CornerRadius(16.dp.toPx()), blendMode = BlendMode.Clear)
+            }
+        }
+        // The bubble, the same as every first-time tip, with its caret at the control
+        val margin = with(density) { 8.dp.toPx() }
+        val gap = with(density) { 12.dp.toPx() }
+        var bubble by remember(step) { mutableStateOf(Size.Zero) }
+        val (at, caret, caretX) = TourLayout.place(target, bubble, size.width.toFloat(), barTop.coerceAtMost(size.height.toFloat()), margin, gap)
+        TipBody(
+            listOf(TipLine(step.icon(), title, text)), caret,
+            caretStart = with(density) { (caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(12.dp.toPx()).toDp() },
+            modifier = Modifier
+                .layout { m, cs ->
+                    val p = m.measure(cs.copy(minWidth = 0, minHeight = 0))
+                    bubble = Size(p.width.toFloat(), p.height.toFloat())
+                    layout(cs.maxWidth, cs.maxHeight) { p.place(at.x.toInt(), at.y.toInt()) }
+                }
+                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; contentDescription = "$stepText. $title. $text" },
+        )
+        // Pinned at the bottom: step dots, Back, Next (Done on the last), Skip tour
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 8.dp,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .onGloballyPositioned { barTop = it.positionInRoot().y - origin.y },
+        ) {
+            Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics(mergeDescendants = true) { contentDescription = stepText },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TourFlow.steps.forEachIndexed { i, _ ->
+                        Box(
+                            Modifier.padding(horizontal = 4.dp).size(if (i == Tour.index) 10.dp else 8.dp)
+                                .background(if (i == Tour.index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { Tour.skip(c); onScreen(TourScreen.NEARBY) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.tour_skip)) }
+                    Spacer(Modifier.weight(1f))
+                    if (Tour.index > 0) TextButton(onClick = { Tour.back() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.tour_back))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    val last = Tour.index == TourFlow.steps.lastIndex
+                    Button(onClick = { Tour.next(c); if (last) onScreen(TourScreen.NEARBY) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(if (last) R.string.tour_done else R.string.tour_next))
+                        Spacer(Modifier.width(6.dp))
+                        Icon(if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Springs every fan button out, one after another, as a hold does. */
+private suspend fun coroutineScopeLaunchAll(fan: QuickFanState) = kotlinx.coroutines.coroutineScope {
+    fan.progress.forEachIndexed { i, p ->
+        launch { p.snapTo(0f); delay(i * 30L); p.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)) }
+    }
+}

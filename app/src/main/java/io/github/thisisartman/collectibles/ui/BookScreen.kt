@@ -88,8 +88,8 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         ) {
             // The first open of My book: the rings, and that a hold on My book opens Settings (#224)
             FirstTip(
-                TipId.BOOK,
-                listOf(
+                TipId.BOOK, modifier = Modifier.tourTarget(TourStep.BOOK),
+                lines = listOf(
                     TipLine(androidx.compose.material.icons.Icons.Outlined.DonutLarge, null, stringResource(R.string.tip_book_rings)),
                     TipLine(androidx.compose.material.icons.Icons.Filled.TouchApp, null, stringResource(R.string.tip_book_hold)),
                 ),

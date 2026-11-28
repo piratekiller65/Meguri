@@ -88,7 +88,7 @@ fun RowScope.PlusItem(label: String, icon: ImageVector, onClick: () -> Unit, onH
     val haptic = LocalHapticFeedback.current
     Box(Modifier.weight(1f).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.size(56.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+            Modifier.tourTarget(TourStep.PLUS).size(56.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
                 .combinedClickable(
                     role = Role.Button, onClickLabel = label,
                     onClick = onClick,

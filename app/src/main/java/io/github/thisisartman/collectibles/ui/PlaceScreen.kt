@@ -270,10 +270,10 @@ private fun PlaceActions(
     val ekitagLabel = stringResource(R.string.type_ekitag)
     val name = t.item.displayName(ja)
     FlowRow(
-        Modifier.fillMaxWidth().padding(12.dp),
+        Modifier.fillMaxWidth().tourTarget(TourStep.PLACE).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).tourTarget(TourStep.PHOTO)) {
             InkOutlinedButton(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_add_photo), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))

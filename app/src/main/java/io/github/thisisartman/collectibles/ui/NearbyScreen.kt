@@ -268,7 +268,11 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     // it stayed fully up from the picker)
     var wasOnboarding by remember { mutableStateOf(inOnboarding) }
     LaunchedEffect(inOnboarding) {
-        if (wasOnboarding && !inOnboarding) runCatching { sheet.bottomSheetState.partialExpand() }
+        if (wasOnboarding && !inOnboarding) {
+            runCatching { sheet.bottomSheetState.partialExpand() }
+            // The setup is done: offer the first-run tour, once (#236)
+            Tour.offerAfterSetup(ctx)
+        }
         wasOnboarding = inOnboarding
     }
     val sheetDown = sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.PartiallyExpanded
@@ -283,7 +287,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     LaunchedEffect(inOnboarding, loadedRows != null) {
         if (!inOnboarding && loadedRows != null && !NearbyPrefs.helpSeen(ctx)) { kotlinx.coroutines.delay(600); helpOpen = true }
     }
-    val helpShown = helpOpen && !dropdownShown && !inOnboarding && switchPx > 0
+    val helpShown = helpOpen && !dropdownShown && !inOnboarding && switchPx > 0 && !Tour.running && !Tour.offerPending
     val closeHelp = { helpOpen = false; NearbyPrefs.setHelpSeen(ctx) }
     BottomSheetScaffold(
         scaffoldState = sheet,
@@ -350,7 +354,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                 }
                 // The switch with names and counts takes the full width above the sort row (Settings › Appearance)
                 if (!searching && names) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { switchPx = it.height }) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
                         ViewSwitch(
                             view, names = true,
                             places = if (loadedRows == null) null else places.size,
@@ -371,7 +375,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 2,
                         ) else if (!names) {
-                            Box(Modifier.padding(start = 4.dp).onSizeChanged { switchPx = it.height }) {
+                            Box(Modifier.padding(start = 4.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
                                 ViewSwitch(view, names = false, places = null, collectibles = null, onPick = pickView)
                                 if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
                             }
@@ -856,6 +860,10 @@ internal fun TileFrame(
     }
     // The ring's bounds: the hold's fan centres on it, not on the tile with its name (#227)
     val ring = remember { RingBounds() }
+    // The tour's hold step fans out over the first tile it finds, without collecting (#236)
+    if (Tour.running && onCollect != null && quick.isNotEmpty()) androidx.compose.runtime.SideEffect {
+        if (Tour.demo?.ring?.invoke() == null) Tour.demo = DemoTile(ring.get, quick, mark)
+    }
     Column(
         // A tap opens; a hold opens the fan of Collect buttons round the ring, chosen by dragging (#227)
         Modifier
