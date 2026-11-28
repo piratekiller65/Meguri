@@ -253,7 +253,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val topLevel = route == null || route in setOf(NEARBY, BOOK)
 
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalPhoto provides photo, LocalCustomTypes provides customTypes.associateBy { it.id }) {
+    // The hold-and-drag fan of Collect buttons draws over every page, the bottom bar too (#227)
+    CompositionLocalProvider(LocalPhoto provides photo, LocalCustomTypes provides customTypes.associateBy { it.id }) { QuickFanHost {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
@@ -406,5 +407,5 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 )
             }
         }
-    }
+    } }
 }

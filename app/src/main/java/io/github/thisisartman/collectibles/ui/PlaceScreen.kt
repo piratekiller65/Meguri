@@ -59,6 +59,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -305,20 +308,34 @@ private fun ThingsAndCard(
 ) {
     val centres = remember { mutableStateMapOf<String, Float>() }
     var cardLeft by remember { mutableFloatStateOf(0f) }
+    // Press and hold a tile for Collect, as on Nearby (#227)
+    val quickCollect = rememberQuickCollect(vm)
+    val ja = isJapanese()
     Column {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             things.forEach { t ->
                 val selected = open == t.item.id
+                val ring = remember { RingBounds() }
+                val ctx = LocalContext.current
+                val quick = quickItems(listOf(t)) { it.item.displayName(ja) }
+                val mark: @Composable () -> Unit = { SectorRing(listOf(t), 56.dp) }
                 Column(
                     Modifier.width(100.dp).clip(RoundedCornerShape(16.dp))
                         .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable { onToggle(t.item.id) }
-                        .semantics(mergeDescendants = true) { this.selected = selected }
+                        .tileGestures(onTap = { onToggle(t.item.id) }, items = quick, onCollect = quickCollect, ring = ring.get, mark = mark)
+                        .semantics(mergeDescendants = true) {
+                            this.selected = selected
+                            role = androidx.compose.ui.semantics.Role.Tab
+                            onClick { onToggle(t.item.id); true }
+                            if (!t.collected) customActions = listOf(
+                                androidx.compose.ui.semantics.CustomAccessibilityAction(ctx.getString(R.string.quick_collect_action, t.item.displayName(ja))) { quickCollect(quick.first()); true },
+                            )
+                        }
                         .onGloballyPositioned { c -> c.boundsInRoot().let { centres[t.item.id] = it.left + it.width / 2 } }
                         .padding(vertical = 8.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    SectorRing(listOf(t), 56.dp)
+                    Box(ring.modifier) { mark() }
                     Spacer(Modifier.height(4.dp))
                     Text(kindName(t.item), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(

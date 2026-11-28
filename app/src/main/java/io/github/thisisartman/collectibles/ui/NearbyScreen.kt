@@ -42,6 +42,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -843,32 +844,32 @@ internal fun RoundTile(
 
 /** A round tile's frame, shared by items and places: the mark, then the name on two lines and the distance. */
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun TileFrame(
     size: Dp, name: String, distance: String?, faded: Boolean, onOpen: () -> Unit,
     quick: List<QuickItem> = emptyList(), onCollect: ((QuickItem) -> Unit)? = null,
     mark: @Composable () -> Unit,
 ) {
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    var quickOpen by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     // The same Collect buttons as TalkBack custom actions on the tile (#227)
     val actions = if (onCollect == null) emptyList() else quick.filter { !it.row.collected }.map { q ->
         androidx.compose.ui.semantics.CustomAccessibilityAction(ctx.getString(R.string.quick_collect_action, ctx.getString(q.label).let { if (quick.size == 1) q.name else it })) { onCollect(q); true }
     }
+    // The ring's bounds: the hold's fan centres on it, not on the tile with its name (#227)
+    val ring = remember { RingBounds() }
     Column(
-        // Faded when you found nothing there
+        // A tap opens; a hold opens the fan of Collect buttons round the ring, chosen by dragging (#227)
         Modifier
-            .combinedClickable(
-                onClick = onOpen,
-                onLongClick = if (quick.isEmpty() || onCollect == null) null else ({ haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); quickOpen = true }),
-            )
-            .semantics { if (actions.isNotEmpty()) customActions = actions }
+            .tileGestures(onTap = onOpen, items = quick, onCollect = onCollect, ring = ring.get, mark = mark)
+            .semantics(mergeDescendants = true) {
+                role = androidx.compose.ui.semantics.Role.Button
+                onClick { onOpen(); true }
+                if (actions.isNotEmpty()) customActions = actions
+            }
+            // Faded when you found nothing there
             .padding(vertical = 6.dp, horizontal = 2.dp).alpha(if (faded) 0.45f else 1f),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (quickOpen && onCollect != null) QuickCollectPopup(quick, onCollect = { quickOpen = false; onCollect(it) }, onDismiss = { quickOpen = false })
-        mark()
+        Box(ring.modifier) { mark() }
         Spacer(Modifier.height(4.dp))
         Text(
             // Always two lines tall, so every tile in a row is the same height and distances line up
