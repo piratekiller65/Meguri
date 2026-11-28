@@ -49,7 +49,7 @@ class HoldAction(val label: String, val run: () -> Unit)
 @Composable
 fun RowScope.BarItem(
     selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
-    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(),
+    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
@@ -59,6 +59,7 @@ fun RowScope.BarItem(
         // Never fillMaxHeight: NavigationBar's row has only a minimum height, so that made the bar take the whole screen
         // (Poco, 2026-11-29: the bar sat mid-screen over a blank page, as in 2026-11-06)
         Modifier.weight(1f).align(Alignment.CenterVertically).heightIn(min = 64.dp)
+            .then(if (tour != null) Modifier.tourTarget(tour) else Modifier)
             .combinedClickable(
                 interactionSource = source, indication = null, role = Role.Tab,
                 onClick = onClick,

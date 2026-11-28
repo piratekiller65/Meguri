@@ -288,6 +288,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                             onClick = { showLog = false; nav.openTab(BOOK) },
                             onHold = { if (here == BOOK) settings() else { showLog = false; nav.openTab(BOOK) } },
                             actions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings)),
+                            tour = TourStep.BOOK,
                         )
                     }
                 }

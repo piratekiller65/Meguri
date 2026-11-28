@@ -860,9 +860,10 @@ internal fun TileFrame(
     }
     // The ring's bounds: the hold's fan centres on it, not on the tile with its name (#227)
     val ring = remember { RingBounds() }
-    // The tour's hold step fans out over the first tile it finds, without collecting (#236)
-    if (Tour.running && onCollect != null && quick.isNotEmpty()) androidx.compose.runtime.SideEffect {
-        if (Tour.demo?.ring?.invoke() == null) Tour.demo = DemoTile(ring.get, quick, mark)
+    // The tour's hold step fans out over a tile on screen, without collecting (#236)
+    if (onCollect != null && quick.isNotEmpty()) {
+        val demo = remember(quick) { DemoTile(ring.get, quick, mark) }
+        androidx.compose.runtime.DisposableEffect(demo) { Tour.demoTiles += demo; onDispose { Tour.demoTiles -= demo } }
     }
     Column(
         // A tap opens; a hold opens the fan of Collect buttons round the ring, chosen by dragging (#227)

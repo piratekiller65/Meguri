@@ -124,6 +124,8 @@ class QuickFanState {
     internal var radius = 0f
     internal var buttonPx = 0f
     internal var band = 0f
+    /** Off while the tour's preview fan is open: the tour dims the screen itself, so its tip stays readable. */
+    internal var dim by mutableStateOf(true)
 
     internal fun centre(o: FanOpen): Offset = Radial.centreOf(o.ring, origin)
 
@@ -163,7 +165,7 @@ fun QuickFanHost(content: @Composable () -> Unit) {
         val angles = fan.angles(o)
         val dim = fan.progress.first().value.coerceIn(0f, 1f)
         // The rest of the screen dims to 40 % while the fan is open; the finger is still down, so nothing here takes touches
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f * dim)))
+        if (fan.dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f * dim)))
         // The held ring stays bright, redrawn exactly over the real one
         Box(Modifier.placedAt(c.x, c.y, Offset.Zero)) { o.mark() }
         val w = fan.size.width.toFloat()
@@ -336,7 +338,8 @@ private fun Modifier.labelAt(button: Offset, buttonR: Float, deg: Double, gap: F
 
 /** Keeps a ring's bounds in root coordinates as it is laid out, for [tileGestures]: put [modifier] on the ring. */
 class RingBounds {
-    private var bounds: Rect? = null
-    val get: () -> Rect? = { bounds }
-    val modifier: Modifier = Modifier.onGloballyPositioned { bounds = it.boundsInRoot() }
+    private var coords: androidx.compose.ui.layout.LayoutCoordinates? = null
+    /** Null once the ring has left the screen (scrolled away, another page): never a stale place. */
+    val get: () -> Rect? = { coords?.takeIf { it.isAttached }?.boundsInRoot()?.takeIf { it.width > 0f && it.height > 0f } }
+    val modifier: Modifier = Modifier.onGloballyPositioned { coords = it }
 }

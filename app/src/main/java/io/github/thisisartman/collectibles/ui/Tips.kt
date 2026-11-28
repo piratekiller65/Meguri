@@ -122,7 +122,10 @@ enum class TipCaret { ABOVE, BELOW, NONE }
  * a caret [caretStart] in from the left, the lines, and Got it on the last line when [onGotIt] is given.
  */
 @Composable
-fun TipBody(lines: List<TipLine>, caret: TipCaret, caretStart: androidx.compose.ui.unit.Dp, onGotIt: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+fun TipBody(
+    lines: List<TipLine>, caret: TipCaret, caretStart: androidx.compose.ui.unit.Dp, onGotIt: (() -> Unit)? = null, modifier: Modifier = Modifier,
+    footer: (@Composable () -> Unit)? = null,
+) {
     val ink = MaterialTheme.colorScheme.inverseOnSurface
     val bg = MaterialTheme.colorScheme.inverseSurface
     Column(modifier.padding(horizontal = 4.dp).widthIn(max = 320.dp)) {
@@ -140,6 +143,7 @@ fun TipBody(lines: List<TipLine>, caret: TipCaret, caretStart: androidx.compose.
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 lines.forEachIndexed { i, l -> HelpLine(l.icon, l.title, l.text, onGotIt = if (i == lines.lastIndex) onGotIt else null) }
+                footer?.invoke()
             }
         }
         if (caret == TipCaret.BELOW) tip()

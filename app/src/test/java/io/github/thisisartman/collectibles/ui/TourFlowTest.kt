@@ -51,4 +51,19 @@ class TourFlowTest {
         assertEquals(Offset(240f, 850f), at)
         assertEquals(TipCaret.NONE, caret)
     }
+
+    @Test fun `the hold step picks a tile on screen with two or more things, highest then leftmost`() {
+        val tiles = listOf(
+            Rect(20f, 1500f, 220f, 1700f) to 1,
+            Rect(260f, 1500f, 460f, 1700f) to 3,
+            Rect(500f, 1300f, 700f, 1500f) to 2,
+            // Off the bottom of the screen, under the status bar: never
+            Rect(20f, 2300f, 220f, 2500f) to 3,
+            Rect(20f, 10f, 220f, 210f) to 3,
+        )
+        assertEquals(2, pickDemo(tiles, 1080f, 2400f, 96f))
+        // None with two or more on screen: the highest of the rest
+        assertEquals(0, pickDemo(listOf(Rect(20f, 1500f, 220f, 1700f) to 1, Rect(20f, 2300f, 220f, 2500f) to 3), 1080f, 2400f, 96f))
+        assertEquals(-1, pickDemo(emptyList(), 1080f, 2400f, 96f))
+    }
 }
