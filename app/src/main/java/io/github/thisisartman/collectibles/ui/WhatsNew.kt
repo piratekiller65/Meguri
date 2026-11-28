@@ -41,6 +41,8 @@ object WhatsNew {
                 "Stamp photos crop to their shape: circle or square" to "スタンプの写真は形に合わせて切り抜き：円または四角",
                 "Photo editor: Circle, Square or Free, and an Edit button on the photo" to "写真の編集：円・四角・自由、写真の上に編集ボタン",
                 "Update from inside the app (Help and about)" to "アプリ内でアップデート（ヘルプと情報）",
+                "Add from a backup: merge another phone's collection, pick what to keep" to "バックアップから追加：別のスマホのコレクションを統合、残す方を選べます",
+                "Shared photos get a suggested place from the text on them" to "共有した写真は、写っている文字から行き先を提案",
             ),
         ),
         Section(

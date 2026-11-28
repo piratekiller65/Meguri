@@ -18,11 +18,15 @@ Meguri is now available for public testing. The era of suffering begins.
 - Edit sits right on the photo now, next to full screen. No digging.
 - Meguri updates itself. It checks the download really is Meguri before Android installs it. Obtainium fans, the README has you covered.
 - A bad week can no longer overwrite your best backup with a nearly empty one. Accidents happen; disappearing collections shouldn't.
+- Two phones, one collection. Add from a backup merges the other phone in, and where they disagree, you pick what stays.
+- Share a pile of stamp photos and Meguri reads the station names on them and suggests where each one goes. If it can't read one, it leaves it for you. No guessing.
 
 ### Everything in this release
 - Added `Location updates` in `Settings › Alerts`: `Low power` (every 20 s to 2 min, the default) or `High priority` (every 5 s, for trips), each saying what it costs (#218)
 - Added in-app updates: `Update` downloads the release, checks its size, SHA-256, package and signing certificate, then opens Android's installer; the update check is on for new installs (#222)
 - Added an Obtainium section to the README (#222)
+- Added `Add from a backup` in `Settings › Backup and data`: merges a backup into this phone without removing anything; where both sides differ, `Pick what to keep` shows `This phone` and `Backup` side by side, with `Keep all from this phone` and `Keep all from the backup` (#209)
+- Added suggestions when sharing photos into Meguri: each photo's text is read on the phone and matched to a station, card or place already in Meguri; anything unclear stays unsorted (#206)
 - Added `Circle`, `Square` and `Free` to the photo editor; in Circle and Square the frame stays fixed and the photo moves and zooms under it, and a cropped stamp opens in its own shape (#221)
 - Added an `Edit` button on the photo in the photo sheet, next to full screen (#221)
 - Added credits in `About`: Image Toolbox, Cashew and KashCal, as inspiration
@@ -35,6 +39,7 @@ Meguri is now available for public testing. The era of suffering begins.
 - Fixed backup and region files being able to name paths outside Meguri's folders, and capped the size of files Meguri unpacks
 - Fixed other apps being able to start Meguri's internal actions
 - Fixed alert areas being refreshed twice at once
+- Fixed `finds.csv` in backups still writing the old "had before" column, `lines.csv` dropping the operator, and regions showing as installed after a restore removed their items (#209)
 
 ## [0.7.1] - 2026-11-28
 
