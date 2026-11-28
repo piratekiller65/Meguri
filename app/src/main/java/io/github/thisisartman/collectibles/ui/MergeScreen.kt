@@ -214,11 +214,17 @@ private fun Side(
                             listOfNotNull(item.hoursText?.takeIf { it.isNotBlank() }, item.closedDays?.takeIf { it.isNotBlank() }).joinToString("\n"),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis,
                         )
-                        MergeField.NONE_HERE -> Text(
-                            if (side == MergePick.PHONE) stringResource(noneHereLabel(item.type))
-                            else c.backupFirstFind?.let { stringResource(R.string.merge_found_on, dateText(it.acquiredAt ?: it.createdAt)) }.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        // "Collected <date>" against "No stamp here · checked <date>", whichever side has which
+                        MergeField.NONE_HERE, MergeField.FOUND_HERE -> {
+                            val found = if ((f == MergeField.NONE_HERE) == (side == MergePick.BACKUP)) {
+                                if (side == MergePick.BACKUP) c.backupFirstFind else c.phoneLastFind
+                            } else null
+                            Text(
+                                if (found != null) stringResource(R.string.merge_collected_on, dateText(found.acquiredAt ?: found.createdAt))
+                                else noneHereText(item),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
             }
@@ -231,7 +237,14 @@ private fun fieldLabel(f: MergeField) = when (f) {
     MergeField.COVER_POSITION -> R.string.merge_field_position
     MergeField.NOTES -> R.string.merge_field_notes
     MergeField.HOURS -> R.string.merge_field_hours
-    MergeField.NONE_HERE -> R.string.merge_field_found
+    MergeField.NONE_HERE, MergeField.FOUND_HERE -> R.string.merge_field_found
+}
+
+/** "No stamp here · checked 12 Nov 2026", in the words the item page uses for its type. */
+@Composable
+private fun noneHereText(item: Item): String {
+    val label = stringResource(noneHereLabel(item.type))
+    return item.noneHereAt?.let { stringResource(R.string.none_here_marked, label, dateText(it)) } ?: label
 }
 
 private fun position(i: Item): String =

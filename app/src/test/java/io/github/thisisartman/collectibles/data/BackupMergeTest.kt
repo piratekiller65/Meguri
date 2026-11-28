@@ -116,6 +116,8 @@ class BackupMergeTest {
         ops.newCategories.forEach { insert("collection_type", it.cols()) }
         ops.newItems.forEach { insert("item", it.cols()) }
         ops.itemUpdates.forEach { insert("item", it.cols(), update = true) }
+        // Finds taken off, their photos with them (the key cascades), as BackupRestore.writeMerge does
+        ops.removedFinds.forEach { id -> sql.prepareStatement("DELETE FROM acquisition WHERE id = ?").use { it.setString(1, id); assertEquals(1, it.executeUpdate()) } }
         ops.newLines.forEach { insert("line", mapOf("id" to it.id, "name_ja" to it.nameJa, "name_romaji" to it.nameRomaji, "operator" to it.operator)) }
         ops.newLineStations.forEach { insert("line_station", mapOf("line_id" to it.lineId, "item_id" to it.itemId, "seq" to it.seq)) }
         ops.newFinds.forEach { insert("acquisition", it.cols()) }
@@ -381,6 +383,49 @@ class BackupMergeTest {
         val u = taken.itemUpdates.single()
         assertNull(u.noneHereAt)
         assertEquals("bp1", u.coverPhotoId)
+    }
+
+    @Test fun aFindHereAgainstNoStampHereInTheBackupIsAsked() {
+        // Owner, 2026-11-29: ask both ways
+        val phone = rows(
+            items = listOf(card("p1", "15-202-A001").copy(coverPhotoId = "pp1"), card("p2", "15-202-B001")),
+            finds = listOf(find("pf1", "p1", day1), find("pf2", "p1", day1 + day), find("pf3", "p2", day1)),
+            photos = listOf(photo("pp1", "pf1"), photo("pp2", "pf2"), photo("pp3", "pf3")),
+        )
+        val backup = rows(items = listOf(card("b1", "15-202-A001").copy(noneHereAt = 77), card("b2", "15-202-B001")))
+        load(phone)
+        val p = plan(phone, backup)
+        val c = p.conflicts.single()
+        assertEquals("p1", c.phone.id)
+        assertEquals(listOf(MergeField.FOUND_HERE), c.fields)
+        // "Collected <date>" shows this phone's latest find
+        assertEquals("pf2", c.phoneLastFind!!.id)
+        // Keeping this phone changes nothing
+        val kept = p.resolve(emptyMap(), 10)
+        assertTrue(kept.removedFinds.isEmpty())
+        assertTrue(kept.itemUpdates.isEmpty())
+        // Keeping the backup: that item's finds and their photos go, it is "No stamp here", and its display picture goes
+        val taken = p.resolve(mapOf("p1" to MergePick.BACKUP), 10)
+        assertEquals(listOf("pf1", "pf2"), taken.removedFinds)
+        assertEquals(2, taken.removedPhotos)
+        val u = taken.itemUpdates.single()
+        assertEquals(77L, u.noneHereAt)
+        assertNull(u.coverPhotoId)
+        write(taken)
+        assertEquals(1, count("acquisition"))
+        assertEquals(1, count("photo"))
+    }
+
+    @Test fun noStampHereOnBothSidesOrABackupFindToo() {
+        // Both say No stamp here: nothing to ask. The backup has a find as well: it is just added
+        val phone = rows(items = listOf(card("p1", "15-202-A001").copy(noneHereAt = 5), card("p2", "15-202-B001")), finds = listOf(find("pf2", "p2", day1)))
+        val backup = rows(
+            items = listOf(card("b1", "15-202-A001").copy(noneHereAt = 6), card("b2", "15-202-B001").copy(noneHereAt = 6)),
+            finds = listOf(find("bf2", "b2", day1 + day)),
+        )
+        val p = plan(phone, backup)
+        assertTrue(p.conflicts.isEmpty())
+        assertEquals(listOf("bf2"), p.resolve(emptyMap(), 10).newFinds.map { it.id })
     }
 
     @Test fun keepAllFromTheBackupCoversEveryItem() {

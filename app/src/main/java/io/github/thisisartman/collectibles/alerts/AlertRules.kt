@@ -89,18 +89,26 @@ object AlertRules {
     const val REALTIME_MIN_MS = 5_000L
     const val REALTIME_MAX_MS = 10_000L
 
+    /** Play services' fused location, asked for balanced power (Wi-Fi and cell, no GPS): Low power's first choice. */
+    const val PLAY_BALANCED = "play-balanced"
+
     /**
-     * The one provider Trip mode asks (#218; it used to ask GPS and network at once): GPS with precise location, else
-     * the fused provider (Android 12+, blurred for approximate location), else network. [enabled] is the
-     * set of providers switched on; GPS needs precise location ([fine]). Null when none is usable.
+     * The one provider Trip mode asks (#218; it used to ask GPS and network at once). [enabled] is the set of Android
+     * providers switched on; GPS needs precise location ([fine]); [playServices] whether Play services can give
+     * positions. Null when none is usable.
+     *  - High priority: GPS with precise location, else the fused provider (Android 12+, blurred for approximate
+     *    location), else network.
+     *  - Low power (owner, 2026-11-29: "periodic updates", really saving battery): never GPS, even with precise
+     *    location. Play services at balanced power ([PLAY_BALANCED]) where there are Play services, else the network
+     *    provider.
      */
-    fun provider(mode: LocationMode, fine: Boolean, enabled: Set<String>): String? {
+    fun provider(mode: LocationMode, fine: Boolean, enabled: Set<String>, playServices: Boolean = false): String? {
         val gps = "gps".takeIf { fine && it in enabled }
         val fused = "fused".takeIf { it in enabled }
         val network = "network".takeIf { it in enabled }
         return when (mode) {
-            // Both keep GPS when precise location is allowed (as 0.7.1); they differ in how often and how hard they ask
-            LocationMode.REAL_TIME, LocationMode.BATTERY -> gps ?: fused ?: network
+            LocationMode.REAL_TIME -> gps ?: fused ?: network
+            LocationMode.BATTERY -> if (playServices) PLAY_BALANCED else network
         }
     }
 

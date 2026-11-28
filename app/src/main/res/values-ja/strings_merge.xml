@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="merge_backup">バックアップから追加</string>
-    <string name="merge_backup_sub">バックアップにあってこの端末にないものを追加します。今あるデータは削除されません。</string>
+    <string name="merge_backup_sub">バックアップにあってこの端末にないものを追加します。内容が違うところは、残す方を選べます。</string>
     <plurals name="merge_fills">
         <item quantity="other">この端末の項目と記録%d件の空欄を埋めます。</item>
     </plurals>
@@ -25,7 +25,7 @@
     <string name="merge_field_notes">メモ</string>
     <string name="merge_field_hours">時間</string>
     <string name="merge_field_found">記録</string>
-    <string name="merge_found_on">%1$s に記録</string>
+    <string name="merge_collected_on">取得済み %1$s</string>
     <string name="merge_no_picture">バックアップにありません</string>
     <string name="merge_done">追加しました：%1$s</string>
     <string name="merge_failed">バックアップから追加できませんでした。データは変更されていません。</string>
