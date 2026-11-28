@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -57,7 +56,9 @@ fun RowScope.BarItem(
     val ink = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val source = remember { MutableInteractionSource() }
     Column(
-        Modifier.weight(1f).fillMaxHeight().heightIn(min = 64.dp)
+        // Never fillMaxHeight: NavigationBar's row has only a minimum height, so that made the bar take the whole screen
+        // (Poco, 2026-11-29: the bar sat mid-screen over a blank page, as in 2026-11-06)
+        Modifier.weight(1f).align(Alignment.CenterVertically).heightIn(min = 64.dp)
             .combinedClickable(
                 interactionSource = source, indication = null, role = Role.Tab,
                 onClick = onClick,
