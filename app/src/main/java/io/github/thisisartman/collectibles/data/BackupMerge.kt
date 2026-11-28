@@ -9,12 +9,16 @@ import kotlin.math.abs
 /** Which of the two to keep for an item where this phone and the backup disagree (#209). */
 enum class MergePick { PHONE, BACKUP }
 
-/** What an item's two sides disagree on (owner, 2026-11-28). */
-enum class MergeField { COVER_PHOTO, COVER_POSITION, NOTES, HOURS, NONE_HERE }
+/**
+ * What an item's two sides disagree on (owner, 2026-11-28). [NONE_HERE]: "No stamp here" on this phone, a find in
+ * the backup. [FOUND_HERE]: a find on this phone, "No stamp here" in the backup (owner, 2026-11-29: ask both ways).
+ */
+enum class MergeField { COVER_PHOTO, COVER_POSITION, NOTES, HOURS, NONE_HERE, FOUND_HERE }
 
 /**
  * One item that differs between this phone and the backup. [phoneCover] and [backupCover] are the display pictures
- * when they differ; [backupFirstFind] is the backup's first find when this phone says "No stamp here".
+ * when they differ; [backupFirstFind] is the backup's first find when this phone says "No stamp here", and
+ * [phoneLastFind] this phone's latest find when the backup says it.
  */
 data class MergeConflict(
     val phone: Item,
@@ -23,6 +27,7 @@ data class MergeConflict(
     val phoneCover: Photo? = null,
     val backupCover: Photo? = null,
     val backupFirstFind: Acquisition? = null,
+    val phoneLastFind: Acquisition? = null,
 )
 
 /** The rows to write, once each conflict has its pick. Inserts never touch a row that is here; updates only fill. */
@@ -35,9 +40,13 @@ data class MergeOps(
     val newFinds: List<Acquisition>,
     val findUpdates: List<Acquisition>,
     val newPhotos: List<Photo>,
+    /** This phone's finds to take off: only where the person kept the backup's "No stamp here" ([MergeField.FOUND_HERE]). */
+    val removedFinds: List<String> = emptyList(),
+    /** How many photos go with [removedFinds]. */
+    val removedPhotos: Int = 0,
 ) {
     val isEmpty get() = newCategories.isEmpty() && newItems.isEmpty() && itemUpdates.isEmpty() && newLines.isEmpty() &&
-        newLineStations.isEmpty() && newFinds.isEmpty() && findUpdates.isEmpty() && newPhotos.isEmpty()
+        newLineStations.isEmpty() && newFinds.isEmpty() && findUpdates.isEmpty() && newPhotos.isEmpty() && removedFinds.isEmpty()
 }
 
 /**
@@ -53,8 +62,10 @@ data class MergeOps(
  *  - Display picture, cover position, "No stamp here", notes and hours are filled where this phone has none. Where
  *    both have one and they differ, the item is a [MergeConflict] and the person picks which to keep. Notes and hours
  *    count only when they are yours (your own item, or an edited catalogue item), not two versions of the catalogue.
- *  - "No stamp here" on this phone and a find in the backup is a conflict too: keeping this phone leaves the find out.
- *  - Nothing on this phone is removed, and a row's own values are only replaced by a pick.
+ *  - "No stamp here" on one side and a find on the other is a conflict too, both ways (owner, 2026-11-29). Keeping
+ *    "No stamp here" from this phone leaves the backup's find out; keeping it from the backup takes this phone's
+ *    finds of that item off, with their photos (the safety copy keeps them).
+ *  - Nothing else on this phone is removed, and a row's own values are only replaced by a pick.
  */
 object BackupMerge {
     /** About a metre: two readings of the same printed position are the same. */
@@ -70,6 +81,9 @@ object BackupMerge {
         internal val heldPhotos: Map<String, List<Photo>>,
         private val phoneItems: Map<String, Item>,
         private val phonePhotoIds: Set<String>,
+        /** This phone's finds, and their photos, by item: what a [MergeField.FOUND_HERE] pick of the backup takes off. */
+        private val phoneFindsOf: Map<String, List<Acquisition>> = emptyMap(),
+        private val phonePhotosOfFind: Map<String, List<String>> = emptyMap(),
         /** Items in the backup that are already on this phone. */
         val matchedItems: Int,
         /** Photos in the backup that are already on this phone (same id, or same name and size on the item). */
@@ -88,6 +102,7 @@ object BackupMerge {
             val updates = base.itemUpdates.associateBy { it.id }.toMutableMap()
             val finds = base.newFinds.toMutableList()
             val photos = base.newPhotos.toMutableList()
+            val removed = mutableListOf<String>()
             for (c in conflicts) {
                 if (picks[c.phone.id] != MergePick.BACKUP) continue
                 val from = backupSide.getValue(c.phone.id)
@@ -103,16 +118,26 @@ object BackupMerge {
                         photos += heldPhotos[c.phone.id].orEmpty()
                         next.copy(noneHereAt = null)
                     }
+                    MergeField.FOUND_HERE -> {
+                        removed += phoneFindsOf[c.phone.id].orEmpty().map { it.id }
+                        next.copy(noneHereAt = from.noneHereAt)
+                    }
                 }
                 if (next != cur) updates[c.phone.id] = next.copy(updatedAt = maxOf(next.updatedAt, now))
             }
-            // A display picture must be a photo that is on the phone after this: one whose find was left out falls back
-            val photoIds = phonePhotoIds + photos.map { it.id }
+            // A display picture must be a photo that is on the phone after this: one whose find was left out falls back,
+            // and one whose find was taken off goes
+            val gone = removed.flatMap { phonePhotosOfFind[it].orEmpty() }.toSet()
+            val photoIds = phonePhotoIds - gone + photos.map { it.id }
+            // Items whose display picture went with a removed find are updated too
+            for (id in phoneItems.values.filter { it.coverPhotoId in gone }.map { it.id }) if (id !in updates) updates[id] = phoneItems.getValue(id)
             val checked = updates.values.map { u ->
-                val was = phoneItems[u.id]?.coverPhotoId
-                if (u.coverPhotoId != null && u.coverPhotoId != was && u.coverPhotoId !in photoIds) u.copy(coverPhotoId = was) else u
+                val orig = phoneItems[u.id]?.coverPhotoId
+                val was = orig?.takeIf { it in photoIds }
+                val bad = u.coverPhotoId != null && u.coverPhotoId !in photoIds && (u.coverPhotoId != orig || orig in gone)
+                if (bad) u.copy(coverPhotoId = was) else u
             }.filter { it != phoneItems[it.id] }
-            return base.copy(itemUpdates = checked, newFinds = finds, newPhotos = photos)
+            return base.copy(itemUpdates = checked, newFinds = finds, newPhotos = photos, removedFinds = removed, removedPhotos = gone.size)
         }
     }
 
@@ -266,6 +291,8 @@ object BackupMerge {
             }
             // No stamp here
             if (p.id in heldFinds) fields += MergeField.NONE_HERE
+            // Found on this phone, "No stamp here" in the backup with no find there: ask too (owner, 2026-11-29)
+            else if (b.noneHereAt != null && backupFindsByItem[b.id].isNullOrEmpty() && !phoneFindsByItem[p.id].isNullOrEmpty()) fields += MergeField.FOUND_HERE
             else if (p.noneHereAt == null && b.noneHereAt != null && phoneFindsByItem[p.id].isNullOrEmpty() && backupFindsByItem[b.id].isNullOrEmpty()) {
                 fill = fill.copy(noneHereAt = b.noneHereAt)
             }
@@ -276,6 +303,7 @@ object BackupMerge {
                     phoneCover = if (MergeField.COVER_PHOTO in fields) phonePhotos[pCover] else null,
                     backupCover = if (MergeField.COVER_PHOTO in fields) backupPhotos[b.coverPhotoId] else null,
                     backupFirstFind = if (MergeField.NONE_HERE in fields) backupFindsByItem[b.id]?.minByOrNull { it.acquiredAt ?: it.createdAt } else null,
+                    phoneLastFind = if (MergeField.FOUND_HERE in fields) phoneFindsByItem[p.id]?.maxByOrNull { it.acquiredAt ?: it.createdAt } else null,
                 )
                 backupSide[p.id] = b.copy(id = p.id, coverPhotoId = bCover)
             }
@@ -298,6 +326,8 @@ object BackupMerge {
             heldPhotos = heldPhotos,
             phoneItems = phoneById,
             phonePhotoIds = phonePhotoIds,
+            phoneFindsOf = phoneFindsByItem,
+            phonePhotosOfFind = phone.photos.groupBy({ it.acquisitionId }, { it.id }),
             matchedItems = matched.size,
             photosAlreadyHere = already,
         )

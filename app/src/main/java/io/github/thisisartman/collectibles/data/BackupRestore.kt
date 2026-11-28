@@ -308,22 +308,32 @@ class BackupRestore @Inject constructor(
 
     /** One transaction: adds and fills, then the same checks as a restore; any failure leaves the phone as it was. */
     internal suspend fun writeMerge(ops: MergeOps) {
-        db.withTransaction {
+        val gone = db.withTransaction {
             val items = dao.itemCount(); val finds = dao.findTotal(); val photos = dao.photoTotal()
             dao.insertCollectionTypes(ops.newCategories)
             dao.insertItems(ops.newItems)
             check(dao.updateItems(ops.itemUpdates) == ops.itemUpdates.size) { "An item to fill in is gone" }
+            // Finds taken off where the backup's "No stamp here" was kept; their photos go with them (the key cascades)
+            val removedSet = ops.removedFinds.toSet()
+            val gonePhotos = if (removedSet.isEmpty()) emptyList() else dao.allPhotos().filter { it.acquisitionId in removedSet }
+            check(gonePhotos.size == ops.removedPhotos) { "Photos to take off differ" }
+            ops.removedFinds.forEach { dao.deleteFind(it) }
+            if (removedSet.isNotEmpty()) dao.clearMissingCovers()
             dao.insertLines(ops.newLines)
             dao.insertLineStations(ops.newLineStations)
             dao.insertFinds(ops.newFinds)
             check(dao.updateFinds(ops.findUpdates) == ops.findUpdates.size) { "A find to fill in is gone" }
             dao.insertPhotos(ops.newPhotos)
             check(
-                dao.itemCount() == items + ops.newItems.size && dao.findTotal() == finds + ops.newFinds.size &&
-                    dao.photoTotal() == photos + ops.newPhotos.size,
+                dao.itemCount() == items + ops.newItems.size && dao.findTotal() == finds + ops.newFinds.size - ops.removedFinds.size &&
+                    dao.photoTotal() == photos + ops.newPhotos.size - ops.removedPhotos,
             ) { "Row counts differ after adding" }
             db.query(SimpleSQLiteQuery("PRAGMA foreign_key_check")).use { check(!it.moveToFirst()) { "Broken links after adding" } }
+            gonePhotos
         }
+        // Their pictures, once the rows are gone for good (the safety copy in Downloads still has them)
+        gone.forEach { p -> runCatching { io.github.thisisartman.collectibles.photo.PhotoStore.delete(context, p.contentUri, p.originalUri) } }
+        if (gone.isNotEmpty() || ops.removedFinds.isNotEmpty()) log.i("Merge", "Took off ${ops.removedFinds.size} finds and ${gone.size} photos where the backup's No stamp here was kept")
     }
 
     /**
