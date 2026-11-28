@@ -62,6 +62,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -159,7 +160,10 @@ object Tour {
     fun next(c: Context) { val from = index; index = TourFlow.next(index); log("next $from -> $index"); if (index < 0) markDone(c) }
     fun back() { val from = index; index = TourFlow.back(index); log("back $from -> $index") }
 
-    private fun log(what: String) = android.util.Log.i("Tour", what)
+    /** The app's own log (Settings, Help and about, Logs), set by the app; logcat too. */
+    var logger: ((String) -> Unit)? = null
+
+    internal fun log(what: String) { android.util.Log.i("Tour", what); logger?.invoke(what) }
     /** Skip tour, from the offer or any step: done, and not offered again. */
     fun skip(c: Context) { log("skip at $index"); offerPending = false; index = -1; markDone(c) }
 }
@@ -295,17 +299,30 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
         val (at, caret0, caretX) = TourLayout.place(avoid, bubble, size.width.toFloat(), size.height.toFloat(), margin, gap)
         // On the hold step the bubble stands off the fan, so it has no caret
         val caret = if (step == TourStep.HOLD) TipCaret.NONE else caret0
-        if (ready) TipBody(
-            listOf(TipLine(step.icon(), title, text)), caret,
-            caretStart = with(density) { (caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(12.dp.toPx()).toDp() },
-            modifier = Modifier
-                .layout { m, cs ->
-                    val p = m.measure(cs.copy(minWidth = 0, minHeight = 0))
-                    bubble = Size(p.width.toFloat(), p.height.toFloat())
-                    layout(cs.maxWidth, cs.maxHeight) { p.place(at.x.toInt(), at.y.toInt()) }
-                },
-            footer = { TourControls(stepText, onScreen) },
-        )
+        // In a window of its own over the app (not focusable, so Back still goes to the page): its buttons take taps
+        // on every screen. On the place page they got none when the bubble was drawn inside the app's own layout
+        // (Poco, 2026-11-29: Next and Back dead on step 2, while step 1's worked)
+        if (ready) {
+            val positioner = remember(at) {
+                object : androidx.compose.ui.window.PopupPositionProvider {
+                    override fun calculatePosition(
+                        anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: IntSize,
+                        layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: IntSize,
+                    ) = androidx.compose.ui.unit.IntOffset(anchorBounds.left + at.x.toInt(), anchorBounds.top + at.y.toInt())
+                }
+            }
+            androidx.compose.ui.window.Popup(
+                popupPositionProvider = positioner,
+                properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false),
+            ) {
+                TipBody(
+                    listOf(TipLine(step.icon(), title, text)), caret,
+                    caretStart = with(density) { (caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(12.dp.toPx()).toDp() },
+                    modifier = Modifier.onSizeChanged { bubble = Size(it.width.toFloat(), it.height.toFloat()) },
+                    footer = { TourControls(stepText, onScreen) },
+                )
+            }
+        }
     }
 }
 
@@ -326,15 +343,15 @@ private fun TourControls(stepText: String, onScreen: (TourScreen) -> Unit) {
         }
     }
     Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { Tour.skip(c); onScreen(TourScreen.NEARBY) }, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = { Tour.log("Skip tapped"); Tour.skip(c); onScreen(TourScreen.NEARBY) }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.tour_skip), color = MaterialTheme.colorScheme.inverseOnSurface)
         }
         Spacer(Modifier.weight(1f))
-        if (Tour.index > 0) TextButton(onClick = { Tour.back() }, modifier = Modifier.heightIn(min = 48.dp)) {
+        if (Tour.index > 0) TextButton(onClick = { Tour.log("Back tapped"); Tour.back() }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.tour_back), color = ink)
         }
         val last = Tour.index == TourFlow.steps.lastIndex
-        TextButton(onClick = { Tour.next(c); if (last) onScreen(TourScreen.NEARBY) }, modifier = Modifier.heightIn(min = 48.dp)) {
+        TextButton(onClick = { Tour.log("Next tapped"); Tour.next(c); if (last) onScreen(TourScreen.NEARBY) }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(if (last) R.string.tour_done else R.string.tour_next), color = ink, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Spacer(Modifier.width(4.dp))
             Icon(if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))

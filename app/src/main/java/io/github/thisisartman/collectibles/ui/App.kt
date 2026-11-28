@@ -409,7 +409,9 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 )
             }
         }
-        // The first-run tour (#236): offered once after the setup, then step by step over the real screens
+        // The first-run tour (#236): offered once after the setup, then step by step over the real screens. Its steps
+        // go to the app's own log, which a release build keeps
+        LaunchedEffect(Unit) { Tour.logger = { vm.log.i("Tour", it) } }
         if (!whatsNew) TourOffer()
         TourOverlay(onScreen = { s ->
             showLog = false
