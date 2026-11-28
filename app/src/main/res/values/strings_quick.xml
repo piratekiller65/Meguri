@@ -3,6 +3,6 @@
 <resources>
     <string name="quick_stamp">Stamp</string>
     <string name="quick_collect">Collect</string>
-    <string name="quick_collected">%1$s: collected</string>
+    <string name="quick_collected">%1$s, collected</string>
     <string name="quick_collect_action">Collect %1$s</string>
 </resources>
