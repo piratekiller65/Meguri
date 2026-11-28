@@ -66,4 +66,12 @@ class TourFlowTest {
         assertEquals(0, pickDemo(listOf(Rect(20f, 1500f, 220f, 1700f) to 1, Rect(20f, 2300f, 220f, 2500f) to 3), 1080f, 2400f, 96f))
         assertEquals(-1, pickDemo(emptyList(), 1080f, 2400f, 96f))
     }
+
+    @Test fun `from the place page, Next goes to the hold step back on Nearby`() {
+        val i = TourFlow.steps.indexOf(TourStep.PLACE)
+        val n = TourFlow.next(i)
+        assertEquals(TourStep.HOLD, TourFlow.steps[n])
+        assertEquals(TourScreen.PLACE, TourFlow.steps[i].screen)
+        assertEquals(TourScreen.NEARBY, TourFlow.steps[n].screen)
+    }
 }

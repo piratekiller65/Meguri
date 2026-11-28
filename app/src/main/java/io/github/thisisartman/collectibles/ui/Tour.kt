@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.thisisartman.collectibles.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The screen a tour step stands on (#236). */
@@ -128,12 +129,12 @@ object Tour {
     var offerPending by mutableStateOf(false)
         private set
     /** Each step's control, registered by [tourTarget] while it is on screen. */
-    internal val targets = mutableStateMapOf<TourStep, androidx.compose.ui.layout.LayoutCoordinates>()
+    internal val targets = mutableStateMapOf<TourStep, Rect>()
     /** The tiles on screen, for the hold step's preview fan. */
     internal val demoTiles = mutableListOf<DemoTile>()
 
     /** A step's control in root coordinates, or null when it is not on screen. */
-    internal fun target(step: TourStep): Rect? = targets[step]?.takeIf { it.isAttached }?.boundsInRoot()?.takeIf { it.width > 0f && it.height > 0f }
+    internal fun target(step: TourStep): Rect? = targets[step]?.takeIf { it.width > 0f && it.height > 0f }
     /** Settings opens on this section for the backup step; read once. */
     var section by mutableStateOf<String?>(null)
 
@@ -154,11 +155,13 @@ object Tour {
         }
     }
 
-    fun start() { offerPending = false; index = 0 }
-    fun next(c: Context) { index = TourFlow.next(index); if (index < 0) markDone(c) }
-    fun back() { index = TourFlow.back(index) }
+    fun start() { offerPending = false; index = 0; log("start") }
+    fun next(c: Context) { val from = index; index = TourFlow.next(index); log("next $from -> $index"); if (index < 0) markDone(c) }
+    fun back() { val from = index; index = TourFlow.back(index); log("back $from -> $index") }
+
+    private fun log(what: String) = android.util.Log.i("Tour", what)
     /** Skip tour, from the offer or any step: done, and not offered again. */
-    fun skip(c: Context) { offerPending = false; index = -1; markDone(c) }
+    fun skip(c: Context) { log("skip at $index"); offerPending = false; index = -1; markDone(c) }
 }
 
 /** A tile the hold step fans out over, without collecting anything. */
@@ -167,7 +170,8 @@ internal class DemoTile(val ring: () -> Rect?, val items: List<QuickItem>, val m
 /** Marks the control a tour step points at, while it is on screen. */
 fun Modifier.tourTarget(step: TourStep): Modifier = this.composed {
     androidx.compose.runtime.DisposableEffect(step) { onDispose { Tour.targets.remove(step) } }
-    Modifier.onGloballyPositioned { Tour.targets[step] = it }
+    // Kept as a rectangle and written on every move, so the spotlight follows the control (the sheet eases up)
+    Modifier.onGloballyPositioned { c -> if (c.isAttached) Tour.targets[step] = c.boundsInRoot() }
 }
 
 /**
@@ -227,7 +231,15 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
     var size by remember { mutableStateOf(IntSize.Zero) }
     // The hold step's tile, while its preview fan is open
     var demoRing by remember { mutableStateOf<Rect?>(null) }
-    LaunchedEffect(step) { onScreen(step.screen) }
+    LaunchedEffect(Tour.index) { onScreen(step.screen) }
+    var ready by remember(Tour.index) { mutableStateOf(false) }
+    LaunchedEffect(Tour.index) {
+        kotlinx.coroutines.withTimeoutOrNull(1500) {
+            androidx.compose.runtime.snapshotFlow { if (step == TourStep.HOLD) true else Tour.target(step) != null }.first { it }
+            if (step == TourStep.HOLD) delay(900)
+        }
+        ready = true
+    }
     // The hold step: the first tile's fan opens and the buttons light up in turn; nothing is collected
     LaunchedEffect(step) {
         if (step != TourStep.HOLD || fan == null) return@LaunchedEffect
@@ -283,7 +295,7 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
         val (at, caret0, caretX) = TourLayout.place(avoid, bubble, size.width.toFloat(), size.height.toFloat(), margin, gap)
         // On the hold step the bubble stands off the fan, so it has no caret
         val caret = if (step == TourStep.HOLD) TipCaret.NONE else caret0
-        TipBody(
+        if (ready) TipBody(
             listOf(TipLine(step.icon(), title, text)), caret,
             caretStart = with(density) { (caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(12.dp.toPx()).toDp() },
             modifier = Modifier

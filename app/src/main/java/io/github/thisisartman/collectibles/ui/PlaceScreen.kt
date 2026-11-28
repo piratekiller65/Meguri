@@ -270,7 +270,7 @@ private fun PlaceActions(
     val ekitagLabel = stringResource(R.string.type_ekitag)
     val name = t.item.displayName(ja)
     FlowRow(
-        Modifier.fillMaxWidth().tourTarget(TourStep.PLACE).padding(12.dp),
+        Modifier.fillMaxWidth().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(Modifier.weight(1f).tourTarget(TourStep.PHOTO)) {
@@ -290,7 +290,7 @@ private fun PlaceActions(
                     onCollect()
                     vm.gotIt(t, if (t.item.type == ItemType.EKITAG) "$name · $ekitagLabel" else name)
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).tourTarget(TourStep.PLACE),
             ) {
                 Icon(painterResource(R.drawable.ic_collect), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -438,7 +438,10 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                 val toCover = (item.type == ItemType.MANHOLE_CARD || item.type == ItemType.DAM_CARD) && cLat != null && cLng != null &&
                     (coverMeters == null || coverMeters >= HERE_M)
                 if (toPlace || toCover) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (toPlace) FilledTonalButton(onClick = { openDirections(context, item, meters) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    if (toPlace) FilledTonalButton(
+                        onClick = { openDirections(context, item, meters) },
+                        modifier = Modifier.heightIn(min = 48.dp).then(if (t.collected) Modifier.tourTarget(TourStep.PLACE) else Modifier),
+                    ) {
                         Icon(painterResource(R.drawable.ic_directions), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(distanceText(meters)?.let { stringResource(R.string.item_directions, it) } ?: stringResource(R.string.item_directions_plain), maxLines = 1)

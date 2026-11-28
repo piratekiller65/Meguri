@@ -186,6 +186,8 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     // things, as before, whichever view is on
     var view by rememberSaveable { mutableStateOf(NearbyPrefs.view(ctx)) }
     val pickView = { v: NearbyView -> view = v; NearbyPrefs.setView(ctx, v) }
+    // The tour's Nearby and hold steps talk about Places and a place's tile (#236)
+    LaunchedEffect(Tour.step) { if ((Tour.step == TourStep.NEARBY || Tour.step == TourStep.HOLD) && view != NearbyView.PLACES) pickView(NearbyView.PLACES) }
     val grouped = NearbyPrefs.groupByKind(ctx)
     val names = NearbyPrefs.namesOnSwitch(ctx)
     val placesShown = view == NearbyView.PLACES && !searching
