@@ -34,7 +34,7 @@ object StationMatch {
      */
     private val LOOKALIKE = mapOf('埼' to '崎', '﨑' to '崎', '嵜' to '崎', '格' to '柏', '蒲' to '浦', '澤' to '沢', '濱' to '浜', '邊' to '辺', '邉' to '辺', '髙' to '高')
 
-    private fun foldJa(s: String) = Normalizer.normalize(s, Normalizer.Form.NFKC).removeSuffix("駅").replace("ヶ", "ケ").replace("ヵ", "ケ")
+    internal fun foldJa(s: String) = Normalizer.normalize(s, Normalizer.Form.NFKC).removeSuffix("駅").replace("ヶ", "ケ").replace("ヵ", "ケ")
         .map { LOOKALIKE[it] ?: it }.joinToString("")
     private fun foldEn(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
         .replace("station", "").replace("ou", "o").replace("uu", "u").filter { it.isLetter() }

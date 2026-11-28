@@ -19,7 +19,7 @@ val signingProps: Properties? = providers.gradleProperty("COLLECTIBLES_SIGNING")
     ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 // Owner, 2026-11-09: the stable release after the beta.9 testing
-val appVersionName = "0.7.1"
+val appVersionName = "0.7.2"
 
 android {
     namespace = "io.github.thisisartman.collectibles"
@@ -30,7 +30,7 @@ android {
         applicationId = "io.github.thisisartman.collectibles"
         minSdk = 29
         targetSdk = 37
-        versionCode = 16
+        versionCode = 17
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "Meguri"
@@ -86,6 +86,12 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // Page-by-page mockups in dev builds only (src/mockup, opened with adb ... --es page <name>); release has none
+    sourceSets {
+        getByName("debug") { kotlin.directories.add("src/mockup/java") }
+        getByName("devRelease") { kotlin.directories.add("src/mockup/java") }
     }
 }
 
