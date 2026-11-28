@@ -126,6 +126,7 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
     val scope = rememberCoroutineScope()
     var reading by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<Scan?>(null) }
+    var askDropScan by remember { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf<String?>(null) }
     // No code read (owner, 2026-11-09): retake the photo, or type the code (a short tutorial the first time)
     var retake by remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -328,11 +329,24 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
         text = { Text(stringResource(R.string.scan_unavailable)) },
         confirmButton = { TextButton(onClick = { failed = false }) { Text(stringResource(android.R.string.ok)) } },
     )
-    result?.let { s ->
+    // A stray tap outside or Back never throws the scan away: it asks first (ergonomics review, finding 8)
+    if (askDropScan && result != null) AlertDialog(
+        onDismissRequest = { askDropScan = false },
+        title = { Text(stringResource(R.string.scan_discard_title)) },
+        text = { Text(stringResource(R.string.scan_discard_body)) },
+        confirmButton = {
+            TextButton(
+                onClick = { askDropScan = false; result = null },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.discard)) }
+        },
+        dismissButton = { TextButton(onClick = { askDropScan = false }) { Text(stringResource(R.string.scan_keep)) } },
+    )
+    else result?.let { s ->
         val ja = isJapanese()
         val row = s.row
         AlertDialog(
-            onDismissRequest = { result = null },
+            onDismissRequest = { askDropScan = true },
             title = {
                 if (row != null) {
                     // The card's design as the title, the place and code under it (owner, 2026-11-09)
