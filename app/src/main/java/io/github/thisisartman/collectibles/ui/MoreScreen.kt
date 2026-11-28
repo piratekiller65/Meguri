@@ -402,6 +402,78 @@ fun MoreScreen(
                 }
         }
     }
+    // Add from a backup (#209): the same file and checks as Restore; adds, and asks where the two differ
+    var pendingMerge by remember { mutableStateOf<PendingMerge?>(null) }
+    var mergePicking by remember { mutableStateOf(false) }
+    var mergeName by rememberSaveable { mutableStateOf<String?>(null) }
+    val mergeDone = stringResource(R.string.merge_done)
+    val mergeFailed = stringResource(R.string.merge_failed)
+    fun mergeFailedAt(name: String?) = vm.jobs.finish(DataResult(DataJob.MERGE, false, System.currentTimeMillis(), file = name))
+    fun cancelMerge() {
+        pendingMerge?.let { vm.restore.discard(it.info) }
+        pendingMerge = null
+        mergePicking = false
+    }
+    fun runMerge(p: PendingMerge, picks: Map<String, io.github.thisisartman.collectibles.data.MergePick>) {
+        pendingMerge = null
+        mergePicking = false
+        val name = mergeName
+        if (!vm.jobs.start(DataJob.MERGE, DataStep.COPY)) { vm.restore.discard(p.info); vm.work.say(busyText); return }
+        vm.run {
+            runCatching { vm.restore.merge(p.info, picks, vm.jobs::report) }
+                .onSuccess {
+                    vm.jobs.finish(DataResult(DataJob.MERGE, true, System.currentTimeMillis(), it.finds, it.photos, name))
+                    if (it.photosLeftToFind) relinkPending = vm.restore.relinkPending
+                    vm.work.say(
+                        if (it.finds + it.items + it.photos == 0) app.resources.getQuantityString(R.plurals.merge_fills, it.filled, it.filled)
+                        else mergeDone.format(countsText(app.resources, it.finds, it.items, it.photos)),
+                    )
+                }
+                .onFailure {
+                    vm.log.e("Merge", "Add from a backup failed", it)
+                    mergeFailedAt(name)
+                    vm.work.say(mergeFailed)
+                }
+        }
+    }
+    val openMerge = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        if (!vm.jobs.start(DataJob.MERGE, DataStep.READING)) { vm.work.say(busyText); return@rememberLauncherForActivityResult }
+        val name = fileName(uri)
+        mergeName = name
+        vm.run {
+            runCatching {
+                val info = vm.restore.inspect(uri)
+                try { PendingMerge(info, vm.restore.planMerge(info)) } catch (e: Exception) { vm.restore.discard(info); throw e }
+            }
+                .onSuccess { vm.jobs.pause(); pendingMerge = it }
+                .onFailure {
+                    vm.log.w("Merge", "Backup refused: ${it.message}", it)
+                    mergeFailedAt(name)
+                    vm.work.say(
+                        when (it) {
+                            is BackupError.NewerVersion -> newer
+                            is BackupError.NotABackup -> notBackup
+                            is BackupError.Damaged -> damaged
+                            else -> mergeFailed
+                        },
+                    )
+                }
+        }
+    }
+    pendingMerge?.let { p ->
+        if (mergePicking) MergeConflictScreen(
+            p.plan.conflicts,
+            backupPicture = { id -> vm.restore.backupPicture(p.info, id) },
+            onCancel = { cancelMerge() },
+            onAdd = { picks -> runMerge(p, picks) },
+        ) else MergeDialog(
+            p.plan,
+            onCancel = { cancelMerge() },
+            onNext = { mergePicking = true },
+            onAdd = { runMerge(p, emptyMap()) },
+        )
+    }
     // A photo file (#188): read and shown first, then added on "Add"; nothing is replaced
     var pendingPhotoFile by remember { mutableStateOf<io.github.thisisartman.collectibles.data.PhotoFileInfo?>(null) }
     val photoFileNot = stringResource(R.string.photo_file_not)
@@ -540,6 +612,7 @@ fun MoreScreen(
     val autoProblem = remember(autoTick) { vm.auto.lastProblem }
     val autoSub = when {
         !autoOn -> stringResource(R.string.more_auto_sub_off)
+        autoFailed && autoProblem == "fewer" -> stringResource(R.string.auto_kept_fewer)
         autoFailed && autoProblem == "login" -> stringResource(R.string.auto_failed_login)
         autoFailed && autoProblem == "certificate" -> stringResource(R.string.auto_failed_certificate)
         autoFailed && autoProblem == "offline" -> stringResource(R.string.auto_failed_offline)
@@ -561,6 +634,7 @@ fun MoreScreen(
         S_ALERT_CATS to stringResource(R.string.alerts_categories),
         S_SOURCES to stringResource(R.string.about_sources),
         S_ART to stringResource(R.string.about_art),
+        S_INSPIRED to stringResource(R.string.about_inspired),
         S_LICENCES to stringResource(R.string.about_licences),
         S_PRIVACY to stringResource(R.string.about_privacy),
         S_WEEKLY to stringResource(R.string.more_auto),
@@ -783,6 +857,9 @@ fun MoreScreen(
                 JobRow(stringResource(R.string.more_restore), stringResource(R.string.more_restore_sub), DataJob.RESTORE, running, jobResults) {
                     openBackup.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                 }
+                JobRow(stringResource(R.string.merge_backup), stringResource(R.string.merge_backup_sub), DataJob.MERGE, running, jobResults) {
+                    openMerge.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                }
                 JobRow(stringResource(R.string.photo_file), stringResource(R.string.photo_file_sub), DataJob.PHOTO_FILE, running, jobResults) {
                     openPhotoFile.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
                 }
@@ -845,7 +922,8 @@ fun MoreScreen(
                     }
                     val startedText = stringResource(R.string.weekly_started)
                     MoreRow(stringResource(R.string.more_auto_now), autoSub) {
-                        vm.auto.runNow()
+                        // Told the last backup was kept (A2): this tap replaces it
+                        vm.auto.runNow(force = autoFailed && autoProblem == "fewer")
                         scope.launch { snackbar.showSnackbar(startedText) }
                     }
                 }
@@ -962,6 +1040,7 @@ fun MoreScreen(
                 SectionTitle(stringResource(R.string.about_credits))
                 MoreRow(stringResource(R.string.about_sources), SOURCES.joinToString(", ") { it.name }) { section = S_SOURCES }
                 MoreRow(stringResource(R.string.about_art), ART.joinToString(", ") { it.name }) { section = S_ART }
+                MoreRow(stringResource(R.string.about_inspired), INSPIRATION.joinToString(", ") { it.name }) { section = S_INSPIRED }
                 SectionTitle(stringResource(R.string.about_legal))
                 MoreRow(stringResource(R.string.about_licences), stringResource(R.string.about_licences_sub, LIBRARIES.size)) { section = S_LICENCES }
                 MoreRow(stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_sub)) { section = S_PRIVACY }
@@ -991,6 +1070,7 @@ fun MoreScreen(
             }
             S_SOURCES -> CreditList(stringResource(R.string.about_sources_intro), SOURCES)
             S_ART -> CreditList(null, ART)
+            S_INSPIRED -> CreditList(stringResource(R.string.about_inspired_intro), INSPIRATION)
             S_LICENCES -> CreditList(stringResource(R.string.about_licences_intro), LIBRARIES)
             S_PRIVACY -> PrivacyPage()
         }
@@ -1003,7 +1083,7 @@ private fun parentOf(section: String?): String? = when (section) {
     S_INSTALLED, S_REGIONS -> S_CATALOGUE
     S_ABOUT -> S_HELP
     S_ALERT_CATS -> S_ALERTS
-    S_SOURCES, S_ART, S_LICENCES, S_PRIVACY -> S_ABOUT
+    S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
     S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
     else -> null
 }
@@ -1041,6 +1121,7 @@ private const val S_ABOUT = "about"
 private const val S_ALERT_CATS = "alert_categories"
 private const val S_SOURCES = "sources"
 private const val S_ART = "art"
+private const val S_INSPIRED = "inspired"
 private const val S_LICENCES = "licences"
 private const val S_PRIVACY = "privacy"
 private const val S_WEEKLY = "weekly"
@@ -1084,6 +1165,8 @@ internal val CATALOGUE_TYPES = arrayOf("text/csv", "text/comma-separated-values"
 private val STARTING_FOLDER = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
 
 private class PendingRestore(val info: BackupInfo, val now: CurrentCounts)
+
+private class PendingMerge(val info: BackupInfo, val plan: io.github.thisisartman.collectibles.data.BackupMerge.Plan)
 
 @Composable
 private fun RestoreDialog(p: PendingRestore, onCancel: () -> Unit, onConfirm: () -> Unit) {
