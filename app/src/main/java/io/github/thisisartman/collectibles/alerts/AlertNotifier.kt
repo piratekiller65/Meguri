@@ -214,6 +214,27 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
 
     fun getOffText(station: Item, meters: Double): String = context.getString(R.string.trip_get_off_next, nameOf(station), distance(meters))
 
+    /**
+     * "Get off at 浦佐" (ergonomics review, finding 3): a sounding alert on the Alerts channel when the next stop to get
+     * off at comes near, as the trip notification itself is silent. One at a time: a newer stop replaces it.
+     */
+    fun notifyGetOff(station: Item, meters: Double) {
+        if (!canPost(NotifyCategory.ALERTS)) return
+        val open = PendingIntent.getActivity(
+            context, GET_OFF_ID, MainActivity.openItemIntent(context, station.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(context, CH_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.get_off_title, nameOf(station)))
+            .setContentText(context.getString(R.string.get_off_text, distance(meters)))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        post(GET_OFF_ID, n)
+    }
+
     fun tripNotification(untilText: String, nearest: String?, title: String? = null): android.app.Notification {
         val open = PendingIntent.getActivity(context, 1, MainActivity.launchIntent(context), PendingIntent.FLAG_IMMUTABLE)
         val stop = broadcast(AlertReceiver.ACTION_STOP_TRIP, 2) {}
@@ -259,6 +280,8 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
         /** The photo suggestion after a collect (#228), and its two buttons' codes; below every item's id (16 and up). */
         const val NUDGE_ID = 4
         const val UPDATE_ID = 8
+        /** "Get off at …" on a planned route (ergonomics review, finding 3); below every item's id. */
+        const val GET_OFF_ID = 12
         /** A suggestion not acted on goes by itself after an hour: you have left the place by then. */
         const val NUDGE_TIMEOUT_MS = 60 * 60_000L
         const val UNDO_WINDOW_MS = 30_000L

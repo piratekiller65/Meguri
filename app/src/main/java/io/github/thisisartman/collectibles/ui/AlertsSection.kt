@@ -64,6 +64,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.thisisartman.collectibles.R
 import com.google.android.gms.location.GeofenceStatusCodes
+import io.github.thisisartman.collectibles.alerts.AlertBlock
 import io.github.thisisartman.collectibles.alerts.AlertNotifier
 import io.github.thisisartman.collectibles.alerts.AlertSettings
 import io.github.thisisartman.collectibles.alerts.Geofences
@@ -143,6 +144,8 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
     val geoReady = remember(tick) { vm.geofences.ready() }
     val playOk = remember(tick) { vm.geofences.playServicesOk() }
     val notificationsOk = remember(tick) { vm.notifier.canPost() }
+    // Settings › Notifications › Alerts: off, no alert ever posts (ergonomics review, finding 1)
+    val alertsSwitchOn = remember(tick) { io.github.thisisartman.collectibles.alerts.NotifyPrefs.on(context, io.github.thisisartman.collectibles.alerts.NotifyCategory.ALERTS) }
     val geoError = remember(tick) { s.geofenceError }
     val until = remember(tick) { Dates.time(s.tripUntilMs) }
     val stoppedNoLocation = remember(tick) { s.tripStoppedNoLocation }
@@ -198,13 +201,27 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
         style = MaterialTheme.typography.bodySmall,
         color = if (status.second != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if ((tripOn || geoOn) && !notificationsOk) {
-        Text(
+    when (AlertBlock.of(tripOn || geoOn, notificationsOk, alertsSwitchOn)) {
+        AlertBlock.PHONE -> Text(
             stringResource(R.string.notif_off),
             Modifier.fillMaxWidth().clickable { openAppNotificationSettings(context) }.padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
+        AlertBlock.SWITCH -> androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.alerts_switch_off), Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+            )
+            androidx.compose.material3.TextButton(
+                onClick = { io.github.thisisartman.collectibles.alerts.NotifyPrefs.set(context, io.github.thisisartman.collectibles.alerts.NotifyCategory.ALERTS, true); tick++ },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.alerts_switch_on)) }
+        }
+        AlertBlock.NONE -> {}
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
