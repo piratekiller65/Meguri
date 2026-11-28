@@ -87,6 +87,12 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Page-by-page mockups in dev builds only (src/mockup, opened with adb ... --es page <name>); release has none
+    sourceSets {
+        getByName("debug") { kotlin.directories.add("src/mockup/java") }
+        getByName("devRelease") { kotlin.directories.add("src/mockup/java") }
+    }
 }
 
 room {
