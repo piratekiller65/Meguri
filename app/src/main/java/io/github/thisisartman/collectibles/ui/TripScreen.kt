@@ -147,7 +147,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             // The first Trip (#224)
-            title = { FirstTip(TipId.TRIP, modifier = Modifier.tourTarget(TourStep.TRIP), lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip)))) { Text(stringResource(R.string.trip_screen)) } },
+            title = { FirstTip(TipId.TRIP, lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip)))) { Text(stringResource(R.string.trip_screen)) } },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
             actions = {
                 if (from != null || to != null) IconButton(onClick = { setEnds(null, null); localOnly = false; vm.clearTrip(); alerts.geofences.refreshInBackground() }) {
@@ -164,8 +164,8 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 }) { Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.trip_share)) }
             },
         )
-        // From and To, with a swap
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // From and To, with a swap; the tour's Trip step points here (#236)
+        Row(Modifier.fillMaxWidth().tourTarget(TourStep.TRIP).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_route), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StationField(stringResource(R.string.trip_from), from?.let { byId[it] }, ja) { picking = true }
