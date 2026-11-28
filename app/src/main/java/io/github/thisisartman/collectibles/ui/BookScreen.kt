@@ -119,6 +119,10 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             // What used to be the profile page (owner, 2026-11-08: one page, called My book)
             if (!marking) {
                 item(key = "summary") { BookSummary(vm, nav) }
+                // Regions loaded, nothing collected yet: Nearby is the next step (ergonomics review, finding 10)
+                if (rows.isNotEmpty() && rows.none { it.collected }) item(key = "nothing-yet") {
+                    BookEmpty(stringResource(R.string.book_nothing_yet), stringResource(R.string.book_open_nearby)) { nav.openTab("nearby") }
+                }
                 // B1 (owner, 2026-11-08): one tile per kind; each kind's collections and finds are a tap away
                 item(key = "kinds") {
                     val lineStations by vm.lineStations.collectAsStateWithLifecycle()
@@ -202,8 +206,9 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                     }
                 }
             }
+            // No region yet: that is the next step (ergonomics review, finding 10)
             if (rows.isEmpty()) {
-                item { Text(stringResource(R.string.nearby_empty_book), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { BookEmpty(stringResource(R.string.book_no_regions), stringResource(R.string.book_get_region)) { MoreStart.regions(); nav.openMore() } }
             }
         }
         if (marking) {
@@ -376,5 +381,16 @@ fun LineScreen(vm: MainViewModel, lineId: String, nav: NavHostController, onBack
                 }
             }
         }
+    }
+}
+
+/** What My book says when there is nothing in it yet, with the button for the next step. */
+@Composable
+private fun BookEmpty(text: String, action: String, onAction: () -> Unit) {
+    androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
+        Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        androidx.compose.material3.OutlinedButton(
+            onClick = onAction, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
+        ) { Text(action) }
     }
 }

@@ -610,7 +610,8 @@ fun MoreScreen(
     }
     // Settings as a short list of sections, each its own page (owner's pick B, #71, 2026-11-07). The dialogs and
     // file pickers above stay here, so each section's rows work exactly as before.
-    var section by rememberSaveable { mutableStateOf<String?>(null) }
+    // A button elsewhere can open one page straight away (empty My book's "Download a region")
+    var section by rememberSaveable { mutableStateOf<String?>(MoreStart.take()) }
     // The tour's backup step opens Backup and data (#236)
     LaunchedEffect(Tour.section) { Tour.section?.let { section = it; Tour.section = null } }
     androidx.activity.compose.BackHandler(enabled = section != null) { section = parentOf(section) }
