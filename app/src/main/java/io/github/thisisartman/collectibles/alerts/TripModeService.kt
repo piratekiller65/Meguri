@@ -59,6 +59,14 @@ class TripModeService : Service() {
     private val stopAtEnd = Runnable { log.i("Trip", "End of the trip time"); stopSelfAndClear() }
 
     private val listener = LocationListenerCompat { loc -> onLocation(loc) }
+    private val fused by lazy { com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(this) }
+    private val playListener = com.google.android.gms.location.LocationListener { loc -> onLocation(loc) }
+
+    /** Stops whichever way positions were coming: Android's providers or Play services. */
+    private fun stopUpdates() {
+        lm?.let { LocationManagerCompat.removeUpdates(it, listener) }
+        runCatching { fused.removeLocationUpdates(playListener) }
+    }
     private var mode = LocationMode.BATTERY
     private var prefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -102,11 +110,24 @@ class TripModeService : Service() {
     private fun request(ms: Long) {
         val m = lm ?: return
         intervalMs = ms
-        LocationManagerCompat.removeUpdates(m, listener)
+        stopUpdates()
         val fine = ContextCompat.checkSelfPermission(this, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val enabled = m.allProviders.filter { runCatching { m.isProviderEnabled(it) }.getOrDefault(false) }.toSet()
-        val provider = AlertRules.provider(mode, fine, enabled)
+        val play = runCatching {
+            com.google.android.gms.common.GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this) == com.google.android.gms.common.ConnectionResult.SUCCESS
+        }.getOrDefault(false)
+        val provider = AlertRules.provider(mode, fine, enabled, play)
         if (provider == null) { log.w("Trip", "No location provider is on"); return }
+        if (provider == AlertRules.PLAY_BALANCED) {
+            // Low power: Play services at balanced power, Wi-Fi and cell only, never GPS (owner, 2026-11-29)
+            val req = com.google.android.gms.location.LocationRequest.Builder(com.google.android.gms.location.Priority.PRIORITY_BALANCED_POWER_ACCURACY, ms)
+                .setMinUpdateIntervalMillis(ms)
+                .build()
+            runCatching { fused.requestLocationUpdates(req, playListener, Looper.getMainLooper()) }
+                .onSuccess { log.d("Trip", "A position every ${ms / 1000} s from Play services, balanced power (${mode.name.lowercase()})") }
+                .onFailure { log.e("Trip", "Asking Play services for positions failed", it) }
+            return
+        }
         val realTime = mode == LocationMode.REAL_TIME
         val req = LocationRequestCompat.Builder(ms)
             .setQuality(if (realTime) LocationRequestCompat.QUALITY_HIGH_ACCURACY else LocationRequestCompat.QUALITY_BALANCED_POWER_ACCURACY)
@@ -161,7 +182,7 @@ class TripModeService : Service() {
 
     private fun stopSelfAndClear() {
         settings.tripUntilMs = 0L
-        lm?.let { LocationManagerCompat.removeUpdates(it, listener) }
+        stopUpdates()
         main.removeCallbacks(stopAtEnd)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -169,7 +190,7 @@ class TripModeService : Service() {
 
     override fun onDestroy() {
         running = false
-        lm?.let { LocationManagerCompat.removeUpdates(it, listener) }
+        stopUpdates()
         prefsListener?.let { settings.stopListening(it) }
         prefsListener = null
         main.removeCallbacks(stopAtEnd)

@@ -62,16 +62,26 @@ class AlertDrivingTest {
 
     @Test fun oneProviderPerMode() {
         val all = setOf("gps", "network", "fused")
+        // High priority: GPS with precise location, as before
         assertEquals("gps", AlertRules.provider(LocationMode.REAL_TIME, fine = true, enabled = all))
-        // Battery saver keeps GPS too (as 0.7.1), it just asks less often
-        assertEquals("gps", AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = all))
+        assertEquals("gps", AlertRules.provider(LocationMode.REAL_TIME, fine = true, enabled = all, playServices = true))
         // Approximate location only: never GPS
         assertEquals("fused", AlertRules.provider(LocationMode.REAL_TIME, fine = false, enabled = all))
         // Before Android 12 there is no fused provider
-        assertEquals("network", AlertRules.provider(LocationMode.BATTERY, fine = false, enabled = setOf("gps", "network")))
-        assertEquals("fused", AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = setOf("fused", "network")))
-        assertEquals("gps", AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = setOf("gps")))
-        assertNull(AlertRules.provider(LocationMode.BATTERY, fine = false, enabled = setOf("gps")))
+        assertEquals("network", AlertRules.provider(LocationMode.REAL_TIME, fine = false, enabled = setOf("gps", "network")))
+        assertNull(AlertRules.provider(LocationMode.REAL_TIME, fine = false, enabled = setOf("gps")))
+    }
+
+    @Test fun lowPowerNeverUsesGps() {
+        val all = setOf("gps", "network", "fused")
+        // Owner, 2026-11-29: Play services at balanced power (Wi-Fi and cell), even with precise location allowed
+        assertEquals(AlertRules.PLAY_BALANCED, AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = all, playServices = true))
+        assertEquals(AlertRules.PLAY_BALANCED, AlertRules.provider(LocationMode.BATTERY, fine = false, enabled = setOf("gps"), playServices = true))
+        // No Play services: the network provider, never GPS or Android's own fused provider
+        assertEquals("network", AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = all))
+        assertEquals("network", AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = setOf("fused", "network")))
+        assertNull(AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = setOf("gps")))
+        assertNull(AlertRules.provider(LocationMode.BATTERY, fine = true, enabled = setOf("gps", "fused")))
     }
 
     @Test fun driveToFencesAnswerFaster() {
