@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 0.7.3 fixes from the ergonomics review (2026-11-29) -->
+<resources>
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="discard_boxes">The stamp boxes on this page will be lost.</string>
+    <string name="scan_discard_title">Discard this scan?</string>
+    <string name="scan_discard_body">You\'ll need to scan the card again.</string>
+    <string name="scan_keep">Keep</string>
+    <string name="alerts_switch_off">Alerts are off in Notifications, so none will arrive.</string>
+    <string name="alerts_switch_on">Turn on</string>
+    <string name="get_off_title">Get off at %1$s</string>
+    <string name="get_off_text">%1$s to go</string>
+    <string name="trip_cleared">Plan cleared</string>
+    <string name="book_no_regions">No regions yet. Download one to see what you can collect.</string>
+    <string name="book_get_region">Download a region</string>
+    <string name="book_nothing_yet">Nothing collected yet. Nearby shows what you can get around you.</string>
+    <string name="book_open_nearby">Open Nearby</string>
+</resources>

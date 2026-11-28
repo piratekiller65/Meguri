@@ -64,9 +64,13 @@ fun WhereDialog(onPick: (AutoBackup.Where) -> Unit, onDismiss: () -> Unit) {
  */
 @Composable
 fun ServerDialog(saved: ServerLogin?, onSaved: (ServerLogin) -> Unit, onRemove: (() -> Unit)?, onDismiss: () -> Unit) {
-    var url by remember { mutableStateOf(saved?.url.orEmpty()) }
-    var user by remember { mutableStateOf(saved?.user.orEmpty()) }
+    // The address and user name are kept when the phone turns; the password is not put in saved state (ergonomics
+    // review, finding 5). Leaving with changes asks first
+    var url by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(saved?.url.orEmpty()) }
+    var user by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(saved?.user.orEmpty()) }
     var password by remember { mutableStateOf(saved?.password.orEmpty()) }
+    var askDiscard by remember { mutableStateOf(false) }
+    val changed = url != saved?.url.orEmpty() || user != saved?.user.orEmpty() || password != saved?.password.orEmpty()
     var trusted by remember { mutableStateOf(saved?.trusted) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -115,8 +119,13 @@ fun ServerDialog(saved: ServerLogin?, onSaved: (ServerLogin) -> Unit, onRemove: 
         return
     }
 
+    if (askDiscard) {
+        DiscardChangesDialog(onDiscard = { askDiscard = false; onDismiss() }, onKeep = { askDiscard = false })
+        return
+    }
+
     AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = { if (!busy) { if (changed) { askDiscard = true } else onDismiss() } },
         title = { Text(stringResource(R.string.server_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -165,7 +166,7 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
         NotebookSession.workBoxes = boxes
         NotebookSession.work = read
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(stringResource(R.string.nb_match_title)) },
@@ -326,11 +327,19 @@ fun NotebookReviewScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val accent = MaterialTheme.colorScheme.primary
     val handle = with(LocalDensity.current) { 28.dp.toPx() }
 
+    var askDiscard by remember { mutableStateOf(false) }
+    val back: () -> Unit = { if (boxes.isNotEmpty()) { askDiscard = true } else onBack() }
+    androidx.activity.compose.BackHandler(enabled = boxes.isNotEmpty()) { askDiscard = true }
+    if (askDiscard) DiscardChangesDialog(
+        onDiscard = { askDiscard = false; onBack() }, onKeep = { askDiscard = false },
+        body = stringResource(R.string.discard_boxes),
+    )
+
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(stringResource(R.string.nb_review_title)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         Text(stringResource(R.string.nb_review_hint), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
