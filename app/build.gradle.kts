@@ -95,12 +95,6 @@ android {
     }
 }
 
-// Test build for the bulk-suggest page (#206) only: above the Poco's dev copy (18), so it installs over it.
-// Drop this before merging.
-androidComponents {
-    onVariants(selector().withBuildType("devRelease")) { v -> v.outputs.forEach { it.versionCode.set(19) } }
-}
-
 room {
     schemaDirectory("$projectDir/schemas")
 }
