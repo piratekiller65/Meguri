@@ -342,26 +342,28 @@ class CollectionRepository @Inject constructor(
         uris: List<android.net.Uri>, known: List<PhotoSuggest.Known>, onRead: (done: Int) -> Unit = {},
     ): Map<String, PhotoSuggest.Suggestion> {
         val out = LinkedHashMap<String, PhotoSuggest.Suggestion>()
-        readAndSuggest(uris, known) { i, _, s -> s?.let { out[uris[i].toString()] = it }; onRead(i + 1) }
+        readAndSuggest(uris, known, onRead) { i, _, s -> s?.let { out[uris[i].toString()] = it } }
         return out
     }
 
     /** [suggestFromText] photo by photo, with the text read: also what the dev build's bulk-suggest page shows. */
     suspend fun readAndSuggest(
-        uris: List<android.net.Uri>, known: List<PhotoSuggest.Known>,
+        uris: List<android.net.Uri>, known: List<PhotoSuggest.Known>, onRead: (done: Int) -> Unit = {},
         each: (index: Int, text: String, suggestion: PhotoSuggest.Suggestion?) -> Unit,
     ) {
         val t0 = now()
-        val rules = mutableListOf<PhotoSuggest.Rule>()
+        val reads = mutableListOf<PhotoSuggest.Read>()
         io.github.thisisartman.collectibles.photo.PhotoText.open(context).use { reader ->
             uris.forEachIndexed { i, uri ->
                 val read = reader.read(context, uri)
-                val shot = read.width > 0 && isScreenshot(uri, read.width, read.height)
-                val s = PhotoSuggest.suggest(read.text, shot, known)
-                s?.let { rules += it.rule }
-                each(i, read.text, s)
+                reads += PhotoSuggest.Read(read.text, read.width > 0 && isScreenshot(uri, read.width, read.height))
+                onRead(i + 1)
             }
         }
+        // All together: a station one letter off is only guessed among the prefectures the other photos are in
+        val found = PhotoSuggest.suggestAll(reads, known)
+        found.forEachIndexed { i, s -> each(i, reads[i].text, s) }
+        val rules = found.filterNotNull().map { it.rule }
         log.i("Share", "Read the text on ${uris.size} photos in ${now() - t0} ms: ${rules.size} suggested (" +
             rules.groupingBy { it }.eachCount().entries.joinToString { "${it.key} ${it.value}" } + ")")
     }

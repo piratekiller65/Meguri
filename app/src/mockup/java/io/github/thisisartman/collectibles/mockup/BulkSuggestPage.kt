@@ -49,7 +49,7 @@ fun BulkSuggestPage(dir: String?, repo: CollectionRepository) {
         val byId = withContext(Dispatchers.IO) { repo.itemsById(known.map { it.id }) }
         val t0 = System.currentTimeMillis()
         status = "Reading ${files.size} pictures against ${known.size} items…"
-        repo.readAndSuggest(files.map { Uri.fromFile(it) }, known) { i, text, s ->
+        repo.readAndSuggest(files.map { Uri.fromFile(it) }, known, onRead = { status = "Read $it of ${files.size}" }) { i, text, s ->
             val (key, name) = when (val t = s?.target) {
                 is PhotoSuggest.Target.Existing -> byId[t.id] ?: ("" to t.id)
                 is PhotoSuggest.Target.New -> "" to t.name
@@ -57,7 +57,6 @@ fun BulkSuggestPage(dir: String?, repo: CollectionRepository) {
             }
             val line = Line(files[i].name, s?.let { "${it.rule} ${it.type}" + if (it.target is PhotoSuggest.Target.New) " NEW" else "" } ?: "Unsorted", key, name, text)
             lines += line
-            status = "Read ${i + 1} of ${files.size}"
         }
         val out = File(context.getExternalFilesDir(null), "bulk-suggest.csv")
         withContext(Dispatchers.IO) {
