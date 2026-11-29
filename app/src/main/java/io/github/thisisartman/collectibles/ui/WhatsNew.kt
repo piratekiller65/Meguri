@@ -45,23 +45,14 @@ object WhatsNew {
             ),
         ),
         Section(
-            "New in 0.7.2", "0.7.2の新機能",
-            listOf(
-                "Roadside stations, manhole and dam cards alert from 1 km" to "道の駅・マンホールカード・ダムカードは1km手前から通知",
-                "Location updates: Low power or High priority (Settings, Alerts)" to "位置の更新：省電力または高精度（設定 › 通知）",
-                "Stamp photos crop to their shape: circle or square" to "スタンプの写真は形に合わせて切り抜き：円または四角",
-                "Photo editor: Circle, Square or Free, and an Edit button on the photo" to "写真の編集：円・四角・自由、写真の上に編集ボタン",
-                "Update from inside the app (Help and about)" to "アプリ内でアップデート（ヘルプと情報）",
-                "Add from a backup: merge another phone's collection, pick what to keep" to "バックアップから追加：別のスマホのコレクションを統合、残す方を選べます",
-                "Shared photos get a suggested place from the text on them" to "共有した写真は、写っている文字から行き先を提案",
-            ),
-        ),
-        Section(
             "Fixed", "修正",
             listOf(
-                "Travelling alerts no longer crash without location access" to "位置情報の許可がなくても移動中の通知が落ちなくなりました",
-                "Your best backup is never replaced by a much smaller one" to "いちばん良いバックアップが小さなものに置き換わりません",
-                "Place search sends only a rounded position" to "場所の検索はおおよその位置だけを送ります",
+                "Nearby shows the nearest few in each section, the rest fold away" to "近くは各セクションで近い順に表示、残りは折りたためます",
+                "Stamps and Cards are tabs; tile size is − and + in the sort menu" to "スタンプとカードはタブに。タイルの大きさは並べ替えメニューの−と＋で",
+                "The Alerts page says when notifications are off, with Turn on" to "「通知の種類」で近くの通知がオフのときはお知らせ、「オンにする」で戻せます",
+                "Get off alerts ring" to "降りる駅のお知らせが鳴るように",
+                "Asks before throwing away what you typed" to "入力した内容を消す前に確認します",
+                "Clearing a trip plan can be undone" to "トリップの予定を消しても元に戻せます",
             ),
         ),
     )

@@ -2,6 +2,41 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [0.7.3] - 2026-11-29
+
+Nearby said there were 336 station stamps near me. That's not nearby, that's half the prefecture. The Stamps and Cards switch sat right under the Places switch, and tile size was a toggle nobody could explain. After much RnD, Nearby shows what's actually close, folds the rest away, and tile size is a plain − and +.
+
+Collecting got quicker too. Hold a tile, slide to Stamp or Ekitag, let go. New here? A short tour shows you around, and you can skip it. (No hard feelings. Much.)
+
+### Highlights
+- Hold a tile and slide to Stamp, Ekitag or Card. Let go and it's collected. Changed your mind? Undo.
+- Nearby shows the nearest few in each section and folds the rest. 336 stations was a bit much.
+- Stamps and Cards are proper tabs now. Swipe between them.
+- Tile size is − and +. The mystery switch is gone.
+- Shortcuts on the bottom bar: tap Nearby again to search, hold + to scan, hold My book for Settings.
+- First time in? A quick tour shows you around. Skip it if you like; Help and about has it if you change your mind.
+- Collected something? Meguri can nudge you to take a photo of the place. Settings › Notifications › Suggestions turns it off.
+- If notifications are off, the Alerts page says so now, with a button to fix it. No more waiting for alerts that can't arrive.
+- Typed a note and swiped away by accident? Meguri asks before throwing it out.
+
+### Everything in this release
+- Added hold-and-slide on tiles in Nearby, My book and place pages: the buttons fan out around the tile, the one under your finger shows its name, let go to collect (#227)
+- Added bottom bar shortcuts: tap Nearby again to search, hold Nearby to open the sheet full, hold + for Scan, hold My book for Settings; the + card keeps Scan and Add (#223)
+- Added first-time tips on the + card, place page, photo sheet, My book, Trip, Collection check and Back up now, and `Show tips again` in Help and about (#224)
+- Added a short tour after setup, with `Skip tour`, and `Take the tour again` in Help and about (#236)
+- Added a photo suggestion after you collect, with `Take photo` and `Not now`; not after saving a notebook page (#228)
+- Added `Settings › Notifications` with a switch each for Alerts, Suggestions, Backups and Updates; Photo hints is now part of Suggestions (#228)
+- Changed Nearby: the sheet animates between Places and Collectibles, Stamps and Cards are tabs you can swipe, the sort button uses the Sort icon, tile size is − and + from 3 to 6, and each section shows the nearest few with a tile to show more (#225)
+- Changed the help bubble so `Got it` sits on the last line, with no empty space (#224)
+- Changed wording across the new tips, tour and labels to match the words other apps use (#230)
+- Fixed the Alerts page claiming all is well while Notifications › Alerts is off; it now says so, with `Turn on` (#237)
+- Fixed `Get off at …` only updating the silent trip notification; it now rings once per stop (#237)
+- Fixed typed text being dropped on Edit details, Send feedback, the server form, New item, Share, the notebook page and the photo editor; Meguri asks `Discard changes?` and keeps input when the phone turns (#237)
+- Fixed the keyboard covering `Collect` on New item and `Save` on the notebook page (#237)
+- Fixed a scanned card being thrown away by a stray tap (#237)
+- Fixed clearing a trip plan with no Undo, and `Stop trip` hiding during a trip (#237)
+- Fixed empty My book pointing at + when the next step is to download a region (#237)
+
 ## [0.7.2] - 2026-11-28
 
 What if you're doing 60 on a country road and Meguri politely mentions the roadside station you passed a minute ago? Thanks, buddy. After much RnD, places you drive to now speak up a whole kilometre early, and a new High priority mode keeps pace with the car.
@@ -332,7 +367,8 @@ Narrator: he did not, in fact, keep it little, and proceeded to spend ungodly ho
 - Fixed large text hiding distances, titles and labels (#126)
 - Fixed removing a "had before the app" mark without asking first (#127)
 
-[Unreleased]: https://github.com/thisisartman/Meguri/compare/v0.7.2...testing
+[Unreleased]: https://github.com/thisisartman/Meguri/compare/v0.7.3...testing
+[0.7.3]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.3
 [0.7.2]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.2
 [0.7.1]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.1
 [0.7.0]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.0
