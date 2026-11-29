@@ -1,0 +1,1 @@
+Fix: an extra tap on My book while it's open no longer crashes Meguri. Every page was crash-tested before this release.

@@ -34,25 +34,9 @@ object WhatsNew {
     /** Notes for this version; empty means nothing to show. */
     val current: List<Section> = listOf(
         Section(
-            "New in 0.7.3", "0.7.3の新機能",
+            "Fixed in 0.7.4", "0.7.4の修正",
             listOf(
-                "Shortcuts: tap Nearby again to search, hold + to scan, hold My book for Settings" to "ショートカット：「近く」をもう一度タップで検索、＋の長押しでスキャン、「コレクション」の長押しで設定",
-                "Hold a tile, then slide to Stamp, Ekitag or Card to collect" to "タイルを長押しして、スタンプ・エキタグ・カードまで指をずらして集める",
-                "Tips the first time you open a page. Show tips again is in Help and about" to "ページを初めて開いたときにヒントを表示。「ヘルプと情報」でもう一度表示できます",
-                "A short tour after setup, with Skip tour. Take the tour again is in Help and about" to "設定のあとに使い方ガイド（スキップできます）。「ヘルプと情報」からもう一度見られます",
-                "Photo suggestion after you collect" to "集めたあとに写真を提案",
-                "Settings, Notifications: a switch each for Alerts, Suggestions, Backups and Updates" to "設定 › 通知の種類：近くの通知・提案・バックアップ・アップデートをそれぞれオン・オフ",
-            ),
-        ),
-        Section(
-            "Fixed", "修正",
-            listOf(
-                "Nearby shows the nearest few in each section, the rest fold away" to "近くは各セクションで近い順に表示、残りは折りたためます",
-                "Stamps and Cards are tabs; tile size is − and + in the sort menu" to "スタンプとカードはタブに。タイルの大きさは並べ替えメニューの−と＋で",
-                "The Alerts page says when notifications are off, with Turn on" to "「通知の種類」で近くの通知がオフのときはお知らせ、「オンにする」で戻せます",
-                "Get off alerts ring" to "降りる駅のお知らせが鳴るように",
-                "Asks before throwing away what you typed" to "入力した内容を消す前に確認します",
-                "Clearing a trip plan can be undone" to "トリップの予定を消しても元に戻せます",
+                "An extra tap on My book while it's open no longer crashes Meguri" to "「コレクション」を開いているときにもう一度タップしても、アプリが落ちなくなりました",
             ),
         ),
     )

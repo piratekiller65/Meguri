@@ -170,6 +170,17 @@ fun QuickFanHost(content: @Composable () -> Unit) {
         Box(Modifier.placedAt(c.x, c.y, Offset.Zero)) { o.mark() }
         val w = fan.size.width.toFloat()
         val h = fan.size.height.toFloat()
+        // Everything here is collected (owner, 2026-11-29, held Yunotani: a lone greyed button over the next tile read
+        // as "Collect, collected" for that tile): no fan, just "Collected" on the held tile
+        if (o.items.all { it.row.collected }) {
+            val above = with(density) { o.ring.height / 2 + 22.dp.toPx() }
+            Box(Modifier.placedAt(c.x, c.y - above, Offset.Zero).graphicsLayer { alpha = dim }) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
+                    Text(stringResource(R.string.state_collected), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+            return@Box
+        }
         val spots = angles.map { Radial.position(c.x, c.y, fan.radius, it, fan.buttonPx / 2, w, h) }
         o.items.take(angles.size).forEachIndexed { i, q ->
             val (tx, ty) = spots[i]
@@ -217,7 +228,7 @@ private fun FanButton(q: QuickItem, x: Float, y: Float, deg: Double, others: Lis
         AnimatedVisibility(hovered && progress > 0.5f, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
                 Text(
-                    if (done) stringResource(R.string.quick_collected, label) else label,
+                    if (done) stringResource(R.string.state_collected) else label,
                     Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 )
             }

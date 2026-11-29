@@ -3,6 +3,5 @@
 <resources>
     <string name="quick_stamp">スタンプを押す</string>
     <string name="quick_collect">集める</string>
-    <string name="quick_collected">%1$s（取得済み）</string>
     <string name="quick_collect_action">%1$sを集める</string>
 </resources>
