@@ -335,7 +335,7 @@ fun MeguriMap(
                 spread[p.id] = (step * kotlin.math.cos(a)).toFloat() to (step * kotlin.math.sin(a)).toFloat()
             }
         }
-        s.getSourceAs<GeoJsonSource>(SRC)?.setGeoJson(
+        s.publish(SRC,
             FeatureCollection.fromFeatures(
                 looks.map { (p, l) ->
                     Feature.fromGeometry(Point.fromLngLat(p.lng, p.lat)).apply {
@@ -358,6 +358,7 @@ fun MeguriMap(
         if (looks.none { it.second.picture != null || it.second.cardCode != null }) return@LaunchedEffect
         ensureMarkers(s, looks.map { it.second.plain })
         ensureMarkers(s, looks.map { it.second })
+        if (style !== s) return@LaunchedEffect
         publishMarkers(s)
     }
     // Pins and position follow the data; the camera is placed once, around you and the nearest pins.
@@ -414,11 +415,12 @@ fun MeguriMap(
         val m = map ?: return@LaunchedEffect
         // Category icons first (a handful, quick), so every item shows at once; pictures follow below
         ensureMarkers(s, looks.map { it.second.plain })
+        if (style !== s) return@LaunchedEffect
         publishMarkers(s)
-        s.getSourceAs<GeoJsonSource>(SRC_HERE)?.setGeoJson(
+        s.publish(SRC_HERE,
             FeatureCollection.fromFeatures(listOfNotNull(here?.let { Feature.fromGeometry(Point.fromLngLat(it.second, it.first)) })),
         )
-        s.getSourceAs<GeoJsonSource>(SRC_ROUTE)?.setGeoJson(
+        s.publish(SRC_ROUTE,
             FeatureCollection.fromFeatures(
                 if (route.size >= 2) listOf(Feature.fromGeometry(org.maplibre.geojson.LineString.fromLngLats(route.map { Point.fromLngLat(it.second, it.first) })))
                 else emptyList(),
@@ -448,7 +450,7 @@ fun MeguriMap(
     LaunchedEffect(style, highlight, insetPx) {
         val s = style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        s.getSourceAs<GeoJsonSource>(SRC_HIGHLIGHT)?.setGeoJson(
+        s.publish(SRC_HIGHLIGHT,
             FeatureCollection.fromFeatures(
                 highlight.map { p ->
                     Feature.fromGeometry(
@@ -618,5 +620,20 @@ private class MapListeners {
     fun removeFrom(m: MapLibreMap) {
         move?.let(m::removeOnCameraMoveListener); idle?.let(m::removeOnCameraIdleListener); click?.let(m::removeOnMapClickListener)
         move = null; idle = null; click = null
+    }
+}
+
+/**
+ * Puts [features] into this style's GeoJSON source [id], or does nothing when the style was replaced or is still
+ * loading. MapLibre throws "Calling getSourceAs when a newer style is loading/has loaded" on a stale style: tapping
+ * My book while it was open reloaded the map under a pin update that was still drawing pictures, and the app
+ * crashed (#243, S23 log 2026-11-29, 0.7.1 and 0.7.2).
+ */
+private fun Style.publish(id: String, features: FeatureCollection) {
+    if (!isFullyLoaded) return
+    try {
+        getSourceAs<GeoJsonSource>(id)?.setGeoJson(features)
+    } catch (e: IllegalStateException) {
+        android.util.Log.w("Map", "Skipped an update to $id: the map's style changed (${e.message})")
     }
 }
