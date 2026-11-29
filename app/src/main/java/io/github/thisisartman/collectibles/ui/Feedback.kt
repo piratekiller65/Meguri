@@ -106,14 +106,19 @@ object Feedback {
 @Composable
 fun FeedbackSheet(logFiles: () -> List<File>, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var text by remember { mutableStateOf("") }
-    var withLog by remember { mutableStateOf(true) }
-    val pictures = remember { mutableStateListOf<Uri>() }
+    // Kept when the phone turns, and asked about before it is dropped (ergonomics review, finding 5)
+    var text by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var withLog by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    val pictures = rememberSaveableUris()
     var failed by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(6)) { picked ->
         picked.forEach { if (it !in pictures) pictures += it }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val changed = text.isNotBlank() || pictures.isNotEmpty()
+    var askDiscard by remember { mutableStateOf(false) }
+    val sheetState = rememberGuardedSheetState(changed = { changed }, onAsk = { askDiscard = true })
+    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onDismiss() }, onKeep = { askDiscard = false })
+    ModalBottomSheet(onDismissRequest = { if (changed) { askDiscard = true } else onDismiss() }, sheetState = sheetState) {
         // Send stays on screen (owner's rule, 2026-11-20: important actions never scroll away): the form scrolls,
         // the button sits under it, above the keyboard and the navigation bar
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {

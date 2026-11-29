@@ -1,0 +1,16 @@
+package io.github.thisisartman.collectibles.ui
+
+/**
+ * Which Settings page to open next, for a button elsewhere that leads straight to one (empty My book's "Download a
+ * region", ergonomics review finding 10). Taken once by Settings when it opens.
+ */
+object MoreStart {
+    private var next: String? = null
+
+    fun regions() { next = REGIONS }
+
+    fun take(): String? = next.also { next = null }
+
+    /** The same name as Settings' own Regions page. */
+    const val REGIONS = "regions"
+}

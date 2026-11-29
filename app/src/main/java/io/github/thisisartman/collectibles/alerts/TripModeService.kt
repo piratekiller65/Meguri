@@ -56,6 +56,9 @@ class TripModeService : Service() {
     /** Today's route stations with their places, loaded once per plan. */
     private var routeCache: Pair<SavedTrip, List<Pair<Item, Pair<Double, Double>>>>? = null
     private var prev: Fix? = null
+    /** Stops on today's route already given a "Get off at …" alert, and the route they belong to. */
+    private var getOffRoute: SavedTrip? = null
+    private val getOffDone = mutableSetOf<String>()
     private val stopAtEnd = Runnable { log.i("Trip", "End of the trip time"); stopSelfAndClear() }
 
     private val listener = LocationListenerCompat { loc -> onLocation(loc) }
@@ -165,6 +168,15 @@ class TripModeService : Service() {
                 if (from != null && to != null) notifier.tripRouteTitle(from, to, time(settings.tripUntilMs)) else null
             } else null
             nearestText = listOfNotNull(off?.let { notifier.getOffText(it.first, it.second) }, near).joinToString("\n").ifEmpty { null }
+            // A sounding "Get off at …" once per stop, as it comes near (ergonomics review, finding 3); not for where you got on
+            if (route != null && off != null && off.first.id != route.from) {
+                if (getOffRoute != route) { getOffRoute = route; getOffDone.clear() }
+                if (GetOffAlert.due(off.first.id, off.second, getOffDone)) {
+                    getOffDone += off.first.id
+                    notifier.notifyGetOff(off.first, off.second)
+                    log.i("Trip", "Get off alert for a stop ${off.second.toInt()} m away")
+                }
+            }
             main.post {
                 updateNotification()
                 // Re-ask only on a real change, so GPS is not restarted on every fix

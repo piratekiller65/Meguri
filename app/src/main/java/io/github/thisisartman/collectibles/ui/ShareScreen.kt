@@ -114,6 +114,12 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
     var changing by remember { mutableStateOf<Int?>(null) }
     var adding by remember { mutableStateOf(false) }
     val picked = groups.indices.mapNotNull { i -> chosen[i]?.let { it to groups[i] } }
+    // Once something was picked or confirmed by hand, Close and Back ask first (ergonomics review, finding 5)
+    var touched by remember { mutableStateOf(false) }
+    var askDiscard by remember { mutableStateOf(false) }
+    val close: () -> Unit = { if (touched && !adding) { askDiscard = true } else onClose() }
+    androidx.activity.compose.BackHandler(enabled = touched && !adding) { askDiscard = true }
+    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onClose() }, onKeep = { askDiscard = false })
     val pickedText = textGroups.indices.filter { confirmed[it] == true }.map { i ->
         val g = textGroups[i]
         val s = instead[i]?.let { id -> g.suggestion.copy(target = PhotoSuggest.Target.Existing(id), kind = io.github.thisisartman.collectibles.data.PhotoKind.OTHER, cover = null) } ?: g.suggestion
@@ -124,7 +130,7 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(pluralStringResource(R.plurals.share_title, shareCount, shareCount)) },
-            navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) } },
+            navigationIcon = { IconButton(onClick = close) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) } },
         )
         if (photos == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -163,7 +169,7 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
                 val row = (instead[i] ?: (g.suggestion.target as? PhotoSuggest.Target.Existing)?.id)?.let { id -> rows.firstOrNull { it.item.id == id } }
                 SuggestionCard(
                     g, row, if (instead[i] != null) null else (g.suggestion.target as? PhotoSuggest.Target.New), ja, confirmed[i] == true,
-                    onConfirm = { confirmed[i] = it }, onChange = { changingText = i },
+                    onConfirm = { confirmed[i] = it; touched = true }, onChange = { changingText = i },
                 )
             }
             if (textGroups.isNotEmpty() && groups.isNotEmpty()) item {
@@ -201,8 +207,8 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
     changingText?.let { i ->
         PickSheet(
             group = PhotoGroup(textGroups[i].photos, null), rows = rows, here = here, ja = ja,
-            onPick = { id -> instead[i] = id; confirmed[i] = true; changingText = null },
-            onLeaveOut = { instead.remove(i); confirmed[i] = false; changingText = null },
+            onPick = { id -> instead[i] = id; confirmed[i] = true; touched = true; changingText = null },
+            onLeaveOut = { instead.remove(i); confirmed[i] = false; touched = true; changingText = null },
             onDismiss = { changingText = null },
         )
     }
@@ -210,8 +216,8 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
     changing?.let { i ->
         PickSheet(
             group = groups[i], rows = rows, here = here, ja = ja,
-            onPick = { id -> chosen[i] = id; changing = null },
-            onLeaveOut = { chosen[i] = null; changing = null },
+            onPick = { id -> chosen[i] = id; touched = true; changing = null },
+            onLeaveOut = { chosen[i] = null; touched = true; changing = null },
             onDismiss = { changing = null },
         )
     }

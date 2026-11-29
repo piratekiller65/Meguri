@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -127,11 +128,20 @@ fun NewItemScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    // Back with something filled in asks first (ergonomics review, finding 5)
+    val changed = !saving && (name.isNotBlank() || otherName.isNotBlank() || kindText.isNotBlank() || cost.isNotBlank() ||
+        placeQuery.isNotBlank() || category != null || place != null)
+    var askDiscard by remember { mutableStateOf(false) }
+    val back: () -> Unit = { if (changed) { askDiscard = true } else onBack() }
+    androidx.activity.compose.BackHandler(enabled = changed) { askDiscard = true }
+    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onBack() }, onKeep = { askDiscard = false })
+
+    // imePadding: Collect and Photo stay above the keyboard (finding 6)
+    Column(Modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(stringResource(R.string.new_title)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),

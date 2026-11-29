@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -56,34 +57,43 @@ private val RETYPE = listOf(
 fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
     val ja = isJapanese()
     val scope = rememberCoroutineScope()
-    var nameJa by remember { mutableStateOf(item.nameJa) }
-    var nameEn by remember { mutableStateOf(item.nameRomaji.orEmpty()) }
-    var place by remember { mutableStateOf(item.placeName.orEmpty()) }
-    var address by remember { mutableStateOf(item.address.orEmpty()) }
-    var hours by remember { mutableStateOf(item.hoursText.orEmpty()) }
-    var notes by remember { mutableStateOf(item.notes.orEmpty()) }
-    var lat by remember { mutableStateOf(item.lat) }
-    var lng by remember { mutableStateOf(item.lng) }
+    var nameJa by rememberSaveable { mutableStateOf(item.nameJa) }
+    var nameEn by rememberSaveable { mutableStateOf(item.nameRomaji.orEmpty()) }
+    var place by rememberSaveable { mutableStateOf(item.placeName.orEmpty()) }
+    var address by rememberSaveable { mutableStateOf(item.address.orEmpty()) }
+    var hours by rememberSaveable { mutableStateOf(item.hoursText.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(item.notes.orEmpty()) }
+    var lat by rememberSaveable { mutableStateOf(item.lat) }
+    var lng by rememberSaveable { mutableStateOf(item.lng) }
     // A card's cover (#203): typed or pasted as on the card, or where you stand at the cover; blank clears it
-    var cover by remember {
+    val coverStart = if (item.coverLat != null && item.coverLng != null) String.format(Locale.US, "%.6f, %.6f", item.coverLat, item.coverLng) else ""
+    var cover by rememberSaveable {
         mutableStateOf(
             if (item.coverLat != null && item.coverLng != null) String.format(Locale.US, "%.6f, %.6f", item.coverLat, item.coverLng) else "",
         )
     }
     var coverBad by remember { mutableStateOf(false) }
-    var link by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var link by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     // Things you added yourself can change type: a stamp added as a station stamp can become a Place, which also takes
     // a goshuin (owner, 2026-11-15, Hakkaisan). Catalogue items keep theirs.
-    var type by remember { mutableStateOf(item.type) }
+    var type by rememberSaveable { mutableStateOf(item.type) }
     val canRetype = item.origin == io.github.thisisartman.collectibles.data.Origin.USER && item.type != io.github.thisisartman.collectibles.data.ItemType.CUSTOM
     val noLink = stringResource(R.string.edit_link_failed)
     val noHere = stringResource(R.string.edit_no_position)
     val nothing = stringResource(R.string.edit_search_none)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    // Typed work is not dropped without asking (ergonomics review, finding 5): a swipe, a tap outside or Back asks first
+    val changed = nameJa != item.nameJa || nameEn != item.nameRomaji.orEmpty() || place != item.placeName.orEmpty() ||
+        address != item.address.orEmpty() || hours != item.hoursText.orEmpty() || notes != item.notes.orEmpty() ||
+        lat != item.lat || lng != item.lng || cover != coverStart || type != item.type
+    var askDiscard by remember { mutableStateOf(false) }
+    val sheetState = rememberGuardedSheetState(changed = { changed }, onAsk = { askDiscard = true })
+    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onDismiss() }, onKeep = { askDiscard = false })
+
+    ModalBottomSheet(onDismissRequest = { if (changed) { askDiscard = true } else onDismiss() }, sheetState = sheetState) {
         // Cancel and Save stay on screen (owner's rule, 2026-11-20: important actions never scroll away): the form
         // scrolls, the buttons sit under it, above the keyboard and the navigation bar
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {

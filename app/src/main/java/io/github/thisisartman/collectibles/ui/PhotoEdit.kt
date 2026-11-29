@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -164,15 +165,24 @@ private fun frameSide(w: Float, h: Float) = min(w, h) * 0.86f
  */
 @Composable
 fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boolean) -> Unit) -> Unit) {
-    Dialog(onDismissRequest = onCancel, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // The edit is kept when the phone turns, and Back or Cancel with a change asks first (ergonomics review, finding 5)
+    var turns by rememberSaveable(photo.id) { mutableStateOf(0) }
+    var degrees by rememberSaveable(photo.id) { mutableStateOf(0f) }
+    var crop by rememberSaveable(photo.id, stateSaver = RECT_SAVER) { mutableStateOf(EditRect(0f, 0f, 1f, 1f)) }
+    var frame by rememberSaveable(photo.id) { mutableStateOf(Frame.FREE) }
+    // How it opened, to tell whether anything changed; set once, not again after the phone turns
+    var startCrop by rememberSaveable(photo.id, stateSaver = RECT_SAVER) { mutableStateOf(EditRect(0f, 0f, 1f, 1f)) }
+    var startFrame by rememberSaveable(photo.id) { mutableStateOf(Frame.FREE) }
+    var started by rememberSaveable(photo.id) { mutableStateOf(false) }
+    var loaded by remember(photo.id) { mutableStateOf(false) }
+    val changed = loaded && started && (turns != 0 || degrees != 0f || crop != startCrop || frame != startFrame)
+    var askDiscard by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { if (changed) { askDiscard = true } else onCancel() }
+    Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onCancel() }, onKeep = { askDiscard = false })
         val context = LocalContext.current
         var bmp by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
         var fromOriginal by remember(photo.id) { mutableStateOf(false) }
-        var loaded by remember(photo.id) { mutableStateOf(false) }
-        var turns by remember(photo.id) { mutableIntStateOf(0) }
-        var degrees by remember(photo.id) { mutableFloatStateOf(0f) }
-        var crop by remember(photo.id) { mutableStateOf(EditRect(0f, 0f, 1f, 1f)) }
-        var frame by remember(photo.id) { mutableStateOf(Frame.FREE) }
         var saving by remember(photo.id) { mutableStateOf(false) }
         var failed by remember(photo.id) { mutableStateOf(false) }
         val cover = photo.role == PhotoKind.MANHOLE
@@ -187,7 +197,7 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
                 val wasSquare = !wasCircle && shown != null && kotlin.math.abs(shown.width - shown.height) <= 1
                 shown?.recycle()
                 var start = b?.let { EditRect.of(it.width.toFloat(), it.height.toFloat()) }
-                var startFrame = Frame.FREE
+                var openFrame = Frame.FREE
                 if (b != null && orig != null) {
                     val whole = EditRect.of(b.width.toFloat(), b.height.toFloat())
                     val stampy = photo.role == PhotoKind.STAMP || photo.role == PhotoKind.GOSHUIN
@@ -198,24 +208,27 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
                             val r = c.r * 1.03f
                             EditGeometry.square(EditGeometry.clamp(EditRect(c.cx - r, c.cy - r, c.cx + r, c.cy + r), whole, 32f))
                         } else EditGeometry.square(whole)
-                        startFrame = Frame.CIRCLE
+                        openFrame = Frame.CIRCLE
                     } else if (stampy && (wasCircle || wasSquare)) {
                         // A stamp or goshuin page opens in the shape it was cut to, where the cut put it (#221)
                         val plan = StampCrop.plan(b) ?: StampCrop.plan(b, page = true)
                         if (plan != null) {
                             val q = plan.square
                             start = EditGeometry.toShape(EditRect(q.left * b.width, q.top * b.height, q.right * b.width, q.bottom * b.height), whole, 32f)
-                            startFrame = if (plan.shape == StampShape.Shape.ROUND) Frame.CIRCLE else Frame.SQUARE
+                            openFrame = if (plan.shape == StampShape.Shape.ROUND) Frame.CIRCLE else Frame.SQUARE
                         } else if (wasCircle) {
-                            start = EditGeometry.toShape(whole, whole, 32f); startFrame = Frame.CIRCLE
+                            start = EditGeometry.toShape(whole, whole, 32f); openFrame = Frame.CIRCLE
                         }
                     }
                 }
                 withContext(Dispatchers.Main) {
                     bmp = b
                     fromOriginal = orig != null
-                    frame = startFrame
-                    start?.let { crop = it }
+                    if (!started) {
+                        frame = openFrame
+                        start?.let { crop = it }
+                        startCrop = crop; startFrame = frame; started = true
+                    }
                     loaded = true
                 }
             }
@@ -313,7 +326,7 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
+                TextButton(onClick = leave, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
                 Button(
                     onClick = {
                         saving = true; failed = false
@@ -408,3 +421,9 @@ private fun CropCanvas(bmp: Bitmap, turns: Int, degrees: Float, crop: EditRect, 
         if (held != null) drawRect(Color.White.copy(alpha = 0.08f), r.topLeft, Size(r.width, r.height))
     }
 }
+
+/** An edit's crop in saved state. */
+private val RECT_SAVER = androidx.compose.runtime.saveable.listSaver<EditRect, Float>(
+    save = { listOf(it.left, it.top, it.right, it.bottom) },
+    restore = { EditRect(it[0], it[1], it[2], it[3]) },
+)
