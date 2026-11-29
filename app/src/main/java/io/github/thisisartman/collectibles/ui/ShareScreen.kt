@@ -244,7 +244,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
                     Mark(row, 32.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(row.item.displayName(ja), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val d = g.centre?.let { c -> row.item.lat?.let { distanceM(c.first, c.second, it, row.item.lng!!) } }
+                        val d = g.centre?.let { c -> row.item.lat?.let { la -> row.item.lng?.let { lo -> distanceM(c.first, c.second, la, lo) } } }
                         Text(
                             listOfNotNull(stringResource(row.item.type.label()), distanceText(d)).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -283,7 +283,7 @@ private fun PickSheet(
             // The shared search: best match first, then nearest to where the photos were taken
             rankSearch(
                 rows.filter { kind == null || it.item.type == kind }, query, { it.item.searchScore(query) },
-                { r -> if (at == null || r.item.lat == null) null else distanceM(at.first, at.second, r.item.lat, r.item.lng!!) },
+                { r -> if (at == null || r.item.lat == null || r.item.lng == null) null else distanceM(at.first, at.second, r.item.lat, r.item.lng) },
             ).take(24)
         }
     }
