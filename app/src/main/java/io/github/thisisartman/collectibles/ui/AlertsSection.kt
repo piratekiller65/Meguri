@@ -96,8 +96,18 @@ fun foregroundAlertPermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
 }.toTypedArray()
 
-fun startTrip(context: Context, vm: AlertsViewModel): Boolean {
+/**
+ * Starts Trip, or returns false so the caller asks for what is missing. With [askFirst] (the Start trip tap itself),
+ * missing notifications on Android 13+ also return false, so the request includes them: without them the trip runs with
+ * no notification to stop it and every alert is dropped (review C8, 2026-11-29). The call after the answer leaves
+ * [askFirst] off, so a "no" to notifications still starts the trip.
+ */
+fun startTrip(context: Context, vm: AlertsViewModel, askFirst: Boolean = false): Boolean {
     if (!vm.location.hasPermission()) return false
+    if (askFirst && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) return false
     return TripModeService.start(context, vm.settings)
 }
 
