@@ -36,7 +36,7 @@ object WhatsNew {
         Section(
             "Fixed in 0.7.4", "0.7.4の修正",
             listOf(
-                "Tapping My book while its map is loading no longer closes the app" to "地図の読み込み中に「コレクション」をタップしてもアプリが落ちなくなりました",
+                "An extra tap on My book while it's open no longer crashes Meguri" to "「コレクション」を開いているときにもう一度タップしても、アプリが落ちなくなりました",
             ),
         ),
     )

@@ -1,1 +1,1 @@
-Fix: tapping My book while its map is loading no longer closes the app.
+Fix: an extra tap on My book while it's open no longer crashes Meguri. Every page was crash-tested before this release.
