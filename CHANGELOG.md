@@ -7,8 +7,8 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 Tap My book, tap it again, and Meguri just left. Turns out the little map was still drawing your stamps onto its pins, and the second tap pulled the map out from under it. After much RnD (and one very helpful crash log from the S23), the map now lets go of the old pins quietly and draws the new ones.
 
 ### Highlights
-- Tapping My book while its map is loading no longer closes the app. Tap away.
-- Before this release went out, every main page got tapped, re-tapped, swiped and backed out of thousands of times on a test phone, with a real collection on it. The My book crash was the only one it found.
+- An extra tap on the My book button while My book was already open crashed Meguri. Not anymore. Tap away.
+- After a crash test across all the different pages, that seems to have been the only issue, as of now.
 
 ### Everything in this release
 - Fixed the app closing when My book was tapped again while its map was still drawing pins: map updates on a replaced map style are skipped, and the new style draws the pins (#243)
