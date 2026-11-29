@@ -17,7 +17,7 @@ Tap My book, tap it again, and Meguri just left. Turns out the little map was st
 
 When I checked Nearby, it said there were 336 station stamps near me. 336?! That's not nearby, that's half the prefecture. Also, the Stamps and Cards switch sat right under the Places switch. Those two were stuck at the hip, best friends forever. And tile size was a toggle, for no reason. After much further ado, Nearby now shows what's actually close by, keeps the list short, and tucks the rest away neatly. And tile size is just a − and a +. Why this wasn't considered earlier is a question for the past, and I do not pay attention to it.
 
-Collecting got quicker too. Press and hold a tile and options pop up, so you can collect things in one go. New to the app? A short intro tour shows you around, and you can skip it. (But please don't. 👀)
+Collecting got quicker too. Press and hold a tile and options pop up, so you can collect things in one go. New to the app? A short intro tour shows you around, and you can skip it. (But please don't. 🥺)
 
 ### Highlights
 - Hold a tile and slide to Stamp, Ekitag or Card. Let go and it's collected. Changed your mind? Undo.
