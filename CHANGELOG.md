@@ -12,6 +12,7 @@ Tap My book, tap it again, and Meguri just left. Turns out the little map was st
 
 ### Everything in this release
 - Fixed the app closing when My book was tapped again while its map was still drawing pins: map updates on a replaced map style are skipped, and the new style draws the pins (#243)
+- Fixed holding a tile whose things are all collected: it opened one greyed button over the next tile, read as "Collect, collected"; now the tile shows a `Collected` label and no fan, and done buttons on other tiles say `Collected` (#246)
 
 ## [0.7.3] - 2026-11-29
 
@@ -351,7 +352,7 @@ Narrator: he did not, in fact, keep it little, and proceeded to spend ungodly ho
 ### Highlights
 - I collected a thing but the process of adding it was tedious and time-consuming. So, now, I can just mark it as collected to make sure it doesn’t cause me to lose aura points.
 - Only peasants keep looking for nearby cards and stamps via kanji-heavy apps and a 100 different websites and forums. Royalty uses the nearby feature to see collectibles.
-- Where can you see the stuff you collected? In your book, of course! Check the My Book page for the most clear idea of what you’ve collected, where you did and more information!
+- Where can you see the stuff you collected? In your book, of course! Check the My book page for the most clear idea of what you’ve collected, where you did and more information!
 - Sometimes, you just find something at random that’s not available on the already awesome app. It’s okay. Nobody’s perfect. Now you can add it yourself.
 - Oh no! Your phone fell into a puddle of water, because you slipped on a banana peel that you dropped. It’s okay. Meguri backs up your data.
 - Oh! Nihongo ga dekimasu ka? Sasuga na! Nihongo ga jouzu desu ne!
