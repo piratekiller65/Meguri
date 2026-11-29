@@ -34,6 +34,17 @@ object WhatsNew {
     /** Notes for this version; empty means nothing to show. */
     val current: List<Section> = listOf(
         Section(
+            "New in 0.7.3", "0.7.3の新機能",
+            listOf(
+                "Shortcuts: tap Nearby again to search, hold + to scan, hold My book for Settings" to "ショートカット：「近く」をもう一度タップで検索、＋の長押しでスキャン、「コレクション」の長押しで設定",
+                "Hold a tile, then slide to Stamp, Ekitag or Card to collect" to "タイルを長押しして、スタンプ・エキタグ・カードまで指をずらして集める",
+                "Tips the first time you open a page. Show tips again is in Help and about" to "ページを初めて開いたときにヒントを表示。「ヘルプと情報」でもう一度表示できます",
+                "A short tour after setup, with Skip tour. Take the tour again is in Help and about" to "設定のあとに使い方ガイド（スキップできます）。「ヘルプと情報」からもう一度見られます",
+                "Photo suggestion after you collect" to "集めたあとに写真を提案",
+                "Settings, Notifications: a switch each for Alerts, Suggestions, Backups and Updates" to "設定 › 通知の種類：近くの通知・提案・バックアップ・アップデートをそれぞれオン・オフ",
+            ),
+        ),
+        Section(
             "New in 0.7.2", "0.7.2の新機能",
             listOf(
                 "Roadside stations, manhole and dam cards alert from 1 km" to "道の駅・マンホールカード・ダムカードは1km手前から通知",

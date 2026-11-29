@@ -50,6 +50,8 @@ object UpdateCheck {
     private const val KEY_LAST = "last_check"
     private const val KEY_TAG = "latest_tag"
     private const val KEY_URL = "latest_url"
+    /** The last release a notification told about. */
+    private const val KEY_TOLD = "told_tag"
     private const val KEY_APK_URL = "apk_url"
     private const val KEY_APK_SIZE = "apk_size"
     private const val KEY_APK_SHA = "apk_sha256"
@@ -119,6 +121,11 @@ object UpdateCheck {
         else e.remove(KEY_APK_URL).remove(KEY_APK_SIZE).remove(KEY_APK_SHA)
         e.apply()
         refreshNote(context)
+        // Each newer release told about once in a notification too, under Updates (#228)
+        if (Versions.isNewer(release.tag, BuildConfig.VERSION_NAME) && p.getString(KEY_TOLD, null) != release.tag) {
+            p.edit().putString(KEY_TOLD, release.tag).apply()
+            io.github.thisisartman.collectibles.alerts.AlertNotifier(context.applicationContext).notifyUpdate(release.tag, release.url)
+        }
     }
 
     private fun fetch(): Release? {

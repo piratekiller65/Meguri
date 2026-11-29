@@ -1,5 +1,8 @@
 package io.github.thisisartman.collectibles.ui
 
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,6 +59,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -103,7 +109,18 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = { Text(place?.let { stringResource(it.kind.one()) } ?: "") },
+            title = {
+                // The first place page: the tiles, Collect and Cover directions (#224)
+                FirstTip(
+                    TipId.PLACE,
+                    listOf(
+                        TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
+                        TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
+                        TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
+                    ),
+                    enabled = place != null,
+                ) { Text(place?.let { stringResource(it.kind.one()) } ?: "") }
+            },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
         )
         if (place == null) return@Column
@@ -256,7 +273,7 @@ private fun PlaceActions(
         Modifier.fillMaxWidth().padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).tourTarget(TourStep.PHOTO)) {
             InkOutlinedButton(onClick = onAddPhoto, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_add_photo), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -273,7 +290,7 @@ private fun PlaceActions(
                     onCollect()
                     vm.gotIt(t, if (t.item.type == ItemType.EKITAG) "$name · $ekitagLabel" else name)
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).tourTarget(TourStep.PLACE),
             ) {
                 Icon(painterResource(R.drawable.ic_collect), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
@@ -291,20 +308,34 @@ private fun ThingsAndCard(
 ) {
     val centres = remember { mutableStateMapOf<String, Float>() }
     var cardLeft by remember { mutableFloatStateOf(0f) }
+    // Press and hold a tile for Collect, as on Nearby (#227)
+    val quickCollect = rememberQuickCollect(vm)
+    val ja = isJapanese()
     Column {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             things.forEach { t ->
                 val selected = open == t.item.id
+                val ring = remember { RingBounds() }
+                val ctx = LocalContext.current
+                val quick = quickItems(listOf(t)) { it.item.displayName(ja) }
+                val mark: @Composable () -> Unit = { SectorRing(listOf(t), 56.dp) }
                 Column(
                     Modifier.width(100.dp).clip(RoundedCornerShape(16.dp))
                         .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
-                        .clickable { onToggle(t.item.id) }
-                        .semantics(mergeDescendants = true) { this.selected = selected }
+                        .tileGestures(onTap = { onToggle(t.item.id) }, items = quick, onCollect = quickCollect, ring = ring.get, mark = mark)
+                        .semantics(mergeDescendants = true) {
+                            this.selected = selected
+                            role = androidx.compose.ui.semantics.Role.Tab
+                            onClick { onToggle(t.item.id); true }
+                            if (!t.collected) customActions = listOf(
+                                androidx.compose.ui.semantics.CustomAccessibilityAction(ctx.getString(R.string.quick_collect_action, t.item.displayName(ja))) { quickCollect(quick.first()); true },
+                            )
+                        }
                         .onGloballyPositioned { c -> c.boundsInRoot().let { centres[t.item.id] = it.left + it.width / 2 } }
                         .padding(vertical = 8.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    SectorRing(listOf(t), 56.dp)
+                    Box(ring.modifier) { mark() }
                     Spacer(Modifier.height(4.dp))
                     Text(kindName(t.item), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
@@ -407,7 +438,10 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                 val toCover = (item.type == ItemType.MANHOLE_CARD || item.type == ItemType.DAM_CARD) && cLat != null && cLng != null &&
                     (coverMeters == null || coverMeters >= HERE_M)
                 if (toPlace || toCover) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (toPlace) FilledTonalButton(onClick = { openDirections(context, item, meters) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    if (toPlace) FilledTonalButton(
+                        onClick = { openDirections(context, item, meters) },
+                        modifier = Modifier.heightIn(min = 48.dp).then(if (t.collected) Modifier.tourTarget(TourStep.PLACE) else Modifier),
+                    ) {
                         Icon(painterResource(R.drawable.ic_directions), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(distanceText(meters)?.let { stringResource(R.string.item_directions, it) } ?: stringResource(R.string.item_directions_plain), maxLines = 1)
