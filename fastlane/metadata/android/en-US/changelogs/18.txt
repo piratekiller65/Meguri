@@ -1,0 +1,2 @@
+Hold a tile and slide to Stamp, Ekitag or Card to collect. Shortcuts: tap Nearby again to search, hold + to scan, hold My book for Settings. Nearby shows the nearest few, with Stamps and Cards tabs and tile size − and +. A short tour after setup, with Skip tour. Photo suggestion after you collect, and a switch per kind of notification.
+Fixes: the Alerts page says when notifications are off, Get off alerts ring, Meguri asks before throwing away what you typed, clearing a trip plan can be undone.
