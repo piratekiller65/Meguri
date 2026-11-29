@@ -525,14 +525,21 @@ class CollectionRepository @Inject constructor(
 
     private suspend fun insertPhoto(id: String, findId: String, photo: PhotoInfo, originalUri: String? = null) {
         val role = nextKind.remove(findId) ?: PhotoKind.OTHER
-        dao.insertPhoto(
-            Photo(
-                id = id, acquisitionId = findId, contentUri = photo.uri, takenAt = photo.takenAt,
-                role = role,
-                mediastoreId = photo.mediastoreId, displayName = photo.displayName, relativePath = photo.relativePath,
-                sizeBytes = photo.sizeBytes, createdAt = now(), originalUri = originalUri,
-            ),
-        )
+        // Undo can remove the find while its photo is still being read and trimmed (a second or more): the photo then
+        // has nothing to go on, so it is dropped instead of closing Meguri (review C1, 2026-11-29)
+        try {
+            dao.insertPhoto(
+                Photo(
+                    id = id, acquisitionId = findId, contentUri = photo.uri, takenAt = photo.takenAt,
+                    role = role,
+                    mediastoreId = photo.mediastoreId, displayName = photo.displayName, relativePath = photo.relativePath,
+                    sizeBytes = photo.sizeBytes, createdAt = now(), originalUri = originalUri,
+                ),
+            )
+        } catch (e: android.database.sqlite.SQLiteConstraintException) {
+            log.w("Photo", "Find $findId was undone before its photo ${photo.displayName} was attached; photo dropped")
+            return
+        }
         log.i("Photo", "Attached ${photo.displayName} to find $findId")
         if (role == PhotoKind.PLACE) nudge.placePhotoAdded(findId)
         autoCover(id, findId)
