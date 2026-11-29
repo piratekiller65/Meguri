@@ -265,6 +265,8 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     androidx.activity.compose.BackHandler(enabled = inOnboarding && onboarding.step != OnboardingStep.START) {
         when (onboarding.step) {
             OnboardingStep.PERMISSIONS, OnboardingStep.REGIONS -> onboarding.step = OnboardingStep.START
+            // "N added to My book": Back does what its Done does (review B3, 2026-11-29)
+            OnboardingStep.FINISHED -> { onboarding.step = OnboardingStep.START; onboarding.already = false }
             else -> {} // picker, loading, finish: stay
         }
     }
