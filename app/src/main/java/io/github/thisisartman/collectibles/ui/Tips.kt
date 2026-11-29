@@ -114,6 +114,13 @@ fun TipBubble(lines: List<TipLine>, onDismiss: () -> Unit, above: Boolean = fals
     }
 }
 
+/**
+ * Each sentence on its own line in tips and tour steps (#242, owner 2026-11-29: two sentences on one line are harder
+ * to follow). Breaks after ". ", "! ", "? " and after Japanese 。！？ when more text follows.
+ */
+internal fun String.oneSentencePerLine(): String =
+    replace(Regex("(?<=[.!?])[ \\t]+(?=\\S)"), "\n").replace(Regex("(?<=[。！？])(?=[^\\s」』）])"), "\n")
+
 /** Where a tip's caret points from: above the bubble (target over it), below, or none. */
 enum class TipCaret { ABOVE, BELOW, NONE }
 
@@ -142,7 +149,7 @@ fun TipBody(
                 Modifier.padding(start = 16.dp, end = if (onGotIt != null) 4.dp else 16.dp, top = 12.dp, bottom = if (onGotIt != null) 2.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                lines.forEachIndexed { i, l -> HelpLine(l.icon, l.title, l.text, onGotIt = if (i == lines.lastIndex) onGotIt else null) }
+                lines.forEachIndexed { i, l -> HelpLine(l.icon, l.title, l.text.oneSentencePerLine(), onGotIt = if (i == lines.lastIndex) onGotIt else null) }
                 footer?.invoke()
             }
         }
