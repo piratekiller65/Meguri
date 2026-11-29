@@ -2,6 +2,17 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [0.7.4] - 2026-11-29
+
+Tap My book, tap it again, and Meguri just left. Turns out the little map was still drawing your stamps onto its pins, and the second tap pulled the map out from under it. After much RnD (and one very helpful crash log from the S23), the map now lets go of the old pins quietly and draws the new ones.
+
+### Highlights
+- Tapping My book while its map is loading no longer closes the app. Tap away.
+- Before this release went out, every page got tapped, swiped and backed out of thousands of times on a test phone. Nothing else fell over.
+
+### Everything in this release
+- Fixed the app closing when My book was tapped again while its map was still drawing pins: map updates on a replaced map style are skipped, and the new style draws the pins (#243)
+
 ## [0.7.3] - 2026-11-29
 
 Nearby said there were 336 station stamps near me. That's not nearby, that's half the prefecture. The Stamps and Cards switch sat right under the Places switch, and tile size was a toggle nobody could explain. After much RnD, Nearby shows what's actually close, folds the rest away, and tile size is a plain − and +.
@@ -367,7 +378,8 @@ Narrator: he did not, in fact, keep it little, and proceeded to spend ungodly ho
 - Fixed large text hiding distances, titles and labels (#126)
 - Fixed removing a "had before the app" mark without asking first (#127)
 
-[Unreleased]: https://github.com/thisisartman/Meguri/compare/v0.7.3...testing
+[Unreleased]: https://github.com/thisisartman/Meguri/compare/v0.7.4...testing
+[0.7.4]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.4
 [0.7.3]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.3
 [0.7.2]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.2
 [0.7.1]: https://github.com/thisisartman/Meguri/releases/tag/v0.7.1

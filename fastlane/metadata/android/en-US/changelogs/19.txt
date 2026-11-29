@@ -1,0 +1,1 @@
+Fix: tapping My book while its map is loading no longer closes the app.
