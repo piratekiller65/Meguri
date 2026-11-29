@@ -8,7 +8,7 @@ Tap My book, tap it again, and Meguri just left. Turns out the little map was st
 
 ### Highlights
 - Tapping My book while its map is loading no longer closes the app. Tap away.
-- Before this release went out, every page got tapped, swiped and backed out of thousands of times on a test phone. Nothing else fell over.
+- Before this release went out, every main page got tapped, re-tapped, swiped and backed out of thousands of times on a test phone, with a real collection on it. The My book crash was the only one it found.
 
 ### Everything in this release
 - Fixed the app closing when My book was tapped again while its map was still drawing pins: map updates on a replaced map style are skipped, and the new style draws the pins (#243)
