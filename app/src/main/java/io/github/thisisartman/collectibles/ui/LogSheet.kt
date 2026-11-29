@@ -48,7 +48,7 @@ import androidx.compose.ui.res.vectorResource
  * the navigation); the buttons are a quarter smaller than the first try. Tapping outside, + again or Back closes it.
  */
 @Composable
-fun BoxScope.LogSheet(open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, onAdd: () -> Unit) {
+fun BoxScope.LogSheet(open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, onAdd: () -> Unit, onTrip: () -> Unit) {
     if (open) BackHandler(onBack = onDismiss)
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.matchParentSize()) {
         // A light dim over the page only; a tap on it closes the card
@@ -67,6 +67,7 @@ fun BoxScope.LogSheet(open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, 
         val tip = listOf(
             TipLine(ImageVector.vectorResource(R.drawable.ic_scan), stringResource(R.string.add_scan), stringResource(R.string.tip_plus_scan)),
             TipLine(ImageVector.vectorResource(R.drawable.ic_collect), stringResource(R.string.add_new), stringResource(R.string.tip_plus_add)),
+            TipLine(ImageVector.vectorResource(R.drawable.ic_route), stringResource(R.string.menu_trip), stringResource(R.string.tip_trip)),
             TipLine(Icons.Filled.TouchApp, null, stringResource(R.string.tip_plus_hold)),
         )
         FirstTip(TipId.PLUS, tip, above = true, enabled = open) {
@@ -74,6 +75,8 @@ fun BoxScope.LogSheet(open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, 
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan)
                     SquareAction(R.drawable.ic_collect, stringResource(R.string.add_new), onAdd)
+                    // Trip from anywhere in two taps (#239); My book's menu keeps its entry
+                    SquareAction(R.drawable.ic_route, stringResource(R.string.menu_trip), onTrip)
                 }
             }
         }
