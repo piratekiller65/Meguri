@@ -793,4 +793,11 @@
     <string name="wide_sheet_handle">ドラッグハンドル</string>
     <string name="wide_sheet_show">一覧を表示</string>
     <string name="wide_check_pick">カテゴリーを選んでから、都道府県を選んでください</string>
+    <string name="settings_sub_look">テーマ、色、近く、言語</string>
+    <string name="settings_sub_look_wide">テーマ、色、近く、利き手、言語</string>
+    <string name="settings_sub_alerts">通知するとき、距離、カテゴリー、夜は通知しない</string>
+    <string name="settings_sub_notify">近くの通知、提案、バックアップ、アップデート</string>
+    <string name="settings_sub_data">バックアップ、復元、カテゴリー、写真</string>
+    <string name="settings_sub_catalogue">地域、カードの画像、入っているカタログ</string>
+    <string name="settings_sub_help">フィードバック、新機能、ヒント、アップデート、このアプリについて</string>
 </resources>

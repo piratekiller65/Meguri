@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,12 +43,16 @@ import io.github.thisisartman.collectibles.R
 /** The gap above My book's and Settings' sheet when it goes nearly to the top (landscape, from the mockup). */
 private val PAGE_TOP = 64.dp
 
-/** The sheet's grip, as on Nearby's sheet; only a look here, these sheets stay where they are. */
+/** Room at the left and right inside a tablet sheet, before each pane's own padding. */
+private val SHEET_SIDE = 16.dp
+
+/**
+ * The space at the top of a sheet that stays where it is. No grip: these sheets can't be dragged, and a grip that does
+ * nothing reads as broken (layout pass, 2026-12-01).
+ */
 @Composable
 private fun SheetGrip() {
-    Box(Modifier.fillMaxWidth().height(20.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
-    }
+    Spacer(Modifier.fillMaxWidth().height(12.dp))
 }
 
 /**
@@ -80,12 +85,13 @@ fun WidePanes(
         ) {
             Column {
                 SheetGrip()
+                // A little room at the sides inside the sheet (owner, 2026-12-01), on both panes
                 if (wide.portrait) {
-                    if (pageOpen) page() else list()
+                    Column(Modifier.padding(horizontal = SHEET_SIDE)) { if (pageOpen) page() else list() }
                 } else Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(PANEL_W).fillMaxHeight()) { list() }
+                    Column(Modifier.width(PANEL_W).fillMaxHeight().padding(start = SHEET_SIDE, end = SHEET_SIDE / 2)) { list() }
                     VerticalDivider()
-                    Column(Modifier.weight(1f).fillMaxHeight()) { page() }
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(start = SHEET_SIDE / 2, end = SHEET_SIDE)) { page() }
                 }
             }
         }
