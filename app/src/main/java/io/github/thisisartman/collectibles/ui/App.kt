@@ -478,8 +478,11 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // From Settings, Trip, Trip report or Collection check, those pages close first, back to the tab under
                 // them: openTab would otherwise save them with that tab's stack and bring them straight back
                 // (restoreState), so My book or Nearby seemed to do nothing
+                // A page with unsaved changes (New item, Share, notebook stamps) asks its own "Discard changes?" before
+                // any island takes you elsewhere; Keep editing stays on the page (#302)
+                val guarded: (() -> Unit) -> () -> Unit = { go -> { LeaveGuard.leave(go) } }
                 val leaveMore: (() -> Unit) -> () -> Unit = { go ->
-                    {
+                    guarded {
                         if (WideRoutes.sheetOf(here) != null) {
                             while (nav.currentDestination?.route.let { it != null && it !in setOf(NEARBY, BOOK) } && nav.popBackStack()) Unit
                         }
@@ -489,9 +492,10 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 if (showIslands) CornerIslands(
                     nearbySelected = here == NEARBY, bookSelected = here == BOOK,
                     onNearby = leaveMore(onNearby), onNearbyHold = leaveMore(onNearbyHold), nearbyActions = nearbyActions.map { HoldAction(it.label, leaveMore(it.run)) },
-                    onPlus = { showLog = !showLog }, onPlusHold = scan,
-                    onSettings = settings,
-                    onBook = leaveMore(onBook), onBookHold = leaveMore(onBookHold), bookActions = bookActions,
+                    // Closing the + card leaves nothing, so only opening it asks
+                    onPlus = { if (showLog) { showLog = false } else { LeaveGuard.leave { showLog = true } }; Unit }, onPlusHold = guarded(scan),
+                    onSettings = guarded(settings),
+                    onBook = leaveMore(onBook), onBookHold = leaveMore(onBookHold), bookActions = bookActions.map { HoldAction(it.label, guarded(it.run)) },
                     settingsSelected = here == MORE,
                 )
             }

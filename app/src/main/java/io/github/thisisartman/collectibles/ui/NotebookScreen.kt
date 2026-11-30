@@ -172,6 +172,16 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
         NotebookSession.workBoxes = boxes
         NotebookSession.work = read
     }
+    // Back from here goes to the stamps as they were, but a tablet's island leaves the page's stamps behind: it asks
+    // the stamps page's own question first (#302), and on Discard leaves both pages
+    var askDiscard by remember { mutableStateOf(false) }
+    var leaveTo by remember { mutableStateOf<(() -> Unit)?>(null) }
+    GuardLeaving(NotebookSession.boxes.isNotEmpty() && !saving) { go -> leaveTo = go; askDiscard = true }
+    if (askDiscard) DiscardChangesDialog(
+        onDiscard = { askDiscard = false; val go = leaveTo; leaveTo = null; go?.invoke() },
+        onKeep = { askDiscard = false; leaveTo = null },
+        body = stringResource(R.string.discard_boxes),
+    )
     Column(Modifier.fillMaxSize().imePadding()) {
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
@@ -368,8 +378,12 @@ fun NotebookReviewScreen(onBack: () -> Unit, onDone: () -> Unit, onRescan: () ->
     var askDiscard by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (boxes.isNotEmpty()) { askDiscard = true } else onBack() }
     androidx.activity.compose.BackHandler(enabled = boxes.isNotEmpty()) { askDiscard = true }
+    // A tablet's island asks the same, then goes on from here on Discard (#302)
+    var leaveTo by remember { mutableStateOf<(() -> Unit)?>(null) }
+    GuardLeaving(boxes.isNotEmpty()) { go -> leaveTo = go; askDiscard = true }
     if (askDiscard) DiscardChangesDialog(
-        onDiscard = { askDiscard = false; onBack() }, onKeep = { askDiscard = false },
+        onDiscard = { askDiscard = false; val go = leaveTo; leaveTo = null; onBack(); go?.invoke() },
+        onKeep = { askDiscard = false; leaveTo = null },
         body = stringResource(R.string.discard_boxes),
     )
 

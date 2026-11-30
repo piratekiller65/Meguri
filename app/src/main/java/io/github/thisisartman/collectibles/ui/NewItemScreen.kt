@@ -152,7 +152,13 @@ fun NewItemScreen(
     var askDiscard by remember { mutableStateOf(false) }
     val back: () -> Unit = { if (changed) { askDiscard = true } else onBack() }
     androidx.activity.compose.BackHandler(enabled = changed) { askDiscard = true }
-    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onBack() }, onKeep = { askDiscard = false })
+    // A tablet's island asks the same, then goes on from here on Discard (#302)
+    var leaveTo by remember { mutableStateOf<(() -> Unit)?>(null) }
+    GuardLeaving(changed) { go -> leaveTo = go; askDiscard = true }
+    if (askDiscard) DiscardChangesDialog(
+        onDiscard = { askDiscard = false; val go = leaveTo; leaveTo = null; onBack(); go?.invoke() },
+        onKeep = { askDiscard = false; leaveTo = null },
+    )
 
     // imePadding: Collect and Photo stay above the keyboard (finding 6)
     Column(Modifier.fillMaxSize().imePadding()) {
