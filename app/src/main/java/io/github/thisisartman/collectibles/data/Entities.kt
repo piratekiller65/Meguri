@@ -203,6 +203,12 @@ data class ItemRow(
     @ColumnInfo(name = "find_count") val findCount: Int,
     @ColumnInfo(name = "last_at") val lastAt: Long?,
     @ColumnInfo(name = "photo_uri") val photoUri: String?,
+    // For a place's picture (#293), worked out in the query, so no schema change: the first find's date, the cover
+    // photo and its kind, and the thing's own first photo (a stamp, goshuin, Ekitag or card before any other photo)
+    @ColumnInfo(name = "first_at") val firstAt: Long? = null,
+    @ColumnInfo(name = "cover_uri") val coverUri: String? = null,
+    @ColumnInfo(name = "cover_role") val coverRole: String? = null,
+    @ColumnInfo(name = "first_photo_uri") val firstPhotoUri: String? = null,
 ) {
     val collected: Boolean get() = findCount > 0
 

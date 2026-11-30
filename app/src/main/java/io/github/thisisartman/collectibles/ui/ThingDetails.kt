@@ -95,6 +95,49 @@ internal fun ThingNameLines(item: Item, ja: Boolean) {
     }
 }
 
+/**
+ * "Add the Japanese name" (or English) under a thing's names when it has only one (#297): opens the edit sheet at
+ * its place search. Without a connection the line says the search needs the internet once, and does nothing.
+ */
+@Composable
+internal fun MissingNameLine(missing: MissingName, onAdd: () -> Unit) {
+    val online = rememberOnline()
+    val ja = missing == MissingName.JAPANESE
+    if (online) {
+        TextButton(
+            onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 0.dp, end = 8.dp),
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(if (ja) R.string.name_add_ja else R.string.name_add_en))
+        }
+    } else Text(
+        stringResource(if (ja) R.string.name_add_ja_offline else R.string.name_add_en_offline),
+        Modifier.padding(vertical = 6.dp),
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Whether the phone has a connection to the internet now, kept up to date while shown. */
+@Composable
+internal fun rememberOnline(): Boolean {
+    val context = LocalContext.current
+    val cm = remember { context.getSystemService(android.net.ConnectivityManager::class.java) }
+    fun check() = cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    var online by remember { mutableStateOf(check()) }
+    androidx.compose.runtime.DisposableEffect(cm) {
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { online = true }
+            // The default network is gone; another one taking over calls onAvailable
+            override fun onLost(network: android.net.Network) { online = false }
+        }
+        runCatching { cm?.registerDefaultNetworkCallback(callback) }
+        onDispose { runCatching { cm?.unregisterNetworkCallback(callback) } }
+    }
+    return online
+}
+
 /** The map for this item's area is not on the phone (outside the offline pack), so it needs internet there. */
 private fun offlineMissing(context: android.content.Context, item: Item): Boolean =
     item.lat != null && item.lng != null && !OfflineMap.covers(context, item.lat, item.lng)

@@ -415,6 +415,14 @@
     <string name="edit_link_failed">このリンクからは場所を読み取れません（短縮リンクは一度ネット接続が必要です）。</string>
     <string name="edit_no_position">まだ現在地がありません。</string>
     <string name="edit_search_none">見つかりませんでした。</string>
+    <string name="name_add_ja">日本語の名前を追加</string>
+    <string name="name_add_en">英語の名前を追加</string>
+    <string name="name_add_ja_offline">日本語の名前の検索には一度だけインターネットが必要です。</string>
+    <string name="name_add_en_offline">英語の名前の検索には一度だけインターネットが必要です。</string>
+    <string name="edit_suggest_ja">結果を選ぶと日本語の名前が入ります。</string>
+    <string name="edit_suggest_en">結果を選ぶと英語の名前が入ります。</string>
+    <string name="edit_suggest_none_ja">この結果にはOpenStreetMapの日本語の名前がありません。</string>
+    <string name="edit_suggest_none_en">この結果にはOpenStreetMapの英語の名前がありません。</string>
     <string name="edit_cover">マンホールの位置</string>
     <string name="edit_dam">ダムの位置</string>
     <string name="edit_cover_field">緯度、経度</string>

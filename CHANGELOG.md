@@ -2,6 +2,12 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [Unreleased]
+
+### Everything in this release
+- A place's picture now comes from what you collected there: the photo of the thing you collected first (its cover, else its stamp, goshuin, card or Ekitag photo) shows on the place page, its Nearby tile and, for a Place, in My book. A cover you chose yourself on any of its things comes first and is never replaced; removing the first find passes the picture to the next one; with nothing collected the place keeps its icon (#293)
+- A thing with only an English or only a Japanese name shows `Add the Japanese name` (or `Add the English name`) under its name. It opens `Edit details` at `Search` with the name it has already searched on OpenStreetMap; picking a result fills in only the missing name, which you can still change before `Save`. Without a connection the line says it needs the internet once (#297)
+
 ## [0.7.4] - 2026-11-29
 
 Tap My book, tap it again, and Meguri just left. Turns out the little map was still drawing your stamps onto its pins, and the second tap pulled the map out from under it. After much RnD (and one very helpful crash log from the S23), the map now lets go of the old pins quietly and draws the new ones.

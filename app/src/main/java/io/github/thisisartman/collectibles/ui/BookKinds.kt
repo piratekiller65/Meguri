@@ -218,7 +218,9 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
     val groups = remember(rows, lineStations) { BookKinds.groups(key, rows, lineOf, vm::distanceTo) }
     val mine = remember(rows) { BookKinds.rowsOf(key, rows).filter { it.collected } }
     val pins = remember(mine) { mine.mapNotNull { it.toPin() } }
-    val recent = remember(mine) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20) }
+    // A Place shows its place's picture, as on Nearby and its page (#293)
+    val pictures = remember(rows) { Places.pictures(rows) }
+    val recent = remember(mine, pictures) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20).map { Places.asPlace(it, pictures) } }
     val color = kind?.let { kindColor(it) } ?: LocalTypeColors.current.of(ItemType.CUSTOM)
 
     Column(Modifier.fillMaxSize()) {
@@ -327,6 +329,7 @@ fun GroupScreen(vm: MainViewModel, kindKey: String, groupKey: String, nav: NavHo
                 leadingIcon = { if (showToGet) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, contentDescription = null, Modifier.size(18.dp)) },)
         }
         val quickCollect = rememberQuickCollect(vm)
+        val pictures = remember(rows) { Places.pictures(rows) }
         val list = group?.rows.orEmpty()
             .filter { r -> (r.collected && showHave) || (!r.collected && showToGet) }
             .sortedWith(compareBy<ItemRow> { it.item.code ?: it.item.displayName(ja) })
@@ -342,7 +345,8 @@ fun GroupScreen(vm: MainViewModel, kindKey: String, groupKey: String, nav: NavHo
             modifier = Modifier.weight(1f),
         ) {
             items(list.size, key = { list[it].item.id }) { i ->
-                val r = list[i]
+                // A Place shows its place's picture, as on Nearby and its page (#293)
+                val r = Places.asPlace(list[i], pictures)
                 // Press and hold for Collect, as on Nearby (#227)
                 RoundTile(r, 64.dp, r.item.shortName(ja), if (r.noneHere) null else distanceText(vm.distanceTo(r)), onOpen = { nav.openItem(r.item.id) }, onCollect = quickCollect)
             }

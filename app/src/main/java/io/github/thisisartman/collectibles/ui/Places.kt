@@ -1,5 +1,6 @@
 package io.github.thisisartman.collectibles.ui
 
+import io.github.thisisartman.collectibles.data.AutoCover
 import io.github.thisisartman.collectibles.data.ItemRow
 import io.github.thisisartman.collectibles.data.ItemType
 import io.github.thisisartman.collectibles.location.distanceM
@@ -104,6 +105,37 @@ object Places {
         val where = a.placeName?.takeIf { japanese }?.let { shortPlace(it) }?.takeIf { it.isNotBlank() }
         return where ?: a.tileLabel(japanese)
     }
+
+    /**
+     * A place's picture (#293, owner 2026-11-30): what you collected there. A cover you chose yourself on any of its
+     * things comes first, and is never replaced. Otherwise the thing you collected first gives the place its picture
+     * (its cover, else its own first photo); if that find has no photo, or is removed, the next find in order does.
+     * Null when nothing there has a photo: the ring shows the card's picture or the icon, as before.
+     * A cover counts as yours when the app would not have set it itself ([AutoCover]); choosing by hand the photo it
+     * would have chosen anyway looks the same as the app's choice.
+     */
+    fun picture(things: List<ItemRow>): String? {
+        val found = things.withIndex().filter { it.value.collected }
+            .sortedWith(compareBy({ it.value.firstAt ?: Long.MAX_VALUE }, { it.index })).map { it.value }
+        found.firstOrNull { chosenCover(it) }?.coverUri?.let { return it }
+        return found.firstNotNullOfOrNull { it.coverUri ?: it.firstPhotoUri }
+    }
+
+    /** A cover set by hand: one the app would not have picked on its own ([AutoCover]). */
+    fun chosenCover(r: ItemRow): Boolean {
+        val role = r.coverRole ?: return false
+        return r.coverUri != null && !AutoCover.makesCover(r.item.type, role)
+    }
+
+    /** Each thing's place picture by thing id, for lists that show a Place-type thing as its place (My book). */
+    fun pictures(rows: List<ItemRow>): Map<String, String> {
+        if (rows.none { it.item.type == ItemType.PLACE && it.collected }) return emptyMap()
+        return group(rows).flatMap { p -> picture(p.things)?.let { pic -> p.things.map { it.item.id to pic } }.orEmpty() }.toMap()
+    }
+
+    /** A Place-type thing shown with its place's picture from [pictures]; any other thing as it is. */
+    fun asPlace(r: ItemRow, pictures: Map<String, String>): ItemRow =
+        if (r.item.type == ItemType.PLACE) pictures[r.item.id]?.let { r.copy(photoUri = it) } ?: r else r
 
     fun shortPlace(s: String): String = s.trim().split(' ', '　', '（', '(').first().trim().ifBlank { s.trim() }
 

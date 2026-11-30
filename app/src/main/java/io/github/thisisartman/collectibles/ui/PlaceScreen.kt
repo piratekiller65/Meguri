@@ -192,7 +192,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectorRing(place.things, 76.dp)
+                    SectorRing(place.things, 76.dp, asPlace = true)
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(Places.name(place, ja), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -382,8 +382,10 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
     val name = item.displayName(ja)
     val own = item.origin == Origin.USER
     var editing by rememberSaveable(item.id) { mutableStateOf(false) }
+    // Opened from "Add the Japanese name" (#297): the sheet starts at its place search, for that name only
+    var suggest by rememberSaveable(item.id) { mutableStateOf<MissingName?>(null) }
     var confirmRemove by remember(item.id) { mutableStateOf(false) }
-    if (editing) ItemEditSheet(item, vm, onDismiss = { editing = false })
+    if (editing) ItemEditSheet(item, vm, onDismiss = { editing = false; suggest = null }, suggest = suggest)
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
@@ -417,13 +419,15 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(item.cardTitle(ja).first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     ThingNameLines(item, ja)
+                    // Only an English or only a Japanese name: offer the other from OpenStreetMap (#297)
+                    NameGap.missing(item)?.let { m -> MissingNameLine(m) { suggest = m; editing = true } }
                     Text(
                         kindName(item) + sep() + stringResource(if (t.collected) R.string.state_collected else if (t.noneHere) noneHereLabel(item.type) else R.string.state_to_get),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (t.collected) LocalTypeColors.current.of(item.type) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                ThingMenu(t, onEdit = { editing = true }, onRemove = { confirmRemove = true }, vm)
+                ThingMenu(t, onEdit = { suggest = null; editing = true },onRemove = { confirmRemove = true }, vm)
             }
             Column(Modifier.padding(end = 8.dp)) {
                 // Found nothing at the place (owner, 2026-11-07, at Minami-Yoshida): mark it, so it stops being "to get"

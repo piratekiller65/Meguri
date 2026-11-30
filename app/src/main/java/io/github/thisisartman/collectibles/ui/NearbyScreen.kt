@@ -835,7 +835,7 @@ internal fun RoundTile(
     val quick = if (onCollect == null) emptyList() else quickItems(listOfNotNull(row, ekitag)) { it.item.displayName(ja) }
     TileFrame(size, name, distance, faded = row.noneHere, onOpen = onOpen, quick = quick, onCollect = onCollect) {
         // A station's stamp and its Ekitag: the sector ring in two halves (#192, owner approved round 3, 2026-11-26)
-        if (ekitag != null) SectorRing(listOf(row, ekitag), size)
+        if (ekitag != null) SectorRing(listOf(row, ekitag), size, asPlace = true)
         // An Ekitag on its own sits on its station's spot with the same name: a small badge says which tile is the Ekitag
         else androidx.compose.foundation.layout.Box {
             Mark(row, size)
