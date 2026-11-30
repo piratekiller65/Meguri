@@ -219,7 +219,7 @@
     <string name="nav_log">記録</string>
     <string name="nearby_search">スタンプやカードを検索</string>
     <string name="nearby_search_clear">検索を消す</string>
-    <string name="nearby_recenter">現在地に戻る</string>
+    <string name="nearby_recenter">現在地</string>
     <string name="item_photos">写真</string>
     <string name="photo_add_kind">追加：%1$s</string>
     <string name="kind_station_stamp">駅スタンプ</string>

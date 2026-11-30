@@ -219,7 +219,7 @@
     <string name="nav_log">Log</string>
     <string name="nearby_search">Search stamps and cards</string>
     <string name="nearby_search_clear">Clear search</string>
-    <string name="nearby_recenter">Back to where you are</string>
+    <string name="nearby_recenter">My location</string>
     <string name="item_photos">Photos</string>
     <string name="photo_add_kind">Add: %1$s</string>
     <string name="kind_station_stamp">Station stamp</string>
