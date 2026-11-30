@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -160,18 +162,24 @@ fun ProgressRing(collected: Int, total: Int?, color: Color, size: Dp, modifier: 
     }
 }
 
-/** My book's tiles, three to a row; each opens its kind. */
+/**
+ * My book's tiles, three to a row; each opens its kind. On a tablet (#151) [onOpen] shows it beside My book or in the
+ * sheet instead of as a page, and the [selected] one is highlighted.
+ */
 @Composable
-fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController) {
+fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController, selected: String? = null, onOpen: ((String) -> Unit)? = null) {
     val ja = isJapanese()
     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
         kinds.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { k ->
+                    val isSelected = k.key == selected
                     Surface(
-                        Modifier.weight(1f).clickable { nav.openKind(k.key) },
-                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
+                        Modifier.weight(1f).clickable { if (onOpen != null) onOpen(k.key) else nav.openKind(k.key) }
+                            .then(if (isSelected) Modifier.semantics { this.selected = true } else Modifier),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
                     ) {
                         Column(Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             ProgressRing(k.collected, k.total, kindColor(k), 56.dp)
@@ -207,7 +215,7 @@ private fun kindSub(k: BookKinds.Kind): String = when {
 /** One kind: its map, its collections as rings, its recent finds. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: () -> Unit) {
+fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (() -> Unit)?, inSheet: Boolean = false) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val lines by vm.lines.collectAsStateWithLifecycle()
@@ -221,13 +229,15 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
     val recent = remember(mine) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20) }
     val color = kind?.let { kindColor(it) } ?: LocalTypeColors.current.of(ItemType.CUSTOM)
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
+    // In a tablet's sheet (#151): a compact title row, with a back arrow only upright (sideways My book is beside it)
+    Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
+        if (inSheet) WideSheetTitle(kind?.let { kindTitle(it) } ?: "", onBack)
+        else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(kind?.let { kindTitle(it) } ?: "") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.weight(1f, fill = !inSheet), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (pins.isNotEmpty()) item(key = "map") {
                 Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(170.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     MeguriMap(

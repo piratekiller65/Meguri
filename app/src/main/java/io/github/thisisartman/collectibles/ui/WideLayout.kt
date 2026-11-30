@@ -123,6 +123,20 @@ object WideLayout {
     /** The sheet's height while a place shows in it (#151, option A): at least half; a full sheet stays full. */
     fun placeStop(@Suppress("UNUSED_PARAMETER") current: SheetStop): SheetStop = SheetStop.FULL  // owner, #151: a place grows the sheet to full height
 
+    /**
+     * My book and Settings on a tablet (#151, owner 2026-11-30): which page shows beside the list. Sideways the list and
+     * a page are both on screen, so it is the one chosen (while it still exists), else the first; upright a page shows
+     * only once one is chosen, in place of the list.
+     */
+    fun <T> paneDetail(chosen: T?, pages: List<T>, portrait: Boolean): T? =
+        chosen?.takeIf { it in pages } ?: if (portrait) null else pages.firstOrNull()
+
+    /**
+     * Whether Back steps back inside My book or Settings, one level at a time (#288): upright, out of any open page;
+     * sideways only out of an inner page, since the list is already on screen beside the page. Otherwise Back leaves.
+     */
+    fun paneBackInside(portrait: Boolean, pageOpen: Boolean, innerPage: Boolean): Boolean = if (portrait) pageOpen else innerPage
+
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
 }
@@ -188,6 +202,7 @@ fun BoxScope.CornerIslands(
     onPlus: () -> Unit, onPlusHold: () -> Unit,
     onSettings: () -> Unit,
     onBook: () -> Unit, onBookHold: () -> Unit, bookActions: List<HoldAction>,
+    settingsSelected: Boolean = false,
 ) {
     CornerPad(Modifier.align(Alignment.BottomStart).onSizeChanged { Islands.leftPx.intValue = it.height }) {
         IslandPlus(
@@ -197,7 +212,7 @@ fun BoxScope.CornerIslands(
         IslandItem(nearbySelected, Icons.Filled.Place, stringResource(R.string.nav_nearby), onNearby, onNearbyHold, nearbyActions)
     }
     CornerPad(Modifier.align(Alignment.BottomEnd).onSizeChanged { Islands.rightPx.intValue = it.height }) {
-        IslandItem(false, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings)
+        IslandItem(settingsSelected, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings)
         IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK)
     }
 }

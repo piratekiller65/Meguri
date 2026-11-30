@@ -147,7 +147,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     }
     var whatsNew by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hasCatalogue) { if (hasCatalogue == true && WhatsNew.shouldShow(appContext)) whatsNew = true }
-    if (whatsNew) WhatsNewDialog(onDismiss = { WhatsNew.markSeen(appContext); whatsNew = false })
+    // Tablets (#151, option B): in a sheet where Nearby's sits instead (below, over the page)
+    if (whatsNew && rememberWideLayout() == null) WhatsNewDialog(onDismiss = { WhatsNew.markSeen(appContext); whatsNew = false })
     var bookMarking by remember { mutableStateOf(false) }
 
     // Pending camera capture "findId|uri", kept across process death while the camera is open (FR-9b).
@@ -264,6 +265,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val wide = rememberWideLayout()
     // Hidden while marking owned cards: the mark button takes the bottom of the screen
     val showBar = topLevel && !(route == BOOK && bookMarking)
+    // Tablets: the islands stay on Settings too, whose sheet sits between them (#151); phones keep the bar as it was
+    val showIslands = wide != null && (showBar || route == MORE)
     // The bar's actions, shared by the bottom bar and the tablet's islands.
     // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
     // on My book opens Settings. The holds act on the page you are on, else they are a tap
@@ -330,15 +333,22 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation) }
                     // Every page but the maps sits on a solid background: the item page had none, so for a moment
                     // after a tap the Nearby map showed through it (screen recording on the Poco, 2026-11-07)
-                    composable(BOOK) { Page { BookScreen(vm, nav, snackbar, onMarkingChange = { bookMarking = it }) } }
+                    // Tablets (#151): My book and Settings are sheets over a map, so no solid page under them (it hid the
+                    // map's surface) and the full width
+                    composable(BOOK) {
+                        if (wide != null) BookScreen(vm, nav, snackbar, onMarkingChange = { bookMarking = it })
+                        else Page { BookScreen(vm, nav, snackbar, onMarkingChange = { bookMarking = it }) }
+                    }
                     composable(MORE) {
                         val rows by vm.rows.collectAsStateWithLifecycle()
-                        Page {
+                        val more: @Composable () -> Unit = {
                             MoreScreen(
                                 snackbar, onLogs = { nav.navigate("logs") }, onBack = { nav.popBackStack() },
                                 onReview = { uris -> if (uris.isNotEmpty()) { vm.openShare(uris, readText = true); nav.navigate("share") } },
+                                backdrop = { WideBackdropMap(vm, nav, interactive = false) },
                             )
                         }
+                        if (wide != null) more() else Page(more)
                     }
                     composable("place/{id}?open={open}", listOf(navArgument("id") { type = NavType.StringType }, navArgument("open") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                         Page { PlaceScreen(vm, it.arguments?.getString("id").orEmpty(), it.arguments?.getString("open"), onBack = { nav.popBackStack() }) }
@@ -423,7 +433,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 }
                 // The + card sits in the page area, above the bottom bar, so the bar stays usable (owner, 2026-11-09)
                 LogSheet(
-                    open = showLog && topLevel,
+                    open = showLog && (topLevel || showIslands),
                     onDismiss = { showLog = false },
                     onScan = { showLog = false; scanTrigger++ },
                     // No Search here any more (#223): the search bar on Nearby does it, and Nearby tapped again
@@ -432,12 +442,15 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 )
                 // Tablets (#151): the bar's buttons as two corner islands over the page, + above Nearby on the left,
                 // Settings above My book on the right; drawn over the + card's dim, so + closes it again
-                if (wide != null && showBar) CornerIslands(
+                // What's new on a tablet (#151, option B), after an update: a sheet where Nearby's sits, under the islands
+                if (wide != null && whatsNew) WideWhatsNewSheet(wide, onClose = { WhatsNew.markSeen(appContext); whatsNew = false })
+                if (showIslands) CornerIslands(
                     nearbySelected = here == NEARBY, bookSelected = here == BOOK,
                     onNearby = onNearby, onNearbyHold = onNearbyHold, nearbyActions = nearbyActions,
                     onPlus = { showLog = !showLog }, onPlusHold = scan,
                     onSettings = settings,
                     onBook = onBook, onBookHold = onBookHold, bookActions = bookActions,
+                    settingsSelected = here == MORE,
                 )
             }
         }

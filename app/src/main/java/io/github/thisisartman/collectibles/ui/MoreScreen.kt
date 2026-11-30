@@ -30,6 +30,9 @@ import kotlinx.coroutines.flow.stateIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -273,6 +276,8 @@ fun MoreScreen(
     /** Photos to sort on the share page (#206): a photo file's photos that its list doesn't name. */
     onReview: (List<android.net.Uri>) -> Unit = {},
     vm: MoreViewModel = hiltViewModel(),
+    /** On a tablet (#151): what shows behind Settings' sheet (the map). */
+    backdrop: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val ja = isJapanese()
@@ -614,7 +619,15 @@ fun MoreScreen(
     var section by rememberSaveable { mutableStateOf<String?>(MoreStart.take()) }
     // The tour's backup step opens Backup and data (#236)
     LaunchedEffect(Tour.section) { Tour.section?.let { section = it; Tour.section = null } }
-    androidx.activity.compose.BackHandler(enabled = section != null) { section = parentOf(section) }
+    // Tablets (#151): sideways the list and a page show side by side (Appearance until you pick another), the page's
+    // section highlighted in the list; upright the list or a page, in a sheet as tall as its content
+    val wide = rememberWideLayout()
+    val shownPage = if (wide == null) section else WideLayout.paneDetail(section, SettingsPages.all, wide.portrait)
+    val highlight = if (wide != null && !wide.portrait) SettingsPages.topOf(shownPage) else null
+    // Back goes up one level; sideways a section is already beside the list, so there Back leaves Settings
+    androidx.activity.compose.BackHandler(
+        enabled = if (wide == null) section != null else WideLayout.paneBackInside(wide.portrait, shownPage != null, parentOf(shownPage) != null),
+    ) { section = parentOf(shownPage) }
     val autoWhere = remember(autoTick) { vm.auto.where }
     val autoOn = autoWhere != null
     val autoLast = remember(autoTick) { vm.auto.lastSuccessMs }
@@ -653,26 +666,16 @@ fun MoreScreen(
     var whatsNew by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf(false) }
     if (feedback) FeedbackSheet(logFiles = { vm.log.files() }, onDismiss = { feedback = false })
-    if (whatsNew) WhatsNewDialog(onDismiss = { whatsNew = false })
+    // Tablets show it in a sheet instead (below)
+    if (whatsNew && wide == null) WhatsNewDialog(onDismiss = { whatsNew = false })
     LaunchedEffect(Unit) { vm.refresh() }
     val catalogue by vm.catalogue.collectAsState()
     val customNames by vm.customNames.collectAsState()
     val findCount by vm.findCount.collectAsState()
-    Column(Modifier.fillMaxSize()) {
-        // A page of its own, opened from the top-right menu, so it gets a back arrow like the item page. The bar stays
-        // on screen while the page scrolls under it, so Back is always in reach (#141)
-        Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.IconButton(onClick = { if (section != null) section = parentOf(section) else onBack() }) {
-                androidx.compose.material3.Icon(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-            Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
-        }
-
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        when (section) {
+    // The list ([page] null) or one page of Settings; a tablet held sideways shows both at once (#151)
+    @Composable
+    fun ColumnScope.Body(page: String?) {
+        when (page) {
             null -> {
                 // A newer release, when Check for updates is on (#131): first, where people see it
                 UpdateNote()
@@ -689,7 +692,7 @@ fun MoreScreen(
                         stringResource(if (ja) R.string.more_japanese else R.string.more_english),
                     // Settings subtitles list like stock Android: "Mobile, Wi-Fi, hotspot" (owner, 2026-11-30)
                     ).joinToString(stringResource(R.string.settings_list_sep)),
-                    R.drawable.ic_settings_look,
+                    R.drawable.ic_settings_look, selected = highlight == S_LOOK,
                 ) { section = S_LOOK }
                 val alerts: AlertsViewModel = hiltViewModel()
                 val a = alerts.settings
@@ -701,14 +704,14 @@ fun MoreScreen(
                         pluralStringResource(R.plurals.alerts_line_categories, ALERT_TYPES.count { it.first in a.types }, ALERT_TYPES.count { it.first in a.types }),
                         if (a.quietOn) stringResource(R.string.alerts_line_quiet) else null,
                     ).joinToString(stringResource(R.string.settings_list_sep)),
-                    R.drawable.ic_settings_alerts,
+                    R.drawable.ic_settings_alerts, selected = highlight == S_ALERTS,
                 ) { section = S_ALERTS }
                 // The four kinds of notification, each a switch (#228)
                 val notifyOn = io.github.thisisartman.collectibles.alerts.NotifyCategory.entries.count { io.github.thisisartman.collectibles.alerts.NotifyPrefs.on(context, it) }
                 SectionLine(
                     titles.getValue(S_NOTIFY),
                     if (notifyOn == 4) stringResource(R.string.notify_sub_all) else stringResource(R.string.notify_sub_some, notifyOn),
-                    R.drawable.ic_notification,
+                    R.drawable.ic_notification, selected = highlight == S_NOTIFY,
                 ) { section = S_NOTIFY }
                 val findsText = pluralStringResource(R.plurals.data_finds, findCount, findCount)
                 val dataLine = when {
@@ -721,7 +724,7 @@ fun MoreScreen(
                     )
                     else -> autoSub
                 }
-                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup) { section = S_DATA }
+                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA) { section = S_DATA }
                 SectionLine(
                     titles.getValue(S_CATALOGUE),
                     run {
@@ -732,9 +735,9 @@ fun MoreScreen(
                             if (pics.isNotEmpty()) pluralStringResource(R.plurals.catalogue_line_pictures, pics.size, pics.size) else null,
                         ).joinToString(sep).ifEmpty { stringResource(R.string.settings_catalogue_sub) }
                     },
-                    R.drawable.ic_settings_catalogue,
+                    R.drawable.ic_settings_catalogue, selected = highlight == S_CATALOGUE,
                 ) { section = S_CATALOGUE }
-                SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_help_sub, BuildConfig.VERSION_NAME), R.drawable.ic_settings_help, last = true) { section = S_HELP }
+                SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_help_sub, BuildConfig.VERSION_NAME), R.drawable.ic_settings_help, last = true, selected = highlight == S_HELP) { section = S_HELP }
             }
             S_COLLECTIONS -> {
                 // Owner, 2026-11-09: "categories you added yourself"; tap one to change it, remove it when empty
@@ -1096,18 +1099,71 @@ fun MoreScreen(
             S_LICENCES -> CreditList(stringResource(R.string.about_licences_intro), LIBRARIES)
             S_PRIVACY -> PrivacyPage()
         }
+    }
+
+    if (wide == null) Column(Modifier.fillMaxSize()) {
+        // A page of its own, opened from the top-right menu, so it gets a back arrow like the item page. The bar stays
+        // on screen while the page scrolls under it, so Back is always in reach (#141)
+        Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = { if (section != null) section = parentOf(section) else onBack() }) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                )
+            }
+            Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
         }
+
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
+    } else Box(Modifier.fillMaxSize()) {
+        WidePanes(
+            wide, pageOpen = shownPage != null, backdrop = backdrop,
+            list = {
+                WideSheetTitle(stringResource(R.string.more_title), onBack = null)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Body(null) }
+            },
+            page = {
+                shownPage?.let { p ->
+                    // Upright the arrow goes back up to the list; sideways only an inner page has one, to its section
+                    val up = parentOf(p)
+                    WideSheetTitle(titles[p].orEmpty(), onBack = if (wide.portrait || up != null) ({ section = up }) else null)
+                    androidx.compose.runtime.key(p) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Body(p) }
+                    }
+                }
+            },
+        )
+        // What's new (#151, option B): in a sheet where Nearby's sits, over Settings, in place of the dialog
+        if (whatsNew) WideWhatsNewSheet(wide, onClose = { whatsNew = false })
     }
 }
 
 /** Inner pages go back to their section; sections go back to the list. */
-private fun parentOf(section: String?): String? = when (section) {
-    S_INSTALLED, S_REGIONS -> S_CATALOGUE
-    S_ABOUT -> S_HELP
-    S_ALERT_CATS -> S_ALERTS
-    S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
-    S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
-    else -> null
+private fun parentOf(section: String?): String? = SettingsPages.parentOf(section)
+
+/**
+ * How Settings' pages hang together, kept apart from the page's file-level values (which need Android) so tests can
+ * use it (#151).
+ */
+internal object SettingsPages {
+    /** Every Settings page, Appearance first: the one a tablet held sideways shows until another is chosen. */
+    val all = listOf(
+        S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
+        S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS,
+    )
+
+    /** Inner pages go back to their section; sections go back to the list. */
+    fun parentOf(section: String?): String? = when (section) {
+        S_INSTALLED, S_REGIONS -> S_CATALOGUE
+        S_ABOUT -> S_HELP
+        S_ALERT_CATS -> S_ALERTS
+        S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
+        S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
+        else -> null
+    }
+
+    /** The section on the Settings list a page belongs to (itself for a section), for the highlight on a tablet. */
+    fun topOf(page: String?): String? = page?.let { p -> generateSequence(p) { parentOf(it) }.last() }
 }
 
 /** A one-of-several choice as a segmented row (theme, colours, language). */
@@ -1151,9 +1207,12 @@ private const val S_PHOTOS = "photos"
 
 /** One section on the Settings list: its name, what is set now, and an arrow. */
 @Composable
-private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, onClick: () -> Unit) {
+private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, selected: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth()
+            // The section shown beside the list on a tablet held sideways (#151)
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
+            .clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Box(

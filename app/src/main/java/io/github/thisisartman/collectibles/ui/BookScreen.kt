@@ -68,6 +68,52 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHostState, onMarkingChange: (Boolean) -> Unit = {}) {
+    val wide = rememberWideLayout()
+    if (wide == null) BookHome(vm, nav, snackbar, onMarkingChange)
+    else WideBook(wide, vm, nav, snackbar, onMarkingChange)
+}
+
+/**
+ * My book on a tablet (#151, owner 2026-11-30): sideways, My book on the left and the chosen category beside it (the
+ * first one until you pick); upright, My book in a sheet over the map of where you collected, a category opening in
+ * the same sheet with a back arrow. The choice is kept when the tablet turns.
+ */
+@Composable
+private fun WideBook(wide: Wide, vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHostState, onMarkingChange: (Boolean) -> Unit) {
+    val rows by vm.rows.collectAsStateWithLifecycle()
+    val lineStations by vm.lineStations.collectAsStateWithLifecycle()
+    val customTypes = LocalCustomTypes.current
+    val keys = remember(rows, lineStations, customTypes) {
+        val m = lineStations.groupBy({ it.itemId }, { it.lineId })
+        BookKinds.kinds(rows, { m[it].orEmpty().toSet() }, { customTypes[it]?.createdAt ?: Long.MAX_VALUE }).map { it.key }
+    }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val shown = WideLayout.paneDetail(chosen, keys, wide.portrait)
+    // Back: upright, out of the category to My book; sideways both are on screen, so Back leaves My book as before
+    androidx.activity.compose.BackHandler(enabled = WideLayout.paneBackInside(wide.portrait, pageOpen = shown != null, innerPage = false)) { chosen = null }
+    WidePanes(
+        wide, pageOpen = shown != null,
+        backdrop = { WideBackdropMap(vm, nav, interactive = true) },
+        list = { BookHome(vm, nav, snackbar, onMarkingChange, inSheet = true, selectedKind = if (wide.portrait) null else shown, onOpenKind = { chosen = it }) },
+        page = {
+            shown?.let { key ->
+                androidx.compose.runtime.key(key) {
+                    KindScreen(vm, key, nav, onBack = if (wide.portrait) ({ chosen = null }) else null, inSheet = true)
+                }
+            }
+        },
+    )
+}
+
+/**
+ * My book's own page: totals, categories, Timeline. [inSheet]: in a tablet's sheet, as tall as its content (upright);
+ * [onOpenKind] there opens a category beside it or in the sheet, and [selectedKind] is highlighted.
+ */
+@Composable
+private fun BookHome(
+    vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHostState, onMarkingChange: (Boolean) -> Unit,
+    inSheet: Boolean = false, selectedKind: String? = null, onOpenKind: ((String) -> Unit)? = null,
+) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val summaries by vm.summaries.collectAsStateWithLifecycle()
@@ -79,7 +125,7 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
     LaunchedEffect(marking) { onMarkingChange(marking) }
     DisposableEffect(Unit) { onDispose { onMarkingChange(false) } }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
         // The title never wraps; the action takes what is left and wraps instead (large text)
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
@@ -115,7 +161,7 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         val customTypes = LocalCustomTypes.current
         val customLabel = stringResource(R.string.type_custom)
         // No floating button any more (Log is in the bottom bar), so the list only needs a little room at the end
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.weight(1f, fill = !inSheet), contentPadding = PaddingValues(bottom = 16.dp)) {
             // What used to be the profile page (owner, 2026-11-08: one page, called My book)
             if (!marking) {
                 item(key = "summary") { BookSummary(vm, nav) }
@@ -132,7 +178,7 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                     }
                     if (kinds.isNotEmpty()) {
                         SectionTitle(stringResource(R.string.book_your_collections))
-                        KindTiles(kinds, nav)
+                        KindTiles(kinds, nav, selected = selectedKind, onOpen = onOpenKind)
                     }
                     // Timeline (M6): every find by day
                     androidx.compose.material3.ListItem(

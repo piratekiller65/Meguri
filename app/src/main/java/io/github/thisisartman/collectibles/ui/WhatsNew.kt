@@ -77,46 +77,61 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
                     contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp),
                 )
                 Spacer(Modifier.height(12.dp))
-                Text(if (ja) "新しくなったこと" else "What's new", style = MaterialTheme.typography.headlineSmall)
+                Text(whatsNewTitle(), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(10.dp))
-                androidx.compose.material3.Surface(
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
-                    Text(
-                        BuildConfig.VERSION_NAME, Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
+                WhatsNewVersion()
                 Spacer(Modifier.height(16.dp))
                 androidx.compose.material3.Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                     // A visibly different tone from the dialog (the lowest container was the same white in light mode)
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                ) {
-                    Column(
-                        Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        WhatsNew.current.forEach { s ->
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(if (ja) s.ja else s.en, style = MaterialTheme.typography.titleMedium)
-                                // Bullets hang: a wrapped line starts under the text, not under the dot
-                                s.items.forEach { (en, jp) ->
-                                    androidx.compose.foundation.layout.Row {
-                                        Text("•", Modifier.width(16.dp), style = MaterialTheme.typography.bodyMedium)
-                                        Text(if (ja) jp else en, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                ) { WhatsNewNotes(Modifier.heightIn(max = 440.dp)) }
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
                     TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ja) "閉じる" else "Close") }
                 }
             }
         }
+    }
+}
+
+/** The title of What's new, in the dialog and in the tablet's sheet. */
+@Composable
+fun whatsNewTitle(): String = if (isJapanese()) "新しくなったこと" else "What's new"
+
+/** This version's notes, section by section; scrolls inside [modifier]'s height (the dialog and the tablet's sheet). */
+@Composable
+fun WhatsNewNotes(modifier: Modifier = Modifier) {
+    val ja = isJapanese()
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        WhatsNew.current.forEach { s ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(if (ja) s.ja else s.en, style = MaterialTheme.typography.titleMedium)
+                // Bullets hang: a wrapped line starts under the text, not under the dot
+                s.items.forEach { (en, jp) ->
+                    androidx.compose.foundation.layout.Row {
+                        Text("•", Modifier.width(16.dp), style = MaterialTheme.typography.bodyMedium)
+                        Text(if (ja) jp else en, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The version as a pill under the title, in the dialog and in the tablet's sheet. */
+@Composable
+fun WhatsNewVersion(modifier: Modifier = Modifier) {
+    androidx.compose.material3.Surface(
+        modifier, shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Text(
+            BuildConfig.VERSION_NAME, Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
     }
 }

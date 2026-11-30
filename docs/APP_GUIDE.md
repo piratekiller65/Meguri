@@ -99,7 +99,7 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 - My book has a "Menu" (icon) at the top right with "Trip", "Collection check", "Settings" and "Logs" (`ui/MenuButton.kt:32-61`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
 - Every other page opens on top, with a "Back" (icon) arrow at the top left. Page changes have no animation (`ui/App.kt:270-276`).
 - Phones in landscape: page content keeps a width of at most 640 dp, centred (`ui/App.kt`).
-- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included. Nearby's list is a sheet beside the islands (section 2.3, Tablets); other pages keep the 640 dp column for now.
+- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included, and stay on screen on Nearby, My book and Settings ("Settings" lit while it is open). Nearby's list is a sheet beside the islands (section 2.3, Tablets). My book and Settings are sheets between the islands over a map of where you collected (`ui/WidePages.kt`, `WidePanes`): in landscape the sheet reaches nearly to the top, with the list on the left and the chosen page on the right, the same way round for either hand; in portrait the sheet is only as tall as its content (at most 90 % of the screen) and a chosen page opens in it with a "Back" (icon) arrow (sections 2.12 and 2.21). What's new opens in a sheet where Nearby's sits (section 2.23). Other pages keep the 640 dp column for now.
 
 ---
 
@@ -564,7 +564,13 @@ Two views of one picture, used on the item page, in the photo dialog and in the 
 
 **Back.** Goes to Nearby.
 
-Not confirmed from code: `ui/BookScreen.kt:71-210` also holds a "marking" mode (a long list with checkboxes and "Mark %1$d as collected"). Nothing sets it on, so it never shows (section 3.21).
+**On a tablet** (`ui/BookScreen.kt`, `WideBook`). The bottom bar's place is taken by the corner islands (section 1.5), and My book sits in a sheet over a map of everything you collected; tap a pin on that map to open its place.
+- Landscape: My book (top row, totals, "Your collections", "Timeline") on the left, and a category page on the right, side by side. At first the right side shows the first tile's category; tap another tile to show it there instead. The tile shown is highlighted. The category page has its name at the top and no "Back" arrow. Its collections, line stamp books and items still open as full pages.
+- Portrait: My book in the sheet, only as tall as it needs. Tap a tile: its category page opens in the same sheet, with a "Back" (icon) arrow and its name at the top.
+- Back: in portrait, from a category to My book, then to Nearby. In landscape, straight to Nearby.
+- The chosen category is kept when you turn the tablet; if none was chosen, portrait shows My book and landscape the first category.
+
+Not confirmed from code: `ui/BookScreen.kt` also holds a "marking" mode (a long list with checkboxes and "Mark %1$d as collected"). Nothing sets it on, so it never shows (section 3.21).
 
 ### 2.13 Category page
 
@@ -767,6 +773,12 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 | "About" | "Help and about" |
 | "Map and data sources", "Fonts and icons", "Third-party licences", "Privacy" | "About" |
 
+**On a tablet** (`ui/MoreScreen.kt`, `ui/WidePages.kt`). The corner islands stay on screen, with "Settings" lit, and Settings sits in a sheet over a map of where you collected.
+- Landscape: the Settings list on the left (titled "Settings", no "Back" arrow) and a page on the right, side by side, the same way round for either hand. At first the right side shows "Appearance"; tap a row to show its page instead. The row of the page shown is highlighted (for an inner page such as "Regions", its section, "Catalogue"). A section's page has its name at the top and no arrow; an inner page has a "Back" (icon) arrow up to its section.
+- Portrait: the list in the sheet, only as tall as it needs. Tap a row: its page opens in the same sheet, with a "Back" (icon) arrow and its name at the top.
+- Back goes up one level as in the table above, but in landscape a section's page does not go back to the list (the list is already beside it): Back from "Appearance" or "Alerts" leaves Settings.
+- The page shown is kept when you turn the tablet.
+
 #### 2.21.1 Settings list
 
 Title "Settings". Five rows, each with a round icon badge, a bold name, a grey line saying what is set now, and an arrow (`ui/MoreScreen.kt:334-386`). (Figure 18)
@@ -959,7 +971,7 @@ Nothing on this page can be tapped.
 
 *Figure 24. Help and about: What's new (with the version), Logs and About.*
 
-- "What's new", with the version. Tap: the What's new dialog. (Figure 24)
+- "What's new", with the version. Tap: the What's new dialog; on a tablet, the What's new sheet (section 2.23). (Figure 24)
 - "Logs", with "What the app recorded, to send when something goes wrong". Tap: the Logs page.
 - "About", with "Version, licences and credits". Tap: the About page.
 
@@ -1038,11 +1050,13 @@ Section 4.6 lists every online call found in the code, including two this page l
 
 ### 2.23 What's new
 
-A dialog, not a page (`ui/WhatsNew.kt`).
+A dialog on phones, a sheet on tablets; not a page (`ui/WhatsNew.kt`).
 
-**When it shows.** On the first open after an app update, once a catalogue is loaded (`ui/App.kt:112-119`). Never on a fresh install: a fresh install marks the version as seen without showing it (`ui/WhatsNew.kt:83-95`). Any time from "What's new" under Help and about.
+**When it shows.** On the first open after an app update, once a catalogue is loaded (`ui/App.kt`). Never on a fresh install: a fresh install marks the version as seen without showing it (`WhatsNew.shouldShow`). Any time from "What's new" under Help and about.
 
-**What is on it.** The title "What's new · " and the version (Japanese "新しくなったこと · "). Sections in the app's language: "New in beta.9", "New in beta.8", "Also new since beta.6", "Fixed", "Faster", each a list of lines starting with "•". The text is written in `ui/WhatsNew.kt:30-81`, not in `strings.xml`. The button is "Got it" (Japanese "OK"). Closing it marks the version as seen.
+**What is on it (phone).** A "new releases" icon, the title "What's new" (Japanese "新しくなったこと"), and the version in a pill. Under them, the notes in a shaded box that scrolls: this version's sections in the app's language, each a title and a list of lines starting with "•". Today that is one section, "Fixed in 0.7.4" (Japanese "0.7.4の修正"), with one line: "An extra tap on My book while it's open no longer crashes Meguri". The text is written in `WhatsNew.current`, not in `strings.xml`, and holds this version only. The button at the bottom right is "Close" (Japanese "閉じる"). Closing it after an update marks the version as seen.
+
+**On a tablet** (`ui/WidePages.kt`, `WideWhatsNewSheet`). The same notes open in a sheet where Nearby's list sits, as a place does, with the map still in view: in landscape on your hand's side at full height, in portrait between the islands and only as tall as the notes. At the top: a "Back" (icon) arrow and "What's new", then the version in a pill. There is no "Close" button: the arrow or Back closes it. From Help and about it opens over Settings. There are no version chips for older releases yet, since the app only carries this version's notes.
 
 ---
 
