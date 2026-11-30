@@ -113,6 +113,16 @@ class PlacesTest {
         assertEquals(PlaceKind.STATION, Places.kindOf(listOf(ItemType.EKI_STAMP, ItemType.PLACE)))
     }
 
+    @Test fun aPlaceBesideAGoshuinHasNoEmptyGoshuinSquare() {
+        val gp = io.github.thisisartman.collectibles.data.PhotoKind.GOSHUIN
+        val st = io.github.thisisartman.collectibles.data.PhotoKind.STAMP
+        assertEquals(setOf(gp), Places.slotsElsewhere(ItemType.PLACE, listOf(ItemType.GOSHUIN, ItemType.PLACE)))
+        assertEquals(setOf(gp, st), Places.slotsElsewhere(ItemType.PLACE, listOf(ItemType.GOSHUIN, ItemType.MUSEUM_STAMP, ItemType.PLACE)))
+        // A Place on its own keeps every square, and other things are not touched
+        assertEquals(emptySet<String>(), Places.slotsElsewhere(ItemType.PLACE, listOf(ItemType.PLACE)))
+        assertEquals(emptySet<String>(), Places.slotsElsewhere(ItemType.GOSHUIN, listOf(ItemType.GOSHUIN, ItemType.PLACE)))
+    }
+
     @Test fun matesAreTheThingsAtTheSamePlace() {
         val mates = Places.mates(urasa + row("far", ItemType.GOSHUIN, uLat + 500 * m, uLng))
         assertEquals(setOf("urasa-stamp", "urasa-tag", "card-50"), mates.getValue("urasa-tag").toSet())

@@ -121,6 +121,8 @@ fun ItemPhotos(
     type: ItemType, photos: List<Photo>, actions: FindPhotoActions, coverId: String? = null, shownUri: String? = null,
     // A station without an Ekitag has no Ekitag screenshot slot (#153), unless one was added before
     hasEkitag: Boolean = true,
+    // Kinds another thing at the place is (#296, [Places.slotsElsewhere]): no empty square for them
+    elsewhere: Set<String> = emptySet(),
 ) {
     var adding by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Photo?>(null) }
@@ -148,6 +150,7 @@ fun ItemPhotos(
     }
     val sorted = photos.sortedBy { it.createdAt }
     val kinds = photoKinds(type).filter { k -> k != PhotoKind.EKITAG || hasEkitag || sorted.any { sameKind(it.role, k, type) } }
+        .filter { k -> k !in elsewhere || sorted.any { sameKind(it.role, k, type) } }
     // One square per kind (the first photo of that kind, or empty), then the rest of the photos, then "Other"
     val slots: List<Pair<String, Photo?>> = kinds.map { k -> k to sorted.firstOrNull { sameKind(it.role, k, type) } }
     val shown = slots.mapNotNull { it.second }.map { it.id }.toSet()

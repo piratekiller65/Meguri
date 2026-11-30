@@ -118,9 +118,13 @@ class PhotoImport @Inject constructor(
                     if (at != null && dao.setCoverIfEmpty(itemId, at.lat, at.lng, now) > 0) covers++
                 }
                 val file = File(info.dir, PhotoBundle.PHOTOS + row.photo)
-                // The name and size are the file's own, cut or not, so adding the same file again still finds it; on any
-                // thing at the item's place, so a goshuin already on the place's goshuin is not filed on the place too (#296)
-                if (SamePhoto.isIn(row.photo, file.length(), repo.photosAtPlace(itemId, mates))) { already++; continue }
+                // The name and size are the file's own, cut or not, so adding the same file again still finds it
+                if (SamePhoto.isIn(row.photo, file.length(), dao.photosOfItem(itemId))) { already++; continue }
+                // On another thing at the item's place (#296): the item is still collected on the row's day, but the
+                // picture is not stored a second time
+                if (SamePhoto.isIn(row.photo, file.length(), repo.photosAtPlace(itemId, mates))) {
+                    repo.findOf(itemId, PhotoBundle.findDate(row, now)); already++; continue
+                }
                 // Sorted on the photo as it is in the file, before any cut (photo/PhotoSort.kt): a card filed as a cover
                 // goes to the card, a screenshot of a station to its Ekitag; a stamp photo is cut to its stamp, as from a
                 // notebook page, and with no stamp found it stays whole

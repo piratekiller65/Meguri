@@ -238,6 +238,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                         s.main.item.type, photos, actionsFor(s), coverId = s.main.item.coverPhotoId, shownUri = s.main.photoUri,
                         // A station without an Ekitag here has no Ekitag screenshot square, as on the station page
                         hasEkitag = s.main.item.type != ItemType.EKI_STAMP || s.ekitag != null,
+                        elsewhere = Places.slotsElsewhere(s.main.item.type, place.things.map { it.item.type }),
                     )
                 }
             }

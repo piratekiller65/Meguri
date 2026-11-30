@@ -6,7 +6,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 
 ### Everything in this release
 - Fixed a place you added yourself (a Place) reading "Shrine or temple" when a goshuin is handed out there: its page now says "Place", and Group by kind lists it under "Other" (#296)
-- Fixed one picture showing twice on a place page: a picture already on another thing at the same place shows once, and shared photos, photo files and "Add from a backup" no longer add it again (same file name and size) (#296)
+- Fixed one picture showing twice on a place page: a picture already on another thing at the same place shows once, and shared photos, photo files and "Add from a backup" no longer add it again (same file name and size); the thing is still collected. A Place beside a goshuin (or a station, museum or roadside stamp) shows no empty Goshuin (or Stamp) square, since that thing has its own (#296)
 
 ## [0.7.4] - 2026-11-29
 

@@ -447,13 +447,16 @@ class CollectionRepository @Inject constructor(
         itemId: String, picture: android.net.Uri, acquiredAt: Long?, kind: String,
         name: String? = null, size: Long? = null, tag: String = "Import", cutStamps: Boolean = false,
     ): Boolean {
-        val findId = dao.latestFindId(itemId) ?: newId().also { f ->
-            // A day without a time (a date given is stored at noon): BULK, like "Already went", so no time shows
-            dao.insertFind(Acquisition(id = f, itemId = itemId, acquiredAt = acquiredAt ?: now(), via = Via.BULK, createdAt = now()))
-        }
+        val findId = findOf(itemId, acquiredAt)
         val ok = attachFromGallery(context, findId, picture, kind, name, size, cutStamps)
         log.i(tag, "Old $kind photo for item $itemId (photo copied: $ok)")
         return ok
+    }
+
+    /** The item's latest find, or a new one on [acquiredAt] (a day at noon), or now (#194): an old photo's find. */
+    suspend fun findOf(itemId: String, acquiredAt: Long?): String = dao.latestFindId(itemId) ?: newId().also { f ->
+        // A day without a time (a date given is stored at noon): BULK, like "Already went", so no time shows
+        dao.insertFind(Acquisition(id = f, itemId = itemId, acquiredAt = acquiredAt ?: now(), via = Via.BULK, createdAt = now()))
     }
 
     suspend fun editItem(item: Item) {
