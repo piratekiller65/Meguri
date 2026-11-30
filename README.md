@@ -44,7 +44,7 @@ It did not stay tiny. Meguri now has maps, trips, alerts, a notebook scanner, a 
 - **Alerts:** a nudge when you pass something you don't have yet.
 - **Share to Meguri:** photos from your gallery, matched to what they show.
 - **Trips:** plan a day by railway line or Google Maps link, then get a report.
-- **Backups:** to a folder you choose, weekly if you like.
+- **Backups:** to a folder, a Google Drive file or your own server (WebDAV), weekly if you like.
 - English and Japanese, light and dark.
 
 ## Where it works
