@@ -2,6 +2,12 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [Unreleased]
+
+### Everything in this release
+- Fixed a place you added yourself (a Place) reading "Shrine or temple" when a goshuin is handed out there: its page now says "Place", and Group by kind lists it under "Other" (#296)
+- Fixed one picture showing twice on a place page: a picture already on another thing at the same place shows once, and shared photos, photo files and "Add from a backup" no longer add it again (same file name and size) (#296)
+
 ## [0.7.4] - 2026-11-29
 
 Tap My book, tap it again, and Meguri just left. Turns out the little map was still drawing your stamps onto its pins, and the second tap pulled the map out from under it. After much RnD (and one very helpful crash log from the S23), the map now lets go of the old pins quietly and draws the new ones.

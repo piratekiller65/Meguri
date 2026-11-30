@@ -378,7 +378,7 @@ Not confirmed from code: after "Not in Meguri? Add it" and saving, Back from the
 - A grid of items: up to 12 suggestions within 2 km, or up to 24 search results, best match first and then nearest to the group. Empty: "Nothing here. Try a search."
 - Tap an item: chooses it for the group. "Leave these out": removes the group's choice, so its photos are not added.
 
-**What "Add all" does.** Each group's photos go on the chosen item's newest find. An item with no find gets a new find dated when its earliest photo was taken and placed at the group's centre, so the item becomes collected on that day. Every photo is copied into Meguri with the kind "Other photo" (`data/CollectionRepository.kt:264-277`).
+**What "Add all" does.** Each group's photos go on the chosen item's newest find. An item with no find gets a new find dated when its earliest photo was taken and placed at the group's centre, so the item becomes collected on that day. Every photo is copied into Meguri with the kind "Other photo" (`data/CollectionRepository.kt:264-277`). A picture already on that item, or on another thing at the same place (the same file name and size), is not added again; "Add from a backup" and photo files skip it the same way (`data/SamePhoto.kt`, #296).
 
 ### 2.9 Add ("New item")
 
