@@ -490,6 +490,9 @@
     <string name="nb_review_title">このページのスタンプ</string>
     <string name="nb_review_hint">枠をドラッグで移動、角で大きさを変更。枠をタップして×で削除。</string>
     <string name="nb_add_box">枠を追加</string>
+    <string name="nb_page_gone">このページはもう開いていません。もう一度スキャンしてください。</string>
+    <string name="nb_photo_failed">写真を開けませんでした。</string>
+    <string name="nb_scan_again">もう一度スキャン</string>
     <string name="nb_match_title">どの駅？</string>
     <string name="nb_reading">スタンプを読み取り中…</string>
     <string name="nb_stamp_n">スタンプ%1$d</string>

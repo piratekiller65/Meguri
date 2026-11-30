@@ -496,6 +496,9 @@
     <string name="nb_review_title">Stamps on this page</string>
     <string name="nb_review_hint">Drag a box to move it or its corner to resize it. Tap a box, then its cross, to remove it.</string>
     <string name="nb_add_box">Add a box</string>
+    <string name="nb_page_gone">This page is no longer open. Scan it again.</string>
+    <string name="nb_photo_failed">Couldn\'t open the photo.</string>
+    <string name="nb_scan_again">Scan again</string>
     <string name="nb_match_title">Which station?</string>
     <string name="nb_reading">Reading the stamps…</string>
     <string name="nb_stamp_n">Stamp %1$d</string>

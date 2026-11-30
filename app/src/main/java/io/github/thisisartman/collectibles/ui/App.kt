@@ -347,10 +347,12 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     }
                     composable("logs") { Page { LogsScreen(onBack = { nav.popBackStack() }) } }
                     // Notebook stamps (owner, 2026-11-09): review the boxes, then match each stamp to a station
-                    composable("stamps") { Page { NotebookReviewScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("stamps-match") }) } }
+                    // A page lost to a restart, or a photo that won't open, goes back to the scanner (#274)
+                    val rescan: () -> Unit = { nav.popBackStack(NEARBY, inclusive = false); scanTrigger++ }
+                    composable("stamps") { Page { NotebookReviewScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("stamps-match") }, onRescan = rescan) } }
                     composable("stamps-match") {
                         Page {
-                            NotebookMatchScreen(vm, onBack = { nav.popBackStack() }, onAddNew = { nav.navigate("new-for-notebook") }, onSaved = { n ->
+                            NotebookMatchScreen(vm, onBack = { nav.popBackStack() }, onAddNew = { nav.navigate("new-for-notebook") }, onRescan = rescan, onSaved = { n ->
                                 nav.popBackStack(NEARBY, inclusive = false)
                                 NotebookSession.finish()
                                 appScope.launch { snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.nb_saved, n, n)) }
