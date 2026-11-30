@@ -519,7 +519,9 @@ fun MeguriMap(
         val m = map ?: return@LaunchedEffect
         if (style == null) return@LaunchedEffect
         val zoom = maxOf(m.cameraPosition.zoom, 15.0)
-        m.animateCamera(to(LatLng(f.first, f.second), zoom, bottomPx = fitInsetPx), 600)
+        // A visible pan to the place, quick but not a jump (owner, 2026-12-01: "panning to that place really fast, but
+        // pan"): ease, which slides the map across, rather than the 600 ms fly that read as a cut
+        m.easeCamera(to(LatLng(f.first, f.second), zoom, bottomPx = fitInsetPx), 900)
     }
     androidx.compose.foundation.layout.Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())

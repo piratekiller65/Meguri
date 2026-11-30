@@ -7,7 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
-- Tablets: a place opens inside Nearby's sheet, at full height, with a back arrow, while the map moves to it beside the sheet; Back returns to the list where you left it (#292)
+- Tablets: a place opens inside Nearby's sheet (full height sideways, halfway upright) with a back arrow, while the map pans to it; Back returns to the list where you left it (#292)
 - Tablets: corner islands take the place of the bottom bar, Nearby and + at the bottom left, My book and Settings at the bottom right. Nearby's list is a sheet beside them that you can drag to full height or stow down to its handle; tap Nearby to bring it back. Settings › Appearance › Handedness puts the sheet on your side. Phones are unchanged (#291)
 - Settings rows list their settings with commas, like Android's own Settings ("Light, Meguri, English") (#290)
 - Small fixes in the notebook, Trip, Trip report, Share and New item pages, and buttons now use their standard names: My location, More options, Cover photo, Search (#286)

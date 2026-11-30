@@ -244,7 +244,7 @@ On a tablet Nearby's list is a sheet beside the corner islands, not under them (
 - Drag the handle to move the sheet between its handle only, half, and full height. Tap "Nearby" to bring a stowed sheet back; hold "Nearby" to open it full.
 - Back lowers a full sheet to half, after closing a pin's card and clearing the search.
 - The sheet keeps its height when you turn the tablet.
-- Opening a place (a tile, a search result or a pin's card) shows its page inside the sheet, at full height: a "Back" (icon) arrow and the kind at the top, then the place page as on a phone (section 2.10). The map moves the place into the part of the map the sheet leaves uncovered. "Back" returns to the list at the same scroll position; tapping "Nearby" does the same. Other ways in (notifications, My book, Trip) still open the full-screen page for now.
+- Opening a place (a tile, a search result or a pin's card) shows its page inside the sheet (at full height when the tablet is sideways, halfway when it is upright, so the map keeps the top half): a "Back" (icon) arrow and the kind at the top, then the place page as on a phone (section 2.10). The map pans to the place, quickly but visibly, and puts it in the part of the map the sheet leaves uncovered. "Back" returns to the list at the same scroll position; tapping "Nearby" does the same. Other ways in (notifications, My book, Trip) still open the full-screen page for now.
 
 ### 2.4 Search (on Nearby)
 

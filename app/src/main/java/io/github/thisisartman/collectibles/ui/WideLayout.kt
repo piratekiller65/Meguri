@@ -121,7 +121,11 @@ object WideLayout {
     }
 
     /** The sheet's height while a place shows in it (#151, option A): at least half; a full sheet stays full. */
-    fun placeStop(@Suppress("UNUSED_PARAMETER") current: SheetStop): SheetStop = SheetStop.FULL  // owner, #151: a place grows the sheet to full height
+    // Sideways the map is beside the sheet, so a place takes the full height (owner, #151). Upright the sheet comes
+    // halfway and the map keeps the rest (owner, 2026-12-01: "otherwise what's the point of having a map?"); a
+    // sheet already full stays full
+    fun placeStop(current: SheetStop, portrait: Boolean): SheetStop =
+        if (!portrait || current == SheetStop.FULL) SheetStop.FULL else SheetStop.HALF
 
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
