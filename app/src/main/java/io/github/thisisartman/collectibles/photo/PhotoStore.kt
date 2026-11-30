@@ -152,28 +152,66 @@ object PhotoStore {
         return out?.let { write(context, PhotoNames.edited(photoId, now), it) }
     }
 
-    /** [src] turned, straightened and cut by [edit]. */
+    /**
+     * [src] turned, straightened and cut by [edit]; with a [PhotoEdit.quad], turned and its four corners warped to a
+     * rectangle (#294). Cleaned when [PhotoEdit.clean] says so (#295), before a circle is cut, since cleaning paints
+     * every pixel solid.
+     */
     fun render(src: Bitmap, edit: PhotoEdit): Bitmap {
         val (fw, fh) = EditGeometry.turnedSize(src.width.toFloat(), src.height.toFloat(), edit.quarterTurns)
-        var box = EditGeometry.fromShares(edit.crop, fw, fh)
-        if (edit.circle) box = EditGeometry.square(box)
-        val w = maxOf(1, Math.round(box.width))
-        val h = maxOf(1, Math.round(box.height))
-        val m = EditGeometry.affine(src.width.toFloat(), src.height.toFloat(), edit.quarterTurns, edit.degrees)
-        val matrix = android.graphics.Matrix().apply {
-            setValues(floatArrayOf(m[0], m[1], m[2], m[3], m[4], m[5], 0f, 0f, 1f))
-            postTranslate(-box.left, -box.top)
+        val quad = edit.quad?.takeIf { it.size == EditQuad.SIZE }?.let { EditQuad.fromShares(it, fw, fh) }
+        val circle = edit.circle && quad == null
+        val m = EditGeometry.affine(src.width.toFloat(), src.height.toFloat(), edit.quarterTurns, if (quad != null) 0f else edit.degrees)
+        val matrix = android.graphics.Matrix().apply { setValues(floatArrayOf(m[0], m[1], m[2], m[3], m[4], m[5], 0f, 0f, 1f)) }
+        val w: Int; val h: Int
+        if (quad != null) {
+            val (ow, oh) = EditQuad.outputSize(quad)
+            w = ow; h = oh
+            val dst = floatArrayOf(0f, 0f, w.toFloat(), 0f, w.toFloat(), h.toFloat(), 0f, h.toFloat())
+            val warp = android.graphics.Matrix()
+            check(warp.setPolyToPoly(quad, 0, dst, 0, 4)) { "corners don't make a shape" }
+            matrix.postConcat(warp)
+        } else {
+            var box = EditGeometry.fromShares(edit.crop, fw, fh)
+            if (circle) box = EditGeometry.square(box)
+            w = maxOf(1, Math.round(box.width)); h = maxOf(1, Math.round(box.height))
+            matrix.postTranslate(-box.left, -box.top)
         }
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-        if (edit.circle) {
-            // As CoverCrop cuts a cover: transparent outside the circle
-            canvas.drawCircle(w / 2f, h / 2f, minOf(w, h) / 2f, paint)
-            paint.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+        var out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(out).apply {
+            // A corner dragged to the photo's edge may warp a sliver past it: white, like a card's border
+            if (quad != null) drawColor(android.graphics.Color.WHITE)
+            drawBitmap(src, matrix, paint)
         }
-        canvas.drawBitmap(src, matrix, paint)
+        if (edit.clean == true) out = cleaned(out)
+        if (circle) {
+            // As CoverCrop cuts a cover: transparent outside the circle
+            val round = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(round)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+            canvas.drawCircle(out.width / 2f, out.height / 2f, minOf(out.width, out.height) / 2f, p)
+            p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN)
+            canvas.drawBitmap(out, 0f, 0f, p)
+            out.recycle()
+            out = round
+        }
         return out
+    }
+
+    /** The most a cleaned stamp keeps on its long side, as the cut on the way in ([StampCrop]): cleaning sorts every pixel. */
+    const val CLEAN_PX = 1200
+
+    /** [bmp] cleaned as a stamp ([StampFind.clean]), at most [CLEAN_PX] on its long side; recycles [bmp]. */
+    fun cleaned(bmp: Bitmap): Bitmap {
+        val s = minOf(1f, CLEAN_PX.toFloat() / maxOf(bmp.width, bmp.height))
+        val small = if (s < 1f) Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * s).toInt()), maxOf(1, (bmp.height * s).toInt()), true) else bmp
+        val w = small.width; val h = small.height
+        if (w <= 2 || h <= 2) return small.also { if (it !== bmp) bmp.recycle() }
+        val px = IntArray(w * h).also { small.getPixels(it, 0, w, 0, 0, w, h) }
+        if (small !== bmp) small.recycle()
+        bmp.recycle()
+        return Bitmap.createBitmap(StampFind.clean(px, w, h), w, h, Bitmap.Config.ARGB_8888)
     }
 
     fun importCopy(context: Context, source: Uri, photoId: String, circle: Boolean = false, ekitagTitle: String? = null): String? =

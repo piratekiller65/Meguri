@@ -294,6 +294,10 @@ interface CollectionDao {
     @Query("UPDATE photo SET original_uri = :uri WHERE id = :id")
     suspend fun setPhotoOriginal(id: String, uri: String?)
 
+    /** The edit screen's Filter for a photo (#295): true cleaned, false as taken. */
+    @Query("UPDATE photo SET cleaned = :cleaned WHERE id = :id")
+    suspend fun setPhotoCleaned(id: String, cleaned: Boolean)
+
     @Query("UPDATE photo SET missing = :missing WHERE id = :id")
     suspend fun setPhotoMissing(id: String, missing: Boolean)
 

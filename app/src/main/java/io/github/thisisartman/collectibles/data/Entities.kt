@@ -170,6 +170,8 @@ data class Photo(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     // Schema v7 (#208): the picture before the app cut it (a card, a stamp, a cover, an Ekitag), for the edit screen
     @ColumnInfo(name = "original_uri") val originalUri: String? = null,
+    // Schema v8 (#295): the edit screen's Filter, saved: true cleaned as a stamp, false kept as taken; null never chosen
+    val cleaned: Boolean? = null,
 )
 
 /** A railway line, for the eki-stamp book. */

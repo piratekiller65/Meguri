@@ -473,6 +473,10 @@
     <string name="photo_edit_circle">Circle</string>
     <string name="photo_edit_square">Square</string>
     <string name="photo_edit_free">Free</string>
+    <string name="photo_edit_corners">Corners</string>
+    <string name="photo_edit_corner_handle">Corner: drag to move</string>
+    <string name="photo_edit_filter">Filter</string>
+    <string name="photo_edit_title">Edit photo</string>
     <string name="photo_edit_frame">Crop frame</string>
     <string name="photo_edit_move_left">Move left</string>
     <string name="photo_edit_move_right">Move right</string>

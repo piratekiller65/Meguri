@@ -354,10 +354,10 @@ class CatalogAndBackup @Inject constructor(
 
         fun photosCsv(photos: List<Photo>) = buildString {
             append(Csv.line("id", "find_id", "content_uri", "display_name", "relative_path", "size_bytes", "mediastore_id", "taken_at", "missing",
-                "role", "exif_lat", "exif_lng", "created_at", "original_uri"))
+                "role", "exif_lat", "exif_lng", "created_at", "original_uri", "cleaned"))
             photos.forEach { p ->
                 append(Csv.line(p.id, p.acquisitionId, p.contentUri, p.displayName, p.relativePath, p.sizeBytes, p.mediastoreId, p.takenAt, p.missing,
-                    p.role, p.exifLat, p.exifLng, p.createdAt, p.originalUri))
+                    p.role, p.exifLat, p.exifLng, p.createdAt, p.originalUri, p.cleaned))
             }
         }
 

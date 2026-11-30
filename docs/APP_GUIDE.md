@@ -527,6 +527,17 @@ Two views of one picture, used on the item page, in the photo dialog and in the 
 - **Card size.** The whole photo on black, up to 420 dp tall, read at 1200 px. A spinner while loading; a grey picture icon if it cannot be read. Tap the photo or "View full screen" (icon, bottom right) for full screen.
 - **Full screen.** The photo on black over the whole screen, at the stored copy's full size (3000 px on the long side). Pinch to zoom from 1 to 6 times; drag to look around while zoomed; double-tap to zoom to 2.5 times, or back. "Close" (icon) at the top right, or Back, closes it.
 
+#### Photo editor
+
+"Edit" (icon) on the full-screen view of one of the item's own photos opens the editor (`ui/PhotoEdit.kt`, `photo/EditGeometry.kt`, `photo/EditQuad.kt`). It starts from the photo as taken when Meguri kept it, so a crop can be widened again; an older photo cut before originals were kept says "The full photo wasn't kept for this older photo."
+- **Crop frame.** Four frames, one always on. "Circle" and "Square" stay fixed in the middle while the photo moves under them: drag to move, pinch to zoom. "Free" is a box with corners and edges to drag. "Corners" puts a round handle on each of the four corners; drag each one on its own onto the card's or stamp's corners, and Save straightens that shape into a rectangle, like a document scanner. Corners start on the card Meguri found in the photo, or on the whole photo when it found none. While a corner is held, a magnifier above your finger shows it closer.
+- **"Rotate"** turns the photo a quarter turn. **"Straighten"** tilts it up to 15 degrees either way; it is off in Corners, which straighten the photo themselves.
+- **"Reset"** goes back to the whole photo, unturned. In Corners it goes back to the corners Meguri found.
+- **"Filter"** shows for a stamp photo that Meguri cleans (station, museum, roadside station, place and your own categories; never a card or a goshuin page). On, the stamp is cleaned as when it came in: the paper white, the ink strong. Off, the photo is kept as taken, only cut. The picture shows the choice at once, and the photo remembers it for the next edit. A stamp Meguri cut and cleaned opens with Filter on.
+- **"Cancel"** and **"Save"** at the bottom. With a change, Cancel or Back asks first.
+
+**On a tablet** the editor takes the controller layout of the corner islands: the frames ("Circle", "Square", "Free", "Corners") on the bottom-left island; "Filter", "Rotate", "Reset" and "Save" on the bottom-right island; the "Straighten" slider along the bottom between them; "Close" (icon) and the title "Edit photo" at the top left. The photo fills the space between, held upright or sideways. Phones keep the layout above.
+
 ### 2.12 My book
 
 **How you get there.** "My book" in the bottom bar; "Go to My book" at the end of the onboarding (route `book`, `ui/BookScreen.kt`, `ui/ProfileScreen.kt`). (Figure 10)
