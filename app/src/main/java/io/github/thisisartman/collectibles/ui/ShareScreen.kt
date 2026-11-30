@@ -120,6 +120,8 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
     val close: () -> Unit = { if (touched && !adding) { askDiscard = true } else onClose() }
     androidx.activity.compose.BackHandler(enabled = touched && !adding) { askDiscard = true }
     if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onClose() }, onKeep = { askDiscard = false })
+    // No photos: Android closed Meguri and brought this page back without the share, so there is nothing to add (#280)
+    LaunchedEffect(photos) { if (photos?.isEmpty() == true && !adding) onClose() }
     val pickedText = textGroups.indices.filter { confirmed[it] == true }.map { i ->
         val g = textGroups[i]
         val s = instead[i]?.let { id -> g.suggestion.copy(target = PhotoSuggest.Target.Existing(id), kind = io.github.thisisartman.collectibles.data.PhotoKind.OTHER, cover = null) } ?: g.suggestion

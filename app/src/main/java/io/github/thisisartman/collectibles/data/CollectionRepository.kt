@@ -392,8 +392,8 @@ class CollectionRepository @Inject constructor(
         kotlinx.coroutines.withContext(Dispatchers.IO) { SharedPhotoReader.read(context, uri) }
 
     /**
-     * Photos shared into Meguri for one item (#80): they go on its latest find, or on a new find dated when the first
-     * was taken and placed where they were taken. Each gets Meguri's own copy, filed as Other to sort later. Returns
+     * Photos shared into Meguri for one item (#80): they go on its latest find, or on a new find dated when the newest
+     * was taken (#280) and placed where they were taken. Each gets Meguri's own copy, filed as Other to sort later. Returns
      * how many were copied.
      */
     suspend fun addShared(
@@ -403,7 +403,7 @@ class CollectionRepository @Inject constructor(
         val findId = dao.latestFindId(itemId) ?: newId().also { f ->
             dao.insertFind(
                 Acquisition(
-                    id = f, itemId = itemId, acquiredAt = photos.mapNotNull { it.takenAt }.minOrNull() ?: now(),
+                    id = f, itemId = itemId, acquiredAt = ShareGrouping.findTime(photos, now()),
                     lat = centre?.first, lng = centre?.second, via = Via.MANUAL, createdAt = now(),
                 ),
             )

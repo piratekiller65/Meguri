@@ -18,6 +18,12 @@ object ShareGrouping {
     const val SAME_PLACE_M = 250.0
 
     /**
+     * When a new find from shared photos was made: the newest photo's time, else [now] (#280). One group can hold an
+     * old photo from the same spot or every photo with no location, and the oldest put today's find on another day.
+     */
+    fun findTime(photos: List<SharedPhoto>, now: Long): Long = photos.mapNotNull { it.takenAt }.maxOrNull() ?: now
+
+    /**
      * Groups photos by place (#80): a photo joins a group if it is within [SAME_PLACE_M] of any photo already in it, so a
      * walk round one station stays one group. Photos without a location form one group of their own, last. Groups keep
      * the order the photos were shared in.
