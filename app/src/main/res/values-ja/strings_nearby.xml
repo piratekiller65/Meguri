@@ -11,4 +11,5 @@
     <string name="nearby_more_tile">あと%1$d件</string>
     <string name="nearby_more_tile_action">すべて表示</string>
     <string name="nearby_tab_count">%1$s、%3$d件中%2$d件</string>
+    <string name="nearby_tile_level">サイズ %1$d / %2$d</string>
 </resources>

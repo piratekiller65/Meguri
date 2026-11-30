@@ -436,16 +436,18 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                                 Icon(Icons.Outlined.PhotoSizeSelectLarge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Spacer(Modifier.width(12.dp))
                                 Text(sizeLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 8.dp))
-                                // − makes the tiles bigger (fewer per row), + smaller (more per row)
-                                IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, -1)) }, enabled = columns > SheetLayout.MIN_COLUMNS) {
-                                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.nearby_tiles_fewer))
-                                }
-                                Text(
-                                    columns.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                    modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.nearby_tiles_per_row, columns) },
-                                )
+                                // + makes the tiles bigger (fewer per row), − smaller (more per row), and the number is the size, not
+                                // how many per row (owner, 2026-12-01: "if you press plus, it should increase the size of the tiles")
                                 IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, 1)) }, enabled = columns < SheetLayout.MAX_COLUMNS) {
-                                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.nearby_tiles_more))
+                                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.nearby_tiles_more))
+                                }
+                                val level = SheetLayout.sizeLevel(columns)
+                                Text(
+                                    level.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                    modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.nearby_tile_level, level, SheetLayout.SIZES) },
+                                )
+                                IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, -1)) }, enabled = columns > SheetLayout.MIN_COLUMNS) {
+                                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.nearby_tiles_fewer))
                                 }
                             }
                         }

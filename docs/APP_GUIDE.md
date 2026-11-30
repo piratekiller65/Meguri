@@ -223,7 +223,7 @@ Top to bottom:
    - While searching: "%1$d found for “%2$s”" in place of the category pill.
    - Otherwise, when the tab holds more than one category: the category pill, the same one as on Alerts (`ui/CategoryPill.kt`). It shows "All categories" with a layers icon, or the chosen category with its colour dot, and a drop-down arrow. Tap: Android's menu with "All categories" and each category in the tab (plural label), the chosen line highlighted. Pick one to show only that category.
    - "Sort" (icon, right). The icon shows the order in use: an arrow for nearest, A over Z for name. Tap: a menu with "Nearest" and "A to Z", the current one ticked. Until you dismiss it, the menu also holds a tip under the two orders: "Nearest: how far each item is from you" and "A to Z: names in alphabetical order", with "Got it". "Got it" saves `tips` preferences key `sort`, and the tip never shows again. (Figure 3)
-   - "Tile size" (icon, right). Tap: shows or hides a slider with three stops, small to large circles at its ends (48, 64 and 84 dp; 64 dp to start) (`ui/NearbyScreen.kt:588`). The size is kept while the app runs, not saved.
+   - "Tile size", in the sort menu: − and +, with the size between them, 1 (smallest, six per row) to 4 (biggest, three per row). + makes the tiles bigger. The size is kept between opens (`ui/NearbyScreen.kt`, `ui/SheetLayout.kt`).
 3. **Tiles**, in a grid that fills the width. Each tile shows the item's mark (section 3.3), its short name on two lines, and its distance, or "No stamp here" / "None here" for an item marked empty. Empty items are faded and always last. An Ekitag tile has a small Ekitag badge at its top right. Tap a tile: opens the item page. The grid holds collected and uncollected items alike.
    - Order "Nearest": by distance, then name. Order "A to Z": by name (`ui/NearbyScreen.kt:154-159`).
    - Changing the order, tab, filter or search scrolls back to the top.
@@ -1491,7 +1491,8 @@ Not confirmed from code: map pins have no screen-reader access of their own; the
 | Developer mode | About | Off (always on in the dev build) | `dev_mode`: `on` |
 | Regions chosen | Onboarding | None until chosen | `catalogue`: `regions` |
 | Today's trip | Trip | None | `trip`: `from`, `to`, `local_only`, `get_off`, `stations`, `until` |
-| Nearby tab, filter, order, tile size | Nearby | "Stamps", "All", "Nearest", 64 dp | Not saved: kept while the app runs (`ui/NearbyScreen.kt:113-116`) |
+| Nearby tab, filter, order | Nearby | "Stamps", "All", "Nearest" | Not saved: kept while the app runs (`ui/NearbyScreen.kt`) |
+| Tile size | Nearby | Size 3 of 4 (four per row) | Saved (`ui/NearbyScreen.kt`, NearbyPrefs) |
 | Category colours, icons, "Note what I paid" | Categories | Per category | Database table `collection_type` |
 
 ### 5.2 Notifications

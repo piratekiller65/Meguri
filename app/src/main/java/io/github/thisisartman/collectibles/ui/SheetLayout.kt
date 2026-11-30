@@ -10,6 +10,12 @@ object SheetLayout {
     /** − and + on Tile size: one column fewer or more, 3 to 6 per row. */
     fun step(columns: Int, delta: Int): Int = (columns + delta).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
 
+    /** Tile size as people read it, 1 (smallest, most per row) to [SIZES] (biggest, fewest per row). */
+    fun sizeLevel(columns: Int): Int = MAX_COLUMNS - columns.coerceIn(MIN_COLUMNS, MAX_COLUMNS) + 1
+
+    /** How many sizes there are. */
+    const val SIZES = MAX_COLUMNS - MIN_COLUMNS + 1
+
     /**
      * How many of a section's [total] tiles show before its "more" tile: as many whole rows as fit in [budgetPx]
      * (about half the screen), so the next section's title stays in view. When some are left over, the last slot is
