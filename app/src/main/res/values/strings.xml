@@ -803,4 +803,9 @@
     <string name="look_switch_names">Show names on the switch</string>
     <string name="look_switch_names_sub">Places and Collectibles with how many, in place of two icons</string>
     <string name="settings_list_sep">", "</string>
+    <string name="look_hand">Handedness</string>
+    <string name="look_hand_left">Left-handed</string>
+    <string name="look_hand_right">Right-handed</string>
+    <string name="wide_sheet_handle">Drag handle</string>
+    <string name="wide_sheet_show">Show list</string>
 </resources>

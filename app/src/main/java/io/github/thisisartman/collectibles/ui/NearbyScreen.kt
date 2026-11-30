@@ -121,6 +121,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     val here by vm.here.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Tablets (#151): null on phones, which keep the bottom sheet. The tablet's sheet stop is saved, so a turn keeps it
+    val wide = rememberWideLayout()
+    val hand = Handedness.hand(ctx)
+    var wideStop by rememberSaveable { mutableStateOf(SheetStop.HALF) }
     // Distances follow you while Nearby is on screen, not only on return to the app (finding 41); restarts once
     // location is allowed
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -151,7 +155,12 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     // Each tick acts once: coming back to Nearby later must not bring the keyboard up again
     var searchDone by rememberSaveable { mutableIntStateOf(focusSearch) }
     androidx.compose.runtime.LaunchedEffect(focusSearch) {
-        if (focusSearch > searchDone) { searchDone = focusSearch; kotlinx.coroutines.delay(250); runCatching { focusRequester.requestFocus() } }
+        if (focusSearch > searchDone) {
+            searchDone = focusSearch
+            // Tablets: Nearby brings a sheet pulled down to its handle back up first (owner, 2026-11-30)
+            if (wide != null && wideStop == SheetStop.STOWED) { wideStop = SheetStop.HALF; return@LaunchedEffect }
+            kotlinx.coroutines.delay(250); runCatching { focusRequester.requestFocus() }
+        }
     }
 
     val custom = LocalCustomTypes.current
@@ -253,8 +262,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     // first, so a tapped pin and the search below still take Back before it
     val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.activity.compose.BackHandler(
-        enabled = !inOnboarding && sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
+        enabled = wide == null && !inOnboarding && sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
     ) { sheetScope.launch { runCatching { sheet.bottomSheetState.partialExpand() } } }
+    // The same on a tablet: Back lowers a full sheet to half
+    androidx.activity.compose.BackHandler(enabled = wide != null && !inOnboarding && wideStop == SheetStop.FULL) { wideStop = SheetStop.HALF }
     // Back closes a tapped pin's card first (seen on the Poco, 2026-11-09: Back left the app with the card open)
     androidx.activity.compose.BackHandler(enabled = picked != null) { picked = null }
     // Back clears a search before it leaves the app (S23 run, 2026-11-09: Back with "urasa" in the bar left Meguri)
@@ -270,18 +281,23 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             else -> {} // picker, loading, finish: stay
         }
     }
-    LaunchedEffect(picking) { if (picking) runCatching { sheet.bottomSheetState.expand() } }
+    LaunchedEffect(picking) { if (picking) { if (wide != null) wideStop = SheetStop.FULL else runCatching { sheet.bottomSheetState.expand() } } }
+    // Tablets: the onboarding runs in the sheet, so it is never pulled down to its handle meanwhile
+    LaunchedEffect(inOnboarding, wide != null) { if (inOnboarding && wide != null && wideStop == SheetStop.STOWED) wideStop = SheetStop.HALF }
     // A hold on Nearby in the bottom bar opens the list to full screen (#223), once per hold
     var expandDone by rememberSaveable { mutableIntStateOf(expandSheet) }
     LaunchedEffect(expandSheet) {
-        if (expandSheet > expandDone) { expandDone = expandSheet; focus.clearFocus(); runCatching { sheet.bottomSheetState.expand() } }
+        if (expandSheet > expandDone) {
+            expandDone = expandSheet; focus.clearFocus()
+            if (wide != null) wideStop = SheetStop.FULL else runCatching { sheet.bottomSheetState.expand() }
+        }
     }
     // When the onboarding ends the sheet settles to its resting height, so the map shows (owner's S23 run, 2026-11-10:
     // it stayed fully up from the picker)
     var wasOnboarding by remember { mutableStateOf(inOnboarding) }
     LaunchedEffect(inOnboarding) {
         if (wasOnboarding && !inOnboarding) {
-            runCatching { sheet.bottomSheetState.partialExpand() }
+            if (wide != null) wideStop = SheetStop.HALF else runCatching { sheet.bottomSheetState.partialExpand() }
             // The setup is done: offer the first-run tour, once (#236)
             Tour.offerAfterSetup(ctx)
         }
@@ -292,7 +308,8 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     LaunchedEffect(picking, sheetDown, onboarding.pickerShown) {
         if (picking && sheetDown) fitTick++
     }
-    LaunchedEffect(dropdownShown) { if (dropdownShown) runCatching { sheet.bottomSheetState.partialExpand() } }
+    // Phones only: on a tablet the search bar is in the sheet, which stays
+    LaunchedEffect(dropdownShown) { if (dropdownShown && wide == null) runCatching { sheet.bottomSheetState.partialExpand() } }
     // The help bubble (#192): once after this update, when the list is there and the onboarding is done; then on ?
     var helpOpen by rememberSaveable { mutableStateOf(false) }
     var switchPx by remember { mutableIntStateOf(0) }
@@ -301,332 +318,477 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     }
     val helpShown = helpOpen && !dropdownShown && !inOnboarding && switchPx > 0 && !Tour.running && !Tour.offerPending
     val closeHelp = { helpOpen = false; NearbyPrefs.setHelpSeen(ctx) }
-    BottomSheetScaffold(
-        scaffoldState = sheet,
-        sheetPeekHeight = peek,
-        sheetDragHandle = {
-            Box(Modifier.onSizeChanged { handlePx = it.height }) { BottomSheetDefaults.DragHandle() }
-        },
-        sheetContainerColor = MaterialTheme.colorScheme.surface,
-        sheetContent = {
-            Column(Modifier.fillMaxWidth().heightIn(min = if (inOnboarding) 0.dp else 300.dp)) {
-                if (onboarding.step == OnboardingStep.HAVE) {
-                    val ctxPick = androidx.compose.ui.platform.LocalContext.current
-                    OnboardingPicker(
-                        onboarding, rows, { vm.distanceTo(it) },
-                        // Where you are, to about 1 km: Nearest sorts again when it moves that far (a first rough fix
-                        // sorted Tokamachi first and never updated, owner's S23 run 2026-11-10)
-                        origin = here.fix?.let { Math.round(it.lat * 100) to Math.round(it.lng * 100) },
-                        onDone = { ids ->
-                            if (ids.isEmpty()) { onboarding.step = OnboardingStep.START; onboarding.already = false }
-                            // Collected today, the day they were added (#194)
-                            else vm.markOn(ids.toSet(), System.currentTimeMillis()) { made ->
-                                tick(); toastAdded(ctxPick, made.size)
-                                onboarding.step = OnboardingStep.FINISHED
-                            }
-                        },
-                        modifier = Modifier.height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.9f).padding(horizontal = 16.dp),
+    // The list, the same in the phone's bottom sheet and in the tablet's sheet beside the islands (#151)
+    val sheetBody: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().heightIn(min = if (inOnboarding) 0.dp else 300.dp)) {
+            if (onboarding.step == OnboardingStep.HAVE) {
+                val ctxPick = androidx.compose.ui.platform.LocalContext.current
+                OnboardingPicker(
+                    onboarding, rows, { vm.distanceTo(it) },
+                    // Where you are, to about 1 km: Nearest sorts again when it moves that far (a first rough fix
+                    // sorted Tokamachi first and never updated, owner's S23 run 2026-11-10)
+                    origin = here.fix?.let { Math.round(it.lat * 100) to Math.round(it.lng * 100) },
+                    onDone = { ids ->
+                        if (ids.isEmpty()) { onboarding.step = OnboardingStep.START; onboarding.already = false }
+                        // Collected today, the day they were added (#194)
+                        else vm.markOn(ids.toSet(), System.currentTimeMillis()) { made ->
+                            tick(); toastAdded(ctxPick, made.size)
+                            onboarding.step = OnboardingStep.FINISHED
+                        }
+                    },
+                    modifier = Modifier.height(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.9f).padding(horizontal = 16.dp),
+                )
+                return@Column
+            }
+            if (onboarding.step == OnboardingStep.FINISHED) {
+                val leave = { onboarding.step = OnboardingStep.START; onboarding.already = false }
+                Box(Modifier.onSizeChanged { onbContentPx = it.height }) {
+                    OnboardingFinished(onboarding.added.size, onProfile = { leave(); nav.openProfile() }, onDone = leave)
+                }
+                return@Column
+            }
+            if (noCatalogue || loadingRegions) {
+                // #81: the onboarding replaces the welcome card (#58), in this sheet, over the map of Japan
+                val partialText = stringResource(R.string.onb_load_partial)
+                OnboardingSheet(
+                    onboarding, prefectures, here.fix?.let { it.lat to it.lng },
+                    // Region packs (0.5), with the catalogue inside the app as the fallback without a connection
+                    loadCounts = { more.regionCounts() },
+                    onLoad = { regions, withMap -> more.loadRegions(regions, withMap) },
+                    mapBytes = { regions -> more.mapBytes(regions) },
+                    // Already have some: on to the picker of what you have (#81 O3). A load that did not finish
+                    // says so and points to Regions, which shows what is missing (#134)
+                    onFinished = { already, loaded ->
+                        if (!loaded) more.work.say(partialText)
+                        onboarding.step = if (already) OnboardingStep.HAVE else OnboardingStep.START
+                    },
+                    onLoadFile = { openCatalog.launch(CATALOGUE_TYPES) },
+                    // The onboarding has asked: the app does not ask again as the catalogue loads, nor at later
+                    // starts after a no (finding 42)
+                    onPermissionsAnswered = {
+                        LocationAccess.askedThisRun = true
+                        LocationAccess.setDeclined(ctxOnb, !LocationAccess.has(ctxOnb))
+                        vm.refreshPosition()
+                    },
+                    // Measured for the sheet's height; capped, so the region list scrolls and Load stays in view
+                    modifier = Modifier.heightIn(max = onbMax - 40.dp).onSizeChanged { onbContentPx = it.height },
+                )
+                return@Column
+            }
+            // The switch with names and counts takes the full width above the sort row (Settings › Appearance)
+            if (!searching && names) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
+                    ViewSwitch(
+                        view, names = true,
+                        places = if (loadedRows == null) null else places.size,
+                        collectibles = if (loadedRows == null) null else rows.size,
+                        onPick = pickView, modifier = Modifier.fillMaxWidth(),
                     )
-                    return@Column
+                    if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
                 }
-                if (onboarding.step == OnboardingStep.FINISHED) {
-                    val leave = { onboarding.step = OnboardingStep.START; onboarding.already = false }
-                    Box(Modifier.onSizeChanged { onbContentPx = it.height }) {
-                        OnboardingFinished(onboarding.added.size, onProfile = { leave(); nav.openProfile() }, onDone = leave)
-                    }
-                    return@Column
-                }
-                if (noCatalogue || loadingRegions) {
-                    // #81: the onboarding replaces the welcome card (#58), in this sheet, over the map of Japan
-                    val partialText = stringResource(R.string.onb_load_partial)
-                    OnboardingSheet(
-                        onboarding, prefectures, here.fix?.let { it.lat to it.lng },
-                        // Region packs (0.5), with the catalogue inside the app as the fallback without a connection
-                        loadCounts = { more.regionCounts() },
-                        onLoad = { regions, withMap -> more.loadRegions(regions, withMap) },
-                        mapBytes = { regions -> more.mapBytes(regions) },
-                        // Already have some: on to the picker of what you have (#81 O3). A load that did not finish
-                        // says so and points to Regions, which shows what is missing (#134)
-                        onFinished = { already, loaded ->
-                            if (!loaded) more.work.say(partialText)
-                            onboarding.step = if (already) OnboardingStep.HAVE else OnboardingStep.START
-                        },
-                        onLoadFile = { openCatalog.launch(CATALOGUE_TYPES) },
-                        // The onboarding has asked: the app does not ask again as the catalogue loads, nor at later
-                        // starts after a no (finding 42)
-                        onPermissionsAnswered = {
-                            LocationAccess.askedThisRun = true
-                            LocationAccess.setDeclined(ctxOnb, !LocationAccess.has(ctxOnb))
-                            vm.refreshPosition()
-                        },
-                        // Measured for the sheet's height; capped, so the region list scrolls and Load stays in view
-                        modifier = Modifier.heightIn(max = onbMax - 40.dp).onSizeChanged { onbContentPx = it.height },
-                    )
-                    return@Column
-                }
-                // The switch with names and counts takes the full width above the sort row (Settings › Appearance)
-                if (!searching && names) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
-                        ViewSwitch(
-                            view, names = true,
-                            places = if (loadedRows == null) null else places.size,
-                            collectibles = if (loadedRows == null) null else rows.size,
-                            onPick = pickView, modifier = Modifier.fillMaxWidth(),
+            }
+            // The category pill on the left, as on Alerts (owner, 2026-11-09: it replaced a scrolling row of chips);
+            // sort (with Tile size in its menu) and ? are icons pinned on the right (owner: icons over words). The switch and the view's
+            // name sit on the left now (#192), the pill under Stamps / Cards
+            Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).padding(start = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (searching) Text(
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.nearby_found, shown.size, shown.size, query.trim()),
+                        Modifier.padding(start = 4.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
+                    ) else if (!names) {
+                        Box(Modifier.padding(start = 4.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
+                            ViewSwitch(view, names = false, places = null, collectibles = null, onPick = pickView)
+                            if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(if (view == NearbyView.PLACES) R.string.nearby_view_places else R.string.nearby_view_collectibles),
+                            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
                     }
                 }
-                // The category pill on the left, as on Alerts (owner, 2026-11-09: it replaced a scrolling row of chips);
-                // sort (with Tile size in its menu) and ? are icons pinned on the right (owner: icons over words). The switch and the view's
-                // name sit on the left now (#192), the pill under Stamps / Cards
-                Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).padding(start = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (searching) Text(
-                            androidx.compose.ui.res.pluralStringResource(R.plurals.nearby_found, shown.size, shown.size, query.trim()),
-                            Modifier.padding(start = 4.dp),
-                            style = MaterialTheme.typography.titleSmall,
-                            maxLines = 2,
-                        ) else if (!names) {
-                            Box(Modifier.padding(start = 4.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
-                                ViewSwitch(view, names = false, places = null, collectibles = null, onPick = pickView)
-                                if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                stringResource(if (view == NearbyView.PLACES) R.string.nearby_view_places else R.string.nearby_view_collectibles),
-                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Box {
+                    IconButton(onClick = { sortOpen = true }, modifier = Modifier.size(48.dp)) {
+                        // The standard Sort icon (#225: the navigation arrow did not say sort); the menu shows the order in use
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.nearby_sort))
+                    }
+                    DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
+                        listOf(false to R.string.nearby_sort_near, true to R.string.nearby_sort_az).forEach { (az, label) ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(label)) },
+                                onClick = { byName = az; sortOpen = false },
+                                leadingIcon = { Icon(painterResource(if (az) R.drawable.ic_sort_by_alpha else R.drawable.ic_near_me), contentDescription = null) },
+                                trailingIcon = { if (byName == az) Icon(Icons.Filled.Check, contentDescription = null) },
                             )
                         }
-                    }
-                    Box {
-                        IconButton(onClick = { sortOpen = true }, modifier = Modifier.size(48.dp)) {
-                            // The standard Sort icon (#225: the navigation arrow did not say sort); the menu shows the order in use
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.nearby_sort))
-                        }
-                        DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
-                            listOf(false to R.string.nearby_sort_near, true to R.string.nearby_sort_az).forEach { (az, label) ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(label)) },
-                                    onClick = { byName = az; sortOpen = false },
-                                    leadingIcon = { Icon(painterResource(if (az) R.drawable.ic_sort_by_alpha else R.drawable.ic_near_me), contentDescription = null) },
-                                    trailingIcon = { if (byName == az) Icon(Icons.Filled.Check, contentDescription = null) },
-                                )
-                            }
-                            // Group by kind (#192): on, a heading per kind; off (the default), one grid. Places only
-                            if (placesShown) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.nearby_group_type)) },
-                                    onClick = { NearbyPrefs.setGroupByKind(ctx, !grouped); sortOpen = false },
-                                    leadingIcon = { Icon(Icons.Outlined.Category, contentDescription = null) },
-                                    trailingIcon = { androidx.compose.material3.Switch(checked = grouped, onCheckedChange = null) },
-                                    // Read as a switch, on or off
-                                    modifier = Modifier.semantics { toggleableState = androidx.compose.ui.state.ToggleableState(grouped); role = androidx.compose.ui.semantics.Role.Switch },
-                                )
-                            }
-                            // Tile size lives in this menu (owner, 2026-11-26: a separate icon on the row confused):
-                            // − and + change the tiles per row at once, 3 to 6, and the menu stays open (#225). Both views
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Row(
-                                Modifier.padding(start = 12.dp, end = 4.dp).heightIn(min = 48.dp)
-                                    .semantics(mergeDescendants = false) { contentDescription = sizeLabel },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Outlined.PhotoSizeSelectLarge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.width(12.dp))
-                                Text(sizeLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 8.dp))
-                                // − makes the tiles bigger (fewer per row), + smaller (more per row)
-                                IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, -1)) }, enabled = columns > SheetLayout.MIN_COLUMNS) {
-                                    Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.nearby_tiles_fewer))
-                                }
-                                Text(
-                                    columns.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                    modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.nearby_tiles_per_row, columns) },
-                                )
-                                IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, 1)) }, enabled = columns < SheetLayout.MAX_COLUMNS) {
-                                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.nearby_tiles_more))
-                                }
-                            }
-                        }
-                    }
-                    // ? shows the help bubble again (#192)
-                    if (!searching) IconButton(onClick = { helpOpen = true }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.nearby_help))
-                    }
-                }
-                val folded = NearbyPrefs.folded(ctx)
-                // A section opened with its more tile stays open while Nearby is up
-                var openSections by rememberSaveable { mutableStateOf(listOf<String>()) }
-                val searchStations = remember(shown) { shown.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
-                val searchTiles = remember(shown, searchStations) { shown.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in searchStations } }
-                // While searching, the tabs give way to the number found, on the row with sort and ? (above).
-                // Stamps and Cards are tabs with centred titles over pages you can swipe between (#225); they slide in
-                // and out with Collectibles, and the sheet's height eases with them
-                // Your own types sit under Stamps or Cards; a third tab, Other, only for types that are neither
-                val tabs = remember(rows, custom) { listOfNotNull(MapSection.STAMPS, MapSection.CARDS, MapSection.MINE.takeIf { rows.any { r -> MapSection.MINE.has(r.item, custom) } }) }
-                val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tabs.indexOf(tab).coerceAtLeast(0)) { tabs.size }
-                val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
-                // A swipe picks the tab; the type filter belongs to the tab it was set on
-                LaunchedEffect(pager, tabs) {
-                    androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
-                        tabs.getOrNull(p)?.let { if (it != tab) { tab = it; kind = null } }
-                    }
-                }
-                val collectiblesShown = !searching && view == NearbyView.COLLECTIBLES
-                AnimatedVisibility(visible = collectiblesShown, enter = Motion.expandIn, exit = Motion.shrinkOut) {
-                    androidx.compose.material3.PrimaryTabRow(
-                        selectedTabIndex = pager.currentPage.coerceIn(0, tabs.lastIndex),
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        tabs.forEachIndexed { i, t ->
-                            val all = remember(rows, t, custom) { rows.filter { t.has(it.item, custom) } }
-                            val title = stringResource(when (t) { MapSection.STAMPS -> R.string.nearby_tab_stamps; MapSection.CARDS -> R.string.nearby_tab_cards; else -> R.string.nearby_tab_mine })
-                            val got = all.count { it.findCount > 0 }
-                            val spoken = if (loadedRows == null) title else stringResource(R.string.nearby_tab_count, title, got, all.size)
-                            androidx.compose.material3.Tab(
-                                selected = pager.currentPage == i,
-                                onClick = { pagerScope.launch { pager.animateScrollToPage(i) } },
-                                modifier = Modifier.heightIn(min = 56.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
-                            ) {
-                                // Name and count on two lines, centred, so neither is cut at large text
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
-                                    Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, textAlign = TextAlign.Center)
-                                    Text(
-                                        // Blank until the list has loaded, never a false 0 / 0 (owner, 2026-11-08)
-                                        if (loadedRows == null) " " else stringResource(R.string.count, got, all.size),
-                                        style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                // The category filter only applies to a tab, not to a search across everything
-                AnimatedVisibility(visible = collectiblesShown && kinds.size > 1, enter = Motion.expandIn, exit = Motion.shrinkOut) {
-                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryPill(
-                            selected = kind, types = kinds,
-                            label = { stringResource(it.pluralLabel()) },
-                            onSelect = { kind = it },
-                        )
-                    }
-                }
-                // Tiles per row from − and + (#225): the tile fills its cell, less the gaps and the name's side room
-                val sheetWidth = minOf(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp, 640).dp
-                val tile = ((sheetWidth - 16.dp - 10.dp * (columns - 1)) / columns - 20.dp).coerceIn(36.dp, 120.dp)
-                // Each Group by type section shows the nearest few, about half the screen, so the next title stays in view
-                val budgetPx = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.5f).roundToPx() }
-                // A station's stamp and its Ekitag are one tile (owner, 2026-11-09); an Ekitag shows on its own
-                // only when its station isn't in the list (the Ekitag filter, or no stamp for it)
-                val ekitags = remember(rows) { ekitagByStation(rows) }
-                // A quick Collect from a held tile (#227): the usual find and "Collected · Undo"
-                val quickCollect = rememberQuickCollect(vm)
-                val firstRow = Modifier.onSizeChanged { rowPx = it.height + with(density) { 4.dp.roundToPx() } }
-                // Measured against the sheet, not a page, so the resting height counts the tabs above the pages
-                Box(Modifier.fillMaxWidth().onGloballyPositioned { gridTopPx = it.positionInParent().y.toInt() }) {
-                    if (collectiblesShown) {
-                        androidx.compose.foundation.pager.HorizontalPager(
-                            state = pager, modifier = Modifier.fillMaxWidth().heightIn(max = 2000.dp),
-                            verticalAlignment = Alignment.Top, key = { tabs.getOrNull(it)?.name ?: it },
-                        ) { page ->
-                            val t = tabs.getOrNull(page) ?: return@HorizontalPager
-                            val k = if (t == tab) kind else null
-                            // The page's own list, nearest first (or A to Z), places where you found nothing last
-                            val list = remember(rows, t, k, byName, here, ja, custom) {
-                                val l = rows.filter { t.has(it.item, custom) && (k == null || it.item.type == k) }
-                                if (byName) l.sortedWith(compareBy<ItemRow> { it.noneHere }.thenBy { it.item.displayName(ja).lowercase() })
-                                else l.sortedWith(compareBy<ItemRow> { it.noneHere }.thenBy { vm.distanceTo(it) ?: Double.MAX_VALUE }.thenBy { it.item.displayName(ja) })
-                            }
-                            val stationIds = remember(list) { list.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
-                            val tiles = remember(list, stationIds) { list.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in stationIds } }
-                            if (tiles.isEmpty() && loadedRows != null) EmptyNote()
-                            else SheetGrid(columns, listOf(byName, k, columns)) {
-                                itemsIndexed(tiles, key = { _, r -> r.item.id }) { i, r ->
-                                    // The first row's tallest tile sets the resting height; top padding 4 dp
-                                    Box(if (i == 0 && page == pager.currentPage) firstRow else Modifier) {
-                                        RoundTile(
-                                            r, tile, r.item.tileLabel(ja),
-                                            if (r.noneHere) stringResource(noneHereLabel(r.item.type)) else distanceText(distTo(r)),
-                                            onOpen = { tick(); nav.openItem(r.item.id) },
-                                            ekitag = if (r.item.type == ItemType.EKI_STAMP) ekitags[stationKey(r)] else null,
-                                            onCollect = quickCollect,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else if ((if (placesShown) placeList.isEmpty() else shown.isEmpty()) && loadedRows != null) {
-                        EmptyNote()
-                    } else SheetGrid(columns, listOf(byName, query, view, grouped, columns)) {
-                        // Places (#192): one tile per place; Group by type puts them under a heading per type, each
-                        // folding on a tap and showing its nearest few, then a more tile (#225)
+                        // Group by kind (#192): on, a heading per kind; off (the default), one grid. Places only
                         if (placesShown) {
-                            val sections = if (grouped) Places.byKind(placeList) else listOf(null to placeList)
-                            val firstPlace = sections.firstOrNull { it.first == null || it.first!!.name !in folded }?.second?.firstOrNull()
-                            sections.forEachIndexed { si, (k, list) ->
-                                val shut = k != null && k.name in folded
-                                if (k != null) item(key = "h-" + k.name, span = { GridItemSpan(maxLineSpan) }, contentType = "heading") {
-                                    KindHeading(
-                                        k, list.size, folded = shut, onToggle = { NearbyPrefs.toggleFolded(ctx, k.name) },
-                                        modifier = if (si == 0) Modifier.onSizeChanged { headPx = it.height } else Modifier,
-                                    )
-                                }
-                                if (shut) return@forEachIndexed
-                                val cap = if (k == null || k.name in openSections) list.size else SheetLayout.sectionCap(list.size, columns, rowPx, budgetPx)
-                                items(list.take(cap), key = { "p-" + it.id }, contentType = { "place" }) { p ->
-                                    Box(if (p === firstPlace) firstRow else Modifier) {
-                                        PlaceTile(
-                                            p, tile, Places.name(p, ja),
-                                            if (p.noneHere) stringResource(noneHereLabel(p.anchor.item.type)) else distanceText(placeDist(p)),
-                                            // One page per place, with the first thing still to get open (owner, 2026-11-26)
-                                            onOpen = { tick(); nav.openPlace(p.id, open = Places.toOpen(p)) },
-                                            onCollect = quickCollect,
-                                        )
-                                    }
-                                }
-                                if (k != null && cap < list.size) item(key = "m-" + k.name, contentType = "more") {
-                                    MoreTile(tile, list.size - cap) { tick(); openSections = openSections + k.name }
-                                }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.nearby_group_type)) },
+                                onClick = { NearbyPrefs.setGroupByKind(ctx, !grouped); sortOpen = false },
+                                leadingIcon = { Icon(Icons.Outlined.Category, contentDescription = null) },
+                                trailingIcon = { androidx.compose.material3.Switch(checked = grouped, onCheckedChange = null) },
+                                // Read as a switch, on or off
+                                modifier = Modifier.semantics { toggleableState = androidx.compose.ui.state.ToggleableState(grouped); role = androidx.compose.ui.semantics.Role.Switch },
+                            )
+                        }
+                        // Tile size lives in this menu (owner, 2026-11-26: a separate icon on the row confused):
+                        // − and + change the tiles per row at once, 3 to 6, and the menu stays open (#225). Both views
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            Modifier.padding(start = 12.dp, end = 4.dp).heightIn(min = 48.dp)
+                                .semantics(mergeDescendants = false) { contentDescription = sizeLabel },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.PhotoSizeSelectLarge, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(12.dp))
+                            Text(sizeLabel, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 8.dp))
+                            // − makes the tiles bigger (fewer per row), + smaller (more per row)
+                            IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, -1)) }, enabled = columns > SheetLayout.MIN_COLUMNS) {
+                                Icon(Icons.Filled.Remove, contentDescription = stringResource(R.string.nearby_tiles_fewer))
                             }
-                        } else itemsIndexed(searchTiles, key = { _, r -> r.item.id }) { i, r ->
-                            // Search results: the first row's tallest tile sets the resting height; top padding 4 dp
-                            Box(if (i == 0) firstRow else Modifier) {
-                                RoundTile(
-                                    r, tile, r.item.tileLabel(ja),
-                                    if (r.noneHere) stringResource(noneHereLabel(r.item.type)) else distanceText(distTo(r)),
-                                    onOpen = { tick(); nav.openItem(r.item.id) },
-                                    ekitag = if (r.item.type == ItemType.EKI_STAMP) ekitags[stationKey(r)] else null,
-                                    onCollect = quickCollect,
+                            Text(
+                                columns.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.semantics { contentDescription = ctx.getString(R.string.nearby_tiles_per_row, columns) },
+                            )
+                            IconButton(onClick = { NearbyPrefs.setColumns(ctx, SheetLayout.step(columns, 1)) }, enabled = columns < SheetLayout.MAX_COLUMNS) {
+                                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.nearby_tiles_more))
+                            }
+                        }
+                    }
+                }
+                // ? shows the help bubble again (#192)
+                if (!searching) IconButton(onClick = { helpOpen = true }, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.nearby_help))
+                }
+            }
+            val folded = NearbyPrefs.folded(ctx)
+            // A section opened with its more tile stays open while Nearby is up
+            var openSections by rememberSaveable { mutableStateOf(listOf<String>()) }
+            val searchStations = remember(shown) { shown.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
+            val searchTiles = remember(shown, searchStations) { shown.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in searchStations } }
+            // While searching, the tabs give way to the number found, on the row with sort and ? (above).
+            // Stamps and Cards are tabs with centred titles over pages you can swipe between (#225); they slide in
+            // and out with Collectibles, and the sheet's height eases with them
+            // Your own types sit under Stamps or Cards; a third tab, Other, only for types that are neither
+            val tabs = remember(rows, custom) { listOfNotNull(MapSection.STAMPS, MapSection.CARDS, MapSection.MINE.takeIf { rows.any { r -> MapSection.MINE.has(r.item, custom) } }) }
+            val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tabs.indexOf(tab).coerceAtLeast(0)) { tabs.size }
+            val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+            // A swipe picks the tab; the type filter belongs to the tab it was set on
+            LaunchedEffect(pager, tabs) {
+                androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { p ->
+                    tabs.getOrNull(p)?.let { if (it != tab) { tab = it; kind = null } }
+                }
+            }
+            val collectiblesShown = !searching && view == NearbyView.COLLECTIBLES
+            AnimatedVisibility(visible = collectiblesShown, enter = Motion.expandIn, exit = Motion.shrinkOut) {
+                androidx.compose.material3.PrimaryTabRow(
+                    selectedTabIndex = pager.currentPage.coerceIn(0, tabs.lastIndex),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    tabs.forEachIndexed { i, t ->
+                        val all = remember(rows, t, custom) { rows.filter { t.has(it.item, custom) } }
+                        val title = stringResource(when (t) { MapSection.STAMPS -> R.string.nearby_tab_stamps; MapSection.CARDS -> R.string.nearby_tab_cards; else -> R.string.nearby_tab_mine })
+                        val got = all.count { it.findCount > 0 }
+                        val spoken = if (loadedRows == null) title else stringResource(R.string.nearby_tab_count, title, got, all.size)
+                        androidx.compose.material3.Tab(
+                            selected = pager.currentPage == i,
+                            onClick = { pagerScope.launch { pager.animateScrollToPage(i) } },
+                            modifier = Modifier.heightIn(min = 56.dp).semantics(mergeDescendants = true) { contentDescription = spoken },
+                        ) {
+                            // Name and count on two lines, centred, so neither is cut at large text
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
+                                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, textAlign = TextAlign.Center)
+                                Text(
+                                    // Blank until the list has loaded, never a false 0 / 0 (owner, 2026-11-08)
+                                    if (loadedRows == null) " " else stringResource(R.string.count, got, all.size),
+                                    style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = TextAlign.Center,
                                 )
                             }
                         }
                     }
                 }
             }
+            // The category filter only applies to a tab, not to a search across everything
+            AnimatedVisibility(visible = collectiblesShown && kinds.size > 1, enter = Motion.expandIn, exit = Motion.shrinkOut) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CategoryPill(
+                        selected = kind, types = kinds,
+                        label = { stringResource(it.pluralLabel()) },
+                        onSelect = { kind = it },
+                    )
+                }
+            }
+            // Tiles per row from − and + (#225): the tile fills its cell, less the gaps and the name's side room
+            // On a tablet, the sheet's own width (#151)
+            val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            val sheetWidth = (wide?.let { WideLayout.sheetWidthDp(screenW, it.portrait) } ?: minOf(screenW, 640)).dp
+            val tile = ((sheetWidth - 16.dp - 10.dp * (columns - 1)) / columns - 20.dp).coerceIn(36.dp, 120.dp)
+            // Each Group by type section shows the nearest few, about half the screen, so the next title stays in view
+            val budgetPx = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.5f).roundToPx() }
+            // A station's stamp and its Ekitag are one tile (owner, 2026-11-09); an Ekitag shows on its own
+            // only when its station isn't in the list (the Ekitag filter, or no stamp for it)
+            val ekitags = remember(rows) { ekitagByStation(rows) }
+            // A quick Collect from a held tile (#227): the usual find and "Collected · Undo"
+            val quickCollect = rememberQuickCollect(vm)
+            val firstRow = Modifier.onSizeChanged { rowPx = it.height + with(density) { 4.dp.roundToPx() } }
+            // Measured against the sheet, not a page, so the resting height counts the tabs above the pages
+            Box(Modifier.fillMaxWidth().onGloballyPositioned { gridTopPx = it.positionInParent().y.toInt() }) {
+                if (collectiblesShown) {
+                    androidx.compose.foundation.pager.HorizontalPager(
+                        state = pager, modifier = Modifier.fillMaxWidth().heightIn(max = 2000.dp),
+                        verticalAlignment = Alignment.Top, key = { tabs.getOrNull(it)?.name ?: it },
+                    ) { page ->
+                        val t = tabs.getOrNull(page) ?: return@HorizontalPager
+                        val k = if (t == tab) kind else null
+                        // The page's own list, nearest first (or A to Z), places where you found nothing last
+                        val list = remember(rows, t, k, byName, here, ja, custom) {
+                            val l = rows.filter { t.has(it.item, custom) && (k == null || it.item.type == k) }
+                            if (byName) l.sortedWith(compareBy<ItemRow> { it.noneHere }.thenBy { it.item.displayName(ja).lowercase() })
+                            else l.sortedWith(compareBy<ItemRow> { it.noneHere }.thenBy { vm.distanceTo(it) ?: Double.MAX_VALUE }.thenBy { it.item.displayName(ja) })
+                        }
+                        val stationIds = remember(list) { list.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
+                        val tiles = remember(list, stationIds) { list.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in stationIds } }
+                        if (tiles.isEmpty() && loadedRows != null) EmptyNote()
+                        else SheetGrid(columns, listOf(byName, k, columns)) {
+                            itemsIndexed(tiles, key = { _, r -> r.item.id }) { i, r ->
+                                // The first row's tallest tile sets the resting height; top padding 4 dp
+                                Box(if (i == 0 && page == pager.currentPage) firstRow else Modifier) {
+                                    RoundTile(
+                                        r, tile, r.item.tileLabel(ja),
+                                        if (r.noneHere) stringResource(noneHereLabel(r.item.type)) else distanceText(distTo(r)),
+                                        onOpen = { tick(); nav.openItem(r.item.id) },
+                                        ekitag = if (r.item.type == ItemType.EKI_STAMP) ekitags[stationKey(r)] else null,
+                                        onCollect = quickCollect,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if ((if (placesShown) placeList.isEmpty() else shown.isEmpty()) && loadedRows != null) {
+                    EmptyNote()
+                } else SheetGrid(columns, listOf(byName, query, view, grouped, columns)) {
+                    // Places (#192): one tile per place; Group by type puts them under a heading per type, each
+                    // folding on a tap and showing its nearest few, then a more tile (#225)
+                    if (placesShown) {
+                        val sections = if (grouped) Places.byKind(placeList) else listOf(null to placeList)
+                        val firstPlace = sections.firstOrNull { it.first == null || it.first!!.name !in folded }?.second?.firstOrNull()
+                        sections.forEachIndexed { si, (k, list) ->
+                            val shut = k != null && k.name in folded
+                            if (k != null) item(key = "h-" + k.name, span = { GridItemSpan(maxLineSpan) }, contentType = "heading") {
+                                KindHeading(
+                                    k, list.size, folded = shut, onToggle = { NearbyPrefs.toggleFolded(ctx, k.name) },
+                                    modifier = if (si == 0) Modifier.onSizeChanged { headPx = it.height } else Modifier,
+                                )
+                            }
+                            if (shut) return@forEachIndexed
+                            val cap = if (k == null || k.name in openSections) list.size else SheetLayout.sectionCap(list.size, columns, rowPx, budgetPx)
+                            items(list.take(cap), key = { "p-" + it.id }, contentType = { "place" }) { p ->
+                                Box(if (p === firstPlace) firstRow else Modifier) {
+                                    PlaceTile(
+                                        p, tile, Places.name(p, ja),
+                                        if (p.noneHere) stringResource(noneHereLabel(p.anchor.item.type)) else distanceText(placeDist(p)),
+                                        // One page per place, with the first thing still to get open (owner, 2026-11-26)
+                                        onOpen = { tick(); nav.openPlace(p.id, open = Places.toOpen(p)) },
+                                        onCollect = quickCollect,
+                                    )
+                                }
+                            }
+                            if (k != null && cap < list.size) item(key = "m-" + k.name, contentType = "more") {
+                                MoreTile(tile, list.size - cap) { tick(); openSections = openSections + k.name }
+                            }
+                        }
+                    } else itemsIndexed(searchTiles, key = { _, r -> r.item.id }) { i, r ->
+                        // Search results: the first row's tallest tile sets the resting height; top padding 4 dp
+                        Box(if (i == 0) firstRow else Modifier) {
+                            RoundTile(
+                                r, tile, r.item.tileLabel(ja),
+                                if (r.noneHere) stringResource(noneHereLabel(r.item.type)) else distanceText(distTo(r)),
+                                onOpen = { tick(); nav.openItem(r.item.id) },
+                                ekitag = if (r.item.type == ItemType.EKI_STAMP) ekitags[stationKey(r)] else null,
+                                onCollect = quickCollect,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var recenter by remember { mutableIntStateOf(0) }
+    var pinAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    // [inset]: how much of the map's lower part the sheet covers, so fits keep pins above it
+    val mapView: @Composable (Dp) -> Unit = { inset ->
+        MeguriMap(
+            pins, here.fix?.let { it.lat to it.lng }, Modifier.fillMaxSize(),
+            onPinTap = { tick(); picked = it }, onMapTap = {
+                picked = null; focus.clearFocus(); listOpen = false
+                // A tap on the map closes "N added to My book" (it stayed up while the owner used the map, 2026-11-10)
+                if (onboarding.step == OnboardingStep.FINISHED) { onboarding.step = OnboardingStep.START; onboarding.already = false }
+            },
+            anchor = pickedRow?.item?.lat?.let { lat -> pickedRow.item.lng?.let { lat to it } }, onAnchorScreen = { pinAt = it },
+            recenter = recenter,
+            fitTick = fitTick,
+            memoryKey = "nearby",
+            startOnJapan = true,
+            holdOnJapan = noCatalogue,
+            highlight = if (noCatalogue) prefectures.filter { it.ja in onboarding.chosen } else emptyList(),
+            // The sheet always covers the map's lower part, so every fit keeps pins above it (Poco, 2026-11-08)
+            bottomInset = inset,
+        )
+    }
+    val searchBox: @Composable (Modifier) -> Unit = { m ->
+        // Search (owner, 2026-11-06: in place of the map button, since dragging the sheet down shows the whole map),
+        // and a line about your position only when something needs doing. Not during the onboarding: a tap on it
+        // opened the keyboard and the sheet tucked away, hiding the onboarding (emulator, 2026-11-08)
+        if (!inOnboarding) Surface(
+            m,
+            shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp,
+        ) {
+            Column {
+                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    androidx.compose.material3.TextField(
+                        value = query,
+                        onValueChange = { query = it; picked = null; listOpen = it.isNotBlank() },
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                            .onFocusChanged { searchFocused = it.isFocused },
+                        placeholder = { Text(stringResource(R.string.nearby_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
+                        colors = androidx.compose.material3.TextFieldDefaults.colors(
+                            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                        ),
+                    )
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = ""; listOpen = false; focus.clearFocus() }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.nearby_search_clear))
+                        }
+                    }
+                    // Only search here (owner, 2026-11-08); the menu lives on My book
+                }
+                // While typing, the keyboard hides the sheet, so results drop down under the search bar,
+                // with chips for All and each type found (owner, 2026-11-07)
+                // The list stays open after the keyboard closes (#67, B); a tap on the map, a result, the cross or
+                // Show on map closes it
+                if (searching && (searchFocused || listOpen)) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (matchKinds.size > 1) CategoryPill(
+                        selected = searchKind, types = matchKinds,
+                        label = { stringResource(it.pluralLabel()) },
+                        onSelect = { searchKind = it },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    if (shown.isEmpty() && loadedRows != null) {
+                        Text(stringResource(R.string.nearby_empty_kind), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                        // Each row: type icon, the name with the typed part in bold, the Japanese name and prefecture,
+                        // the state; distance with an arrow on the right (map-app study, 2026-11-07)
+                        items(shown.take(8), key = { "s-" + it.item.id }) { r ->
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                                    .clickable { focus.clearFocus(); listOpen = false; nav.openItem(r.item.id) }
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ItemTypeIcon(r.item, 20.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(boldMatch(r.item.displayName(ja), query), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    // The card code first and the status pinned at the end, so a long line cuts the
+                                    // Japanese name and the prefecture, never these (#146)
+                                    Row {
+                                        Text(
+                                            listOfNotNull(
+                                                r.item.code?.takeIf { r.item.type == ItemType.MANHOLE_CARD },
+                                                kindName(r.item),
+                                                r.item.nameJa.takeIf { !ja && it != r.item.displayName(ja) },
+                                                r.item.prefecture?.let { prefectureName(it, ja) },
+                                            ).joinToString(sep()),
+                                            Modifier.weight(1f, fill = false),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            sep() + stringResource(if (r.findCount > 0) R.string.map_collected else R.string.map_not_collected),
+                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                                distanceText(distTo(r))?.let { d ->
+                                    Spacer(Modifier.width(8.dp))
+                                    DistanceArrow(d, here.fix?.let { it.lat to it.lng }, r.item.lat?.let { lat -> r.item.lng?.let { lat to it } }, MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                    // Show on map: close the list and fit the map to every result (#67, A)
+                    if (shown.any { it.item.lat != null }) {
+                        TextButton(
+                            onClick = { focus.clearFocus(); listOpen = false; fitTick++ },
+                            modifier = Modifier.align(Alignment.End).padding(end = 8.dp).heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.search_show_on_map))
+                        }
+                    }
+                }
+                val fix = here.fix
+                // Not during the onboarding: it asks for location itself, after saying why (#81)
+                if ((fix == null || !here.live) && !noCatalogue) {
+                    Row(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val allowed = LocationAccess.has(ctx)
+                        val where = when {
+                            fix == null && here.searching -> stringResource(R.string.nearby_finding)
+                            fix == null && !allowed -> stringResource(R.string.nearby_location_not_allowed)
+                            fix == null && !LocationAccess.systemOn(ctx) -> stringResource(R.string.nearby_location_off)
+                            fix == null -> stringResource(R.string.nearby_no_position)
+                            else -> stringResource(R.string.nearby_from_fix, formatTime(fix.timeMs))
+                        }
+                        Text(where, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (fix == null && !here.searching) {
+                            val label = when {
+                                !LocationAccess.has(ctx) && locationBlocked -> R.string.nearby_allow_in_settings
+                                !LocationAccess.has(ctx) -> R.string.nearby_allow_location
+                                !LocationAccess.systemOn(ctx) -> R.string.nearby_turn_on_location
+                                else -> R.string.nearby_try_again
+                            }
+                            TextButton(onClick = onAllowLocation, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val pinCard: @Composable () -> Unit = {
+        // A tapped pin: what it is, with Details and Directions (#52)
+        // Grows out of the tapped pin and stays on it (#76); below the search bar
+        pickedRow?.let { r ->
+            PinPopup(r, pinAt, vm, nav, here.fix?.let { it.lat to it.lng }, topLimit = 120.dp, onCollected = { picked = null })
+        }
+    }
+    if (wide == null) BottomSheetScaffold(
+        scaffoldState = sheet,
+        sheetPeekHeight = peek,
+        sheetDragHandle = {
+            Box(Modifier.onSizeChanged { handlePx = it.height }) { BottomSheetDefaults.DragHandle() }
         },
+        sheetContainerColor = MaterialTheme.colorScheme.surface,
+        sheetContent = { sheetBody() },
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding() - peek.coerceAtMost(inner.calculateBottomPadding()))) {
-            var recenter by remember { mutableIntStateOf(0) }
-            var pinAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
-            MeguriMap(
-                pins, here.fix?.let { it.lat to it.lng }, Modifier.fillMaxSize(),
-                onPinTap = { tick(); picked = it }, onMapTap = {
-                    picked = null; focus.clearFocus(); listOpen = false
-                    // A tap on the map closes "N added to My book" (it stayed up while the owner used the map, 2026-11-10)
-                    if (onboarding.step == OnboardingStep.FINISHED) { onboarding.step = OnboardingStep.START; onboarding.already = false }
-                },
-                anchor = pickedRow?.item?.lat?.let { lat -> pickedRow.item.lng?.let { lat to it } }, onAnchorScreen = { pinAt = it },
-                recenter = recenter,
-                fitTick = fitTick,
-                memoryKey = "nearby",
-                startOnJapan = true,
-                holdOnJapan = noCatalogue,
-                highlight = if (noCatalogue) prefectures.filter { it.ja in onboarding.chosen } else emptyList(),
-                // The sheet always covers the map's lower part, so every fit keeps pins above it (Poco, 2026-11-08)
-                bottomInset = peek,
-            )
+            mapView(peek)
             // Back to where you are (owner, 2026-11-06), just above the sheet on the right
             if (here.fix != null) {
                 androidx.compose.material3.SmallFloatingActionButton(
@@ -636,139 +798,20 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     contentColor = MaterialTheme.colorScheme.primary,
                 ) { Icon(painterResource(R.drawable.ic_my_location), contentDescription = stringResource(R.string.nearby_recenter)) }
             }
-            // Search (owner, 2026-11-06: in place of the map button, since dragging the sheet down shows the whole map),
-            // and a line about your position only when something needs doing. Not during the onboarding: a tap on it
-            // opened the keyboard and the sheet tucked away, hiding the onboarding (emulator, 2026-11-08)
-            if (!inOnboarding) Surface(
-                Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp,
-            ) {
-                Column {
-                    Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        androidx.compose.material3.TextField(
-                            value = query,
-                            onValueChange = { query = it; picked = null; listOpen = it.isNotBlank() },
-                            modifier = Modifier.weight(1f).focusRequester(focusRequester)
-                                .onFocusChanged { searchFocused = it.isFocused },
-                            placeholder = { Text(stringResource(R.string.nearby_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            singleLine = true,
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
-                            colors = androidx.compose.material3.TextFieldDefaults.colors(
-                                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                            ),
-                        )
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = ""; listOpen = false; focus.clearFocus() }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.nearby_search_clear))
-                            }
-                        }
-                        // Only search here (owner, 2026-11-08); the menu lives on My book
-                    }
-                    // While typing, the keyboard hides the sheet, so results drop down under the search bar,
-                    // with chips for All and each type found (owner, 2026-11-07)
-                    // The list stays open after the keyboard closes (#67, B); a tap on the map, a result, the cross or
-                    // Show on map closes it
-                    if (searching && (searchFocused || listOpen)) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        if (matchKinds.size > 1) CategoryPill(
-                            selected = searchKind, types = matchKinds,
-                            label = { stringResource(it.pluralLabel()) },
-                            onSelect = { searchKind = it },
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                        if (shown.isEmpty() && loadedRows != null) {
-                            Text(stringResource(R.string.nearby_empty_kind), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-                            // Each row: type icon, the name with the typed part in bold, the Japanese name and prefecture,
-                            // the state; distance with an arrow on the right (map-app study, 2026-11-07)
-                            items(shown.take(8), key = { "s-" + it.item.id }) { r ->
-                                Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                                        .clickable { focus.clearFocus(); listOpen = false; nav.openItem(r.item.id) }
-                                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    ItemTypeIcon(r.item, 20.dp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(boldMatch(r.item.displayName(ja), query), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        // The card code first and the status pinned at the end, so a long line cuts the
-                                        // Japanese name and the prefecture, never these (#146)
-                                        Row {
-                                            Text(
-                                                listOfNotNull(
-                                                    r.item.code?.takeIf { r.item.type == ItemType.MANHOLE_CARD },
-                                                    kindName(r.item),
-                                                    r.item.nameJa.takeIf { !ja && it != r.item.displayName(ja) },
-                                                    r.item.prefecture?.let { prefectureName(it, ja) },
-                                                ).joinToString(sep()),
-                                                Modifier.weight(1f, fill = false),
-                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            )
-                                            Text(
-                                                sep() + stringResource(if (r.findCount > 0) R.string.map_collected else R.string.map_not_collected),
-                                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                    distanceText(distTo(r))?.let { d ->
-                                        Spacer(Modifier.width(8.dp))
-                                        DistanceArrow(d, here.fix?.let { it.lat to it.lng }, r.item.lat?.let { lat -> r.item.lng?.let { lat to it } }, MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
-                        }
-                        // Show on map: close the list and fit the map to every result (#67, A)
-                        if (shown.any { it.item.lat != null }) {
-                            TextButton(
-                                onClick = { focus.clearFocus(); listOpen = false; fitTick++ },
-                                modifier = Modifier.align(Alignment.End).padding(end = 8.dp).heightIn(min = 48.dp),
-                            ) {
-                                Icon(Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.search_show_on_map))
-                            }
-                        }
-                    }
-                    val fix = here.fix
-                    // Not during the onboarding: it asks for location itself, after saying why (#81)
-                    if ((fix == null || !here.live) && !noCatalogue) {
-                        Row(Modifier.padding(start = 16.dp, end = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val allowed = LocationAccess.has(ctx)
-                            val where = when {
-                                fix == null && here.searching -> stringResource(R.string.nearby_finding)
-                                fix == null && !allowed -> stringResource(R.string.nearby_location_not_allowed)
-                                fix == null && !LocationAccess.systemOn(ctx) -> stringResource(R.string.nearby_location_off)
-                                fix == null -> stringResource(R.string.nearby_no_position)
-                                else -> stringResource(R.string.nearby_from_fix, formatTime(fix.timeMs))
-                            }
-                            Text(where, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (fix == null && !here.searching) {
-                                val label = when {
-                                    !LocationAccess.has(ctx) && locationBlocked -> R.string.nearby_allow_in_settings
-                                    !LocationAccess.has(ctx) -> R.string.nearby_allow_location
-                                    !LocationAccess.systemOn(ctx) -> R.string.nearby_turn_on_location
-                                    else -> R.string.nearby_try_again
-                                }
-                                TextButton(onClick = onAllowLocation, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(label)) }
-                            }
-                        }
-                    }
-                }
+            searchBox(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth())
+            pinCard()
+        }
+    } else {
+        // Tablets (#151): the map fills the window; the list is a sheet beside the corner islands (landscape, on the
+        // hand's side) or between them (upright), with search at its top as in the mockup
+        Box(Modifier.fillMaxSize()) {
+            mapView(wideMapInset(wide, wideStop, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp))
+            WideNearbySheet(wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding) {
+                searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth())
+                sheetBody()
             }
-            // A tapped pin: what it is, with Details and Directions (#52)
-            // Grows out of the tapped pin and stays on it (#76); below the search bar
-            pickedRow?.let { r ->
-                PinPopup(r, pinAt, vm, nav, here.fix?.let { it.lat to it.lng }, topLimit = 120.dp, onCollected = { picked = null })
-            }
+            if (here.fix != null) WideLocationButton(wide, hand, onClick = { recenter++ })
+            pinCard()
         }
     }
     // First open only: "Meguri" fades into the map of Japan (owner's onboarding spec, #81). A saved flag says at once

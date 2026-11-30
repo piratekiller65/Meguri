@@ -90,7 +90,16 @@ fun NavHostController.openBook() = openTab(BOOK)
 private fun Page(content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-    ) { content() }
+    ) { Narrow(content) }
+}
+
+/** On a tablet (#151), a page keeps the phone's readable width, centred; on a phone it is the page as it was. */
+@Composable
+private fun Narrow(content: @Composable () -> Unit) {
+    if (rememberWideLayout() == null) content()
+    else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) { content() }
+    }
 }
 
 @Composable
@@ -251,6 +260,24 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val topLevel = route == null || route in setOf(NEARBY, BOOK)
+    // Tablets (#151): corner islands in place of the bottom bar; null on phones, which keep the bar
+    val wide = rememberWideLayout()
+    // Hidden while marking owned cards: the mark button takes the bottom of the screen
+    val showBar = topLevel && !(route == BOOK && bookMarking)
+    // The bar's actions, shared by the bottom bar and the tablet's islands.
+    // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
+    // on My book opens Settings. The holds act on the page you are on, else they are a tap
+    val here = route ?: NEARBY
+    val search: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); searchTick++ }
+    val expand: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); expandTick++ }
+    val scan: () -> Unit = { showLog = false; scanTrigger++ }
+    val settings: () -> Unit = { showLog = false; nav.openMore() }
+    val onNearby: () -> Unit = { if (here == NEARBY && !showLog) search() else { showLog = false; nav.openTab(NEARBY) } }
+    val onNearbyHold: () -> Unit = { if (here == NEARBY) expand() else { showLog = false; nav.openTab(NEARBY) } }
+    val nearbyActions = listOf(HoldAction(stringResource(R.string.bar_action_search), search), HoldAction(stringResource(R.string.bar_action_expand), expand))
+    val onBook: () -> Unit = { showLog = false; nav.openTab(BOOK) }
+    val onBookHold: () -> Unit = { if (here == BOOK) settings() else { showLog = false; nav.openTab(BOOK) } }
+    val bookActions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings))
 
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
     // The hold-and-drag fan of Collect buttons draws over every page, the bottom bar too (#227)
@@ -258,23 +285,16 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                // Hidden while marking owned cards: the mark button takes the bottom of the screen
-                if (topLevel && !(route == BOOK && bookMarking)) {
+                // Phones only: tablets have the corner islands (below)
+                if (wide == null && showBar) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         // Owner, 2026-11-06: the app is used from the bottom, so Log a find is the middle button
-                        // (one + for the whole app, replacing the header + and the My book floating button).
-                        // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
-                        // on My book opens Settings. The holds act on the page you are on, else they are a tap
-                        val here = route ?: NEARBY
-                        val search: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); searchTick++ }
-                        val expand: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); expandTick++ }
-                        val scan: () -> Unit = { showLog = false; scanTrigger++ }
-                        val settings: () -> Unit = { showLog = false; nav.openMore() }
+                        // (one + for the whole app, replacing the header + and the My book floating button)
                         BarItem(
                             selected = here == NEARBY, icon = Icons.Filled.Place, label = stringResource(R.string.nav_nearby),
-                            onClick = { if (here == NEARBY && !showLog) search() else { showLog = false; nav.openTab(NEARBY) } },
-                            onHold = { if (here == NEARBY) expand() else { showLog = false; nav.openTab(NEARBY) } },
-                            actions = listOf(HoldAction(stringResource(R.string.bar_action_search), search), HoldAction(stringResource(R.string.bar_action_expand), expand)),
+                            onClick = onNearby,
+                            onHold = onNearbyHold,
+                            actions = nearbyActions,
                         )
                         // A 56 dp gold circle centred in the bar, with no label of its own: a raised circle was cut
                         // off at the bar's top edge and touched "Log" at large text (2026-11-06 review). A tap opens
@@ -285,9 +305,9 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                         )
                         BarItem(
                             selected = here == BOOK, icon = Icons.AutoMirrored.Filled.List, label = stringResource(R.string.nav_book),
-                            onClick = { showLog = false; nav.openTab(BOOK) },
-                            onHold = { if (here == BOOK) settings() else { showLog = false; nav.openTab(BOOK) } },
-                            actions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings)),
+                            onClick = onBook,
+                            onHold = onBookHold,
+                            actions = bookActions,
                             tour = TourStep.BOOK,
                         )
                     }
@@ -300,7 +320,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // before the next page's background appeared (owner, 2026-11-07). Pages slide in opaque instead, so a
                 // change of page is seen, not jumped to (owner, 2026-11-10)
                 NavHost(
-                    nav, startDestination = NEARBY, modifier = Modifier.widthIn(max = 640.dp).fillMaxSize(),
+                    // Tablets: full width, so Nearby's map fills the window; every other page keeps 640 dp (Narrow)
+                    nav, startDestination = NEARBY, modifier = if (wide != null) Modifier.fillMaxSize() else Modifier.widthIn(max = 640.dp).fillMaxSize(),
                     enterTransition = { Motion.pageEnter },
                     exitTransition = { Motion.pageExit },
                     popEnterTransition = { Motion.pagePopEnter },
@@ -328,7 +349,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     }
                     composable("map/{section}?category={category}", listOf(navArgument("section") { type = NavType.StringType }, navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                         val section = runCatching { MapSection.valueOf(it.arguments?.getString("section").orEmpty()) }.getOrDefault(MapSection.ALL)
-                        MapScreen(vm, nav, section, kind = it.arguments?.getString("category"))
+                        Narrow { MapScreen(vm, nav, section, kind = it.arguments?.getString("category")) }
                     }
                     composable("category/{key}", listOf(navArgument("key") { type = NavType.StringType })) {
                         Page { KindScreen(vm, it.arguments?.getString("key").orEmpty(), nav, onBack = { nav.popBackStack() }) }
@@ -408,6 +429,15 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     // No Search here any more (#223): the search bar on Nearby does it, and Nearby tapped again
                     onAdd = { showLog = false; nav.navigate("new") },
                     onTrip = { showLog = false; nav.navigate("trip") { popUpTo(NEARBY); launchSingleTop = true } },
+                )
+                // Tablets (#151): the bar's buttons as two corner islands over the page, + above Nearby on the left,
+                // Settings above My book on the right; drawn over the + card's dim, so + closes it again
+                if (wide != null && showBar) CornerIslands(
+                    nearbySelected = here == NEARBY, bookSelected = here == BOOK,
+                    onNearby = onNearby, onNearbyHold = onNearbyHold, nearbyActions = nearbyActions,
+                    onPlus = { showLog = !showLog }, onPlusHold = scan,
+                    onSettings = settings,
+                    onBook = onBook, onBookHold = onBookHold, bookActions = bookActions,
                 )
             }
         }

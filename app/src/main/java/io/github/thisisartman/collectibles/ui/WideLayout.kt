@@ -1,0 +1,345 @@
+package io.github.thisisartman.collectibles.ui
+
+import android.content.Context
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.thisisartman.collectibles.R
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/**
+ * Tablets (#151, owner decisions 2026-11-30, mockup tablet-nearby-2): the bottom bar becomes two islands in the bottom
+ * corners, like a game controller, and Nearby's list becomes a sheet beside them over a full-window map.
+ */
+object WideLayout {
+    /** Smallest width of a tablet: below it is a phone, which keeps the phone layout in any orientation. */
+    const val TABLET_SW_DP = 600
+    /** Narrowest window that takes the wide layout (a tablet held upright is 600 dp and more). */
+    const val MIN_WIDTH_DP = 600
+
+    /**
+     * The one gate. Wide is an expanded window (840 dp and more) or a tablet held upright (600 dp and more), but only
+     * on a tablet: a large phone held sideways is over 840 dp wide too, and phones must keep the phone layout.
+     */
+    fun isWide(widthDp: Int, smallestWidthDp: Int): Boolean = smallestWidthDp >= TABLET_SW_DP && widthDp >= MIN_WIDTH_DP
+
+    /** Nearby's sheet sits on the side of the hand: right-handed on the right (the default). */
+    fun sheetOnLeft(hand: Hand): Boolean = hand == Hand.LEFT
+
+    /**
+     * My location: in landscape beside the island on the other side from the sheet; upright, above the island on the
+     * hand's side.
+     */
+    fun locationOnLeft(hand: Hand, portrait: Boolean): Boolean = if (portrait) hand == Hand.LEFT else hand != Hand.LEFT
+
+    /** The sheet's width for tile sizes: a fixed panel in landscape, the room between the islands upright. */
+    fun sheetWidthDp(screenWidthDp: Int, portrait: Boolean): Int =
+        if (portrait) (screenWidthDp - 2 * CORNER_W_DP).coerceAtLeast(0) else PANEL_W_DP
+
+    /** Where a let-go sheet settles: the nearest of its stops ([canStow] false leaves out the handle-only stop). */
+    fun nearestStop(heightPx: Float, peekPx: Float, halfPx: Float, fullPx: Float, canStow: Boolean = true): SheetStop =
+        listOfNotNull(SheetStop.STOWED.takeIf { canStow }?.let { it to peekPx }, SheetStop.HALF to halfPx, SheetStop.FULL to fullPx)
+            .minBy { abs(it.second - heightPx) }.first
+
+    const val CORNER_W_DP = 104
+    const val PANEL_W_DP = 420
+}
+
+/** Width of each bottom-corner island column, and the side sheet's width (from the approved mockup). */
+val CORNER_W = WideLayout.CORNER_W_DP.dp
+val PANEL_W = WideLayout.PANEL_W_DP.dp
+/** What is left of a sheet pulled down: its handle. */
+val PEEK = 36.dp
+
+/** The sheet's resting heights: pulled down to its handle, half, or full. */
+enum class SheetStop { STOWED, HALF, FULL }
+
+/** Which hand holds the tablet's controls (Settings › Appearance). */
+enum class Hand { LEFT, RIGHT }
+
+/** A wide window, and whether it is upright. */
+@Immutable
+data class Wide(val portrait: Boolean)
+
+/** The wide layout for this window, or null on phones (and narrow windows): the one check every wide path uses. */
+@Composable
+fun rememberWideLayout(): Wide? {
+    val c = LocalConfiguration.current
+    return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp) {
+        if (WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(portrait = c.screenHeightDp > c.screenWidthDp) else null
+    }
+}
+
+/** Left- or right-handed, kept between opens; held in state so a change shows at once. */
+object Handedness {
+    private const val PREFS = "look"
+    private const val KEY = "hand"
+    private val state = mutableStateOf<Hand?>(null)
+
+    fun hand(context: Context): Hand = state.value
+        ?: runCatching { Hand.valueOf(context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, Hand.RIGHT.name)!!) }
+            .getOrDefault(Hand.RIGHT).also { state.value = it }
+
+    fun set(context: Context, hand: Hand) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, hand.name).apply()
+        state.value = hand
+    }
+}
+
+/** The islands' measured heights, so My location can sit just above one upright. */
+object Islands {
+    val leftPx = mutableIntStateOf(0)
+    val rightPx = mutableIntStateOf(0)
+}
+
+/**
+ * The two corner islands in place of the bottom bar: bottom left + above Nearby, bottom right Settings above My book.
+ * The same actions as the bar's buttons, holds and TalkBack actions included.
+ */
+@Composable
+fun BoxScope.CornerIslands(
+    nearbySelected: Boolean, bookSelected: Boolean,
+    onNearby: () -> Unit, onNearbyHold: () -> Unit, nearbyActions: List<HoldAction>,
+    onPlus: () -> Unit, onPlusHold: () -> Unit,
+    onSettings: () -> Unit,
+    onBook: () -> Unit, onBookHold: () -> Unit, bookActions: List<HoldAction>,
+) {
+    CornerPad(Modifier.align(Alignment.BottomStart).onSizeChanged { Islands.leftPx.intValue = it.height }) {
+        IslandPlus(
+            label = stringResource(R.string.a11y_plus_card), onClick = onPlus,
+            onHold = onPlusHold, holdLabel = stringResource(R.string.bar_action_scan),
+        )
+        IslandItem(nearbySelected, Icons.Filled.Place, stringResource(R.string.nav_nearby), onNearby, onNearbyHold, nearbyActions)
+    }
+    CornerPad(Modifier.align(Alignment.BottomEnd).onSizeChanged { Islands.rightPx.intValue = it.height }) {
+        IslandItem(false, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings)
+        IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK)
+    }
+}
+
+/** A corner's controls on a rounded backing, so they read over the map. */
+@Composable
+private fun CornerPad(modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier.padding(8.dp).width(CORNER_W - 16.dp), shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    }
+}
+
+/** An island button: the bar button's pill and label, in a column (see BarItem). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun IslandItem(
+    selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
+    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null,
+) {
+    val haptic = LocalHapticFeedback.current
+    val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
+    val ink = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    val source = remember { MutableInteractionSource() }
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .then(if (tour != null) Modifier.tourTarget(tour) else Modifier)
+            .combinedClickable(
+                interactionSource = source, indication = null, role = Role.Tab,
+                onClick = onClick,
+                onLongClick = onHold?.let { h -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); h() } },
+            )
+            .semantics {
+                this.selected = selected
+                if (actions.isNotEmpty()) customActions = actions.map { a -> CustomAccessibilityAction(a.label) { a.run(); true } }
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(pill).indication(source, ripple()),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = ink) }
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1)
+    }
+}
+
+/** The round + on the left island: a tap opens the card, a hold opens Scan (see PlusItem). */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun IslandPlus(label: String, onClick: () -> Unit, onHold: () -> Unit, holdLabel: String) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        Modifier.tourTarget(TourStep.PLUS).size(56.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+            .combinedClickable(
+                role = Role.Button, onClickLabel = label,
+                onClick = onClick,
+                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onHold() },
+                onLongClickLabel = holdLabel,
+            )
+            .semantics { customActions = listOf(CustomAccessibilityAction(holdLabel) { onHold(); true }) },
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Add, contentDescription = label, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp)) }
+}
+
+/**
+ * Nearby's sheet on a wide window. Landscape: a panel beside the island on the hand's side. Upright: between the two
+ * islands, only as tall as its content. Dragged by its handle between the handle alone, half and full; [stop] is kept
+ * by the caller (saved, so it survives a turn of the tablet).
+ */
+@Composable
+fun WideNearbySheet(
+    wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val scope = rememberCoroutineScope()
+        val peekPx = with(density) { PEEK.toPx() }
+        val halfPx = with(density) { (maxHeight * 0.45f).toPx() }
+        val fullPx = with(density) { (if (wide.portrait) maxHeight * 0.9f else maxHeight - 72.dp).toPx() }
+        fun px(s: SheetStop) = when (s) { SheetStop.STOWED -> peekPx; SheetStop.HALF -> halfPx; SheetStop.FULL -> fullPx }
+        val sheetH = remember { Animatable(px(stop)) }
+        // A new stop, or a new window size (turned, resized): settle at that stop's height
+        LaunchedEffect(stop, peekPx, halfPx, fullPx) { sheetH.animateTo(px(stop), spring(stiffness = 500f)) }
+        var shownPx by remember { mutableIntStateOf(0) }
+        val stowed = stop == SheetStop.STOWED && sheetH.value <= peekPx + 1f
+        val place = if (wide.portrait) {
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
+                .heightIn(max = with(density) { sheetH.value.toDp() }).wrapContentHeight(Alignment.Bottom)
+        } else {
+            val left = WideLayout.sheetOnLeft(hand)
+            Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+                .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
+                .width(PANEL_W).height(with(density) { sheetH.value.toDp() })
+        }
+        val handleLabel = stringResource(R.string.wide_sheet_handle)
+        val showLabel = stringResource(R.string.wide_sheet_show)
+        Surface(
+            place.onSizeChanged { shownPx = it.height },
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column {
+                // The handle: drag up or down; let go and it settles at the nearest stop. Upright, a sheet shorter than
+                // its stop drags from where it shows
+                Box(
+                    Modifier.fillMaxWidth().height(PEEK)
+                        .pointerInput(canStow, peekPx, halfPx, fullPx) {
+                            detectVerticalDragGestures(
+                                onDragStart = { if (shownPx > 0) scope.launch { sheetH.snapTo(minOf(sheetH.value, shownPx.toFloat()).coerceAtLeast(peekPx)) } },
+                                onDragEnd = {
+                                    val s = WideLayout.nearestStop(sheetH.value, peekPx, halfPx, fullPx, canStow)
+                                    onStop(s)
+                                    scope.launch { sheetH.animateTo(px(s), spring(stiffness = 500f)) }
+                                },
+                            ) { _, dy -> scope.launch { sheetH.snapTo((sheetH.value - dy).coerceIn(if (canStow) peekPx else halfPx, fullPx)) } }
+                        }
+                        .then(if (stowed) Modifier.clickable(onClickLabel = showLabel) { onStop(SheetStop.HALF) } else Modifier)
+                        .semantics { contentDescription = handleLabel },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
+                }
+                if (!stowed) content()
+            }
+        }
+    }
+}
+
+/**
+ * My location on a wide window: landscape, beside the island on the other side from the sheet; upright, above the
+ * island on the hand's side.
+ */
+@Composable
+fun BoxScope.WideLocationButton(wide: Wide, hand: Hand, onClick: () -> Unit) {
+    val left = WideLayout.locationOnLeft(hand, wide.portrait)
+    val density = LocalDensity.current
+    val islandPx = if (left) Islands.leftPx.intValue else Islands.rightPx.intValue
+    val pad = if (wide.portrait) {
+        val side = (CORNER_W - 48.dp) / 2
+        // Until the island has been measured, a height that clears it
+        val above = if (islandPx > 0) with(density) { islandPx.toDp() } + 8.dp else 200.dp
+        Modifier.padding(start = if (left) side else 0.dp, end = if (left) 0.dp else side, bottom = above)
+    } else {
+        Modifier.padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, bottom = 16.dp)
+    }
+    SmallFloatingActionButton(
+        onClick = onClick,
+        modifier = Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).then(pad).size(48.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.primary,
+    ) { Icon(painterResource(R.drawable.ic_my_location), contentDescription = stringResource(R.string.nearby_recenter)) }
+}
+
+/** The map's lower part covered by the sheet upright (none beside it in landscape), for framing pins above it. */
+fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {
+    !wide.portrait -> 0.dp
+    stop == SheetStop.STOWED -> PEEK
+    else -> (screenHeightDp * 0.45f).dp
+}
