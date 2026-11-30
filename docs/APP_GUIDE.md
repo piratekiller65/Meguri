@@ -98,7 +98,8 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 - The + circle opens the + card with "Scan", "Search" and "Add" (section 2.5).
 - My book has a "Menu" (icon) at the top right with "Trip", "Collection check", "Settings" and "Logs" (`ui/MenuButton.kt:32-61`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
 - Every other page opens on top, with a "Back" (icon) arrow at the top left. Page changes have no animation (`ui/App.kt:270-276`).
-- On wide screens and in landscape, page content keeps a width of at most 640 dp, centred (`ui/App.kt:266-271`).
+- Phones in landscape: page content keeps a width of at most 640 dp, centred (`ui/App.kt`).
+- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included. Nearby's list is a sheet beside the islands (section 2.3, Tablets); other pages keep the 640 dp column for now.
 
 ---
 
@@ -234,6 +235,15 @@ Top to bottom:
 *Figure 3. The Sort menu, opened from the arrow at the right of the filter row. "Nearest" is ticked; the lines under it say what each order means, and "Got it" hides them.*
 
 **Back.** On Nearby, Back leaves the app, unless the + card, a pin card, a sort menu or the onboarding is open; then it closes that first.
+
+#### Tablets
+
+On a tablet Nearby's list is a sheet beside the corner islands, not under them (`ui/WideLayout.kt`, `WideNearbySheet`).
+- Landscape: a 420 dp sheet next to the island on your hand's side (Settings › Appearance › Handedness; right by default). "My location" sits next to the other island.
+- Portrait: the sheet spans between the two islands and is only as tall as its content. "My location" sits above the island on your hand's side.
+- Drag the handle to move the sheet between its handle only, half, and full height. Tap "Nearby" to bring a stowed sheet back; hold "Nearby" to open it full.
+- Back lowers a full sheet to half, after closing a pin's card and clearing the search.
+- The sheet keeps its height when you turn the tablet.
 
 ### 2.4 Search (on Nearby)
 
@@ -766,11 +776,11 @@ Title "Settings". Five rows, each with a round icon badge, a bold name, a grey l
 
 | Row | Grey line |
 |---|---|
-| "Appearance" | Theme · colours · language, for example "Phone · Meguri · English" |
-| "Alerts" | "Always", "While travelling" or "Off" · the default distance · "%1$d categories" · "quiet 22:00–07:00" when quiet hours are on |
-| "Backup and data" | "Weekly backup off · %1$s" (finds), "Weekly, last %1$s · %2$s" (date and finds), "The last backup failed. Tap to pick the folder again.", or "On. The first backup is on its way." |
+| "Appearance" | Theme, colours, language, for example "System, Meguri, English" |
+| "Alerts" | "Always", "While travelling" or "Off", the default distance, "%1$d categories", "quiet 22:00–07:00" when quiet hours are on |
+| "Backup and data" | "Weekly backup off, %1$s" (finds), "Weekly, last %1$s, %2$s" (date and finds), "The last backup failed. Tap to pick the folder again.", or "On. The first backup is on its way." |
 | "Catalogue" | The loaded prefectures, and "%1$d card pictures" when any; with neither, "Niigata, Saitama and Tokyo built in · card pictures · load a CSV for more" |
-| "Help and about" | "What's new · logs · version %1$s" |
+| "Help and about" | "What's new, logs, version %1$s" |
 
 Tap a row to open its page.
 
@@ -780,11 +790,13 @@ Tap a row to open its page.
 
 *Figure 19. Appearance: Theme, Colours and Language, each a one-tap choice with the current one ticked.*
 
-- "Theme": "Phone", "Light", "Dark". "Phone follows your phone's dark mode. The map changes with it." The status bar and navigation bar icons follow the chosen theme (`ui/Theme.kt:192-216`). (Figure 19)
+- "Theme": "System", "Light", "Dark". "System" follows the phone's dark mode, and the map changes with it. The status bar and navigation bar icons follow the chosen theme (`ui/Theme.kt:192-216`). (Figure 19)
 - "Colours" (Android 12 and later only): "Meguri", "Wallpaper". "Use your phone's wallpaper colours instead of Meguri's own. The colours for each category stay the same."
 - "Language": "English", "日本語".
   - Android 13 and later: switches the app's language at once (`ui/AppLanguage.kt:22-26`).
   - Android 10 to 12: opens the phone's language settings, with the note "On this Android version the language is set in your phone's settings. Tapping opens them."
+
+- "Handedness" (tablets only): "Left-handed", "Right-handed" (default). Puts Nearby's sheet on that side; My location moves to the other side in landscape, and above your hand's island in portrait (`ui/WideLayout.kt`).
 
 Each choice is one tap and is saved at once (section 5.1).
 
@@ -896,7 +908,7 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
 - "…" while counting.
 - "Meguri keeps its own copy of each photo you add, so it stays even if you delete it from the gallery. Backups with photos carry them to a new phone. %1$d photos, %2$s."
 - "No photos yet. Photos you add to a find show here." when there are none.
-- One heading per category (your own by name), and under it one line per photo kind: "%1$d photo(s) · size".
+- One heading per category (your own by name), and under it one line per photo kind: "%1$d photo(s), size".
 - "%1$d more photo(s) is/are a link to your gallery, from before Meguri kept copies." and "%1$d photo(s) can no longer be found." when there are any.
 
 Nothing on this page can be tapped.
@@ -1319,7 +1331,7 @@ Geofences and Proximity mode both go through the same rules, so they never disag
 
 ### 3.19 Theme, colours, language and vibration
 
-- **Theme** ("Phone", "Light", "Dark"). The map, the status bar and the navigation bar follow it. The palette is Meguri's "seal gold": a gold accent (#8A5A00 light, #E0B252 dark) on warm off-white (#FBF8F3) or dark violet-grey (#17151F) pages (`ui/Theme.kt:26-61`).
+- **Theme** ("System", "Light", "Dark"). The map, the status bar and the navigation bar follow it. The palette is Meguri's "seal gold": a gold accent (#8A5A00 light, #E0B252 dark) on warm off-white (#FBF8F3) or dark violet-grey (#17151F) pages (`ui/Theme.kt:26-61`).
 - **Colours.** "Wallpaper" (Android 12 and later) uses the phone's wallpaper colours; the category colours stay Meguri's own.
 - **Language.** English or Japanese. On Android 13 and later the app starts in English unless a language was chosen for it (`ui/AppLanguage.kt:15-20`). Japanese text breaks lines between phrases (`ui/Theme.kt:178-190`).
 - **Vibration.** A short tick on taps that do something (tiles, pins, + card buttons, place tiles, "None here"); a firmer buzz for "Collect" on the item page (`ui/Haptics.kt`). Both follow the phone's own touch-feedback switch.

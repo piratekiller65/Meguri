@@ -2,6 +2,22 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [Unreleased]
+
+The story and highlights are written at release time; this list grows with each merged change.
+
+### Everything in this release
+- Tablets: corner islands take the place of the bottom bar, Nearby and + at the bottom left, My book and Settings at the bottom right. Nearby's list is a sheet beside them that you can drag to full height or stow down to its handle; tap Nearby to bring it back. Settings › Appearance › Handedness puts the sheet on your side. Phones are unchanged (#291)
+- Settings rows list their settings with commas, like Android's own Settings ("Light, Meguri, English") (#290)
+- Small fixes in the notebook, Trip, Trip report, Share and New item pages, and buttons now use their standard names: My location, More options, Cover photo, Search (#286)
+- Trip report image: full place names, every left-out find counted, and one total (#284)
+- Trip report: the route shows only for a day a trip actually ran, finds added in bulk don't count as trip finds, and Offline map starts unticked on mobile data (#283)
+- Start trip asks to allow notifications when they are off (#271)
+- Fixed three crashes: Undo while a photo was still being attached, a catalogue file with only half a position, and a region pack of a type Meguri doesn't know (#270)
+- Trip is on the + card; each photo type has its own camera button; Collect straight from a nearby alert; tips show one sentence per line (#258)
+- Back works step by step: it clears the search, lowers a full sheet and closes a map pin's card before leaving; it no longer left Meguri after tapping Nearby again (#249)
+- Privacy and README cover backups to Drive and WebDAV and the permission to install updates (#272)
+
 ## [0.7.4] - 2026-11-29
 
 Tap My book, tap it again, and Meguri just left. Turns out the little map was still drawing your stamps onto its pins, and the second tap pulled the map out from under it. After much RnD (and one very helpful crash log from the S23), the map now lets go of the old pins quietly and draws the new ones.
