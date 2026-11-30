@@ -687,7 +687,8 @@ fun MoreScreen(
                         themeName,
                         stringResource(if (AppLook.available() && AppLook.deviceColours(context)) R.string.look_colours_wallpaper else R.string.look_colours_meguri),
                         stringResource(if (ja) R.string.more_japanese else R.string.more_english),
-                    ).joinToString(" · "),
+                    // Settings subtitles list like stock Android: "Mobile, Wi-Fi, hotspot" (owner, 2026-11-30)
+                    ).joinToString(stringResource(R.string.settings_list_sep)),
                     R.drawable.ic_settings_look,
                 ) { section = S_LOOK }
                 val alerts: AlertsViewModel = hiltViewModel()
@@ -699,7 +700,7 @@ fun MoreScreen(
                         radiusText(a.radiusM),
                         pluralStringResource(R.plurals.alerts_line_categories, ALERT_TYPES.count { it.first in a.types }, ALERT_TYPES.count { it.first in a.types }),
                         if (a.quietOn) stringResource(R.string.alerts_line_quiet) else null,
-                    ).joinToString(" · "),
+                    ).joinToString(stringResource(R.string.settings_list_sep)),
                     R.drawable.ic_settings_alerts,
                 ) { section = S_ALERTS }
                 // The four kinds of notification, each a switch (#228)
@@ -725,10 +726,11 @@ fun MoreScreen(
                     titles.getValue(S_CATALOGUE),
                     run {
                         val pics by CardPictures.have.collectAsState()
+                        val sep = stringResource(R.string.settings_list_sep)
                         listOfNotNull(
-                            catalogue.keys.joinToString(", ") { prefectureName(it, ja) }.ifEmpty { null },
+                            catalogue.keys.joinToString(sep) { prefectureName(it, ja) }.ifEmpty { null },
                             if (pics.isNotEmpty()) pluralStringResource(R.plurals.catalogue_line_pictures, pics.size, pics.size) else null,
-                        ).joinToString(" · ").ifEmpty { stringResource(R.string.settings_catalogue_sub) }
+                        ).joinToString(sep).ifEmpty { stringResource(R.string.settings_catalogue_sub) }
                     },
                     R.drawable.ic_settings_catalogue,
                 ) { section = S_CATALOGUE }
@@ -1016,7 +1018,7 @@ fun MoreScreen(
                         prefectureName(pref, ja),
                         byType.toList().sortedBy { it.first.ordinal }
                             // "Ekitag 20": a name then its count, so names keep their capitals and 1 reads fine
-                            .joinToString(" · ") { (t, n) -> context.getString(t.pluralLabel()) + " " + n },
+                            .joinToString(context.getString(R.string.settings_list_sep)) { (t, n) -> context.getString(t.pluralLabel()) + " " + n },
                     )
                 }
                 MoreRow(stringResource(R.string.more_import), stringResource(R.string.more_import_sub)) {

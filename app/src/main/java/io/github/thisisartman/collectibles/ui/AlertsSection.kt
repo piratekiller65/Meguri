@@ -286,7 +286,7 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
     MoreLink(
         stringResource(R.string.alerts_categories),
         stringResource(R.string.alerts_categories_sub, on.size, ALERT_TYPES.size) +
-            if (on.isEmpty()) "" else " · " + on.joinToString(", ") { context.getString(it.second) },
+            if (on.isEmpty()) "" else context.getString(R.string.settings_list_sep).let { sep -> sep + on.joinToString(sep) { context.getString(it.second) } },
         onClick = onCategories,
     )
 
