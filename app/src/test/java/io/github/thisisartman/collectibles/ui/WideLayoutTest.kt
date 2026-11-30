@@ -71,9 +71,13 @@ class WideLayoutTest {
     }
 
     @Test fun `a place takes the sheet to half at least`() {
-        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.STOWED))
-        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.HALF))
-        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.FULL))
+        // Sideways: full height
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.STOWED, portrait = false))
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.HALF, portrait = false))
+        // Upright: halfway, so the map keeps the rest; a full sheet stays full
+        assertEquals(SheetStop.HALF, WideLayout.placeStop(SheetStop.STOWED, portrait = true))
+        assertEquals(SheetStop.HALF, WideLayout.placeStop(SheetStop.HALF, portrait = true))
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.FULL, portrait = true))
     }
 
     @Test fun `the sheet's side of the map is covered sideways only`() {

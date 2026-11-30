@@ -302,7 +302,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         if (placeId == null) stopBefore = wideStop
         picked = null; focus.clearFocus(); listOpen = false
         placeId = id; placeOpenArg = open
-        wideStop = WideLayout.placeStop(wideStop)
+        wideStop = WideLayout.placeStop(wideStop, wide?.portrait == true)
     }
     // Back steps through the onboarding (seen on the emulator: it left the app mid-picker and the picks were lost)
     androidx.activity.compose.BackHandler(enabled = inOnboarding && onboarding.step != OnboardingStep.START) {
