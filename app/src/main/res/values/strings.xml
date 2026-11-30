@@ -597,7 +597,7 @@
     <string name="backup_section">Backup</string>
     <string name="photos_section">Photos</string>
     <string name="photos_kept">Photos kept in Meguri</string>
-    <plurals name="photos_kept_sub"><item quantity="one">%1$d photo · %2$s</item><item quantity="other">%1$d photos · %2$s</item></plurals>
+    <plurals name="photos_kept_sub"><item quantity="one">%1$d photo, %2$s</item><item quantity="other">%1$d photos, %2$s</item></plurals>
     <string name="photos_kept_note">Meguri keeps its own copy of each photo you add, so it stays even if you delete it from the gallery. Backups with photos carry them to a new phone. %1$d photos, %2$s.</string>
     <string name="photos_none">No photos yet. Photos you add to a find show here.</string>
     <plurals name="photos_count">
@@ -649,8 +649,8 @@
         <item quantity="one">%1$d find</item>
         <item quantity="other">%1$d finds</item>
     </plurals>
-    <string name="data_line_on">Weekly, last %1$s · %2$s</string>
-    <string name="data_line_off">Weekly backup off · %1$s</string>
+    <string name="data_line_on">Weekly, last %1$s, %2$s</string>
+    <string name="data_line_off">Weekly backup off, %1$s</string>
     <plurals name="catalogue_line_pictures">
         <item quantity="one">%1$d card picture</item>
         <item quantity="other">%1$d card pictures</item>
@@ -802,4 +802,5 @@
     <string name="look_nearby">Nearby</string>
     <string name="look_switch_names">Show names on the switch</string>
     <string name="look_switch_names_sub">Places and Collectibles with how many, in place of two icons</string>
+    <string name="settings_list_sep">", "</string>
 </resources>
