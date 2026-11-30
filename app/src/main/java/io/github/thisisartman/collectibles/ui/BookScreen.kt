@@ -95,18 +95,21 @@ fun BookScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 ),
             ) { Text(stringResource(R.string.book_title), style = MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false) }
             Spacer(Modifier.width(8.dp))
-            val action = if (marking) R.string.cancel else R.string.book_mark_owned
-            // Only catalogue items still to get can be marked; things added by hand already have their find
-            // 48 dp tall like every other control (it measured 32 dp in the 2026-11-06 Poco review)
-            if (marking || rows.any { !it.collected && it.item.origin != io.github.thisisartman.collectibles.data.Origin.USER }) TextButton(onClick = { if (marking) { marking = false; selected = emptySet() } else nav.navigate("check") }, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)) {
-                if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f && !marking) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Filled.Check, contentDescription = stringResource(action),
-                    )
-                } else Text(stringResource(action), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The actions sit together at the end, like a top app bar's, not floating mid-row (#298)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                val action = if (marking) R.string.cancel else R.string.book_mark_owned
+                // Only catalogue items still to get can be marked; things added by hand already have their find
+                // 48 dp tall like every other control (it measured 32 dp in the 2026-11-06 Poco review)
+                if (marking || rows.any { !it.collected && it.item.origin != io.github.thisisartman.collectibles.data.Origin.USER }) TextButton(onClick = { if (marking) { marking = false; selected = emptySet() } else nav.navigate("check") }, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)) {
+                    if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f && !marking) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.Filled.Check, contentDescription = stringResource(action),
+                        )
+                    } else Text(stringResource(action), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // The same top-right menu as Nearby: Settings and Logs
+                if (!marking) MenuButton(nav)
             }
-            // The same top-right menu as Nearby: Settings and Logs
-            if (!marking) MenuButton(nav)
         }
         // Sections fold on a tap, so a long book stays easy to get around (overnight review round 8)
         var folded by remember { mutableStateOf(setOf<String>()) }
@@ -356,7 +359,8 @@ fun LineScreen(vm: MainViewModel, lineId: String, nav: NavHostController, onBack
         ) {
             items(stations, key = { it.item.id }) { r ->
                 val state = stringResource(if (r.collected) R.string.state_collected else R.string.state_to_get)
-                Column(Modifier.clickable { nav.openItem(r.item.id) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The whole cell wide, so the marks line up in columns whatever the names' lengths (#298)
+                Column(Modifier.fillMaxWidth().clickable { nav.openItem(r.item.id) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
                     val isNearest = r.item.id == nearest?.item?.id
                     Box(contentAlignment = Alignment.Center) {
                         Mark(r, 72.dp)

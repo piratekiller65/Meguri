@@ -2,6 +2,11 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [Unreleased]
+
+### Everything in this release
+- Lined up the tiles: on Nearby (Collectibles, Places and search) and in a line's stamp book each tile fills an equal column with its circle centred and its name centred under it, so circles line up row to row; My book's collection tiles line up with "Your collections" above them, and "Collection check" sits at the end of the title row next to the menu (#298)
+
 ## [0.7.4] - 2026-11-29
 
 Tap My book, tap it again, and Meguri just left. Turns out the little map was still drawing your stamps onto its pins, and the second tap pulled the map out from under it. After much RnD (and one very helpful crash log from the S23), the map now lets go of the old pins quietly and draws the new ones.

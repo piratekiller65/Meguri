@@ -11,6 +11,16 @@ object SheetLayout {
     fun step(columns: Int, delta: Int): Int = (columns + delta).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
 
     /**
+     * One column's width in dp (#298): the grid's [width] less its side [padding] (both sides together) and the
+     * [gap]s between [columns] columns, shared equally. Every tile sits in a cell this wide, its circle centred in it,
+     * so the circles line up from row to row whatever the names' lengths.
+     */
+    fun cellWidth(width: Float, columns: Int, gap: Float, padding: Float): Float {
+        val cols = columns.coerceAtLeast(1)
+        return ((width - padding - gap * (cols - 1)) / cols).coerceAtLeast(0f)
+    }
+
+    /**
      * How many of a section's [total] tiles show before its "more" tile: as many whole rows as fit in [budgetPx]
      * (about half the screen), so the next section's title stays in view. When some are left over, the last slot is
      * the more tile. At least one row; everything when it all fits. Before the first row is measured ([rowPx] 0),
