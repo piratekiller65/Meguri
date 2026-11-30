@@ -173,6 +173,12 @@ class MainViewModel @Inject constructor(
         return io.github.thisisartman.collectibles.data.PlaceLookup.search(query, f?.lat, f?.lng, japanese)
     }
 
+    /** As [lookUpPlace], and says when the phone is offline rather than "no place found" (#281). */
+    suspend fun findPlace(query: String, japanese: Boolean): io.github.thisisartman.collectibles.data.PlaceLookup.Result {
+        val f = here.value.fix
+        return io.github.thisisartman.collectibles.data.PlaceLookup.lookup(query, f?.lat, f?.lng, japanese)
+    }
+
     fun addNew(
         type: ItemType, nameJa: String, nameRomaji: String?,
         customTypeId: String? = null, place: io.github.thisisartman.collectibles.data.PlaceHit? = null, costYen: Int? = null,

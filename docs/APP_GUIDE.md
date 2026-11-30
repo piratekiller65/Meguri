@@ -86,7 +86,7 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
 **Photo.** A picture attached to a find (`data/Entities.kt:145-159`). Meguri keeps its own copy of each photo (section 3.2). Each photo has a kind ("role"): the collectible itself (`stamp`), an Ekitag screenshot (`ekitag`), a manhole cover (`manhole`), where you got it (`place`), the old `proof` kind, or `other` (`data/Entities.kt:36-43`). Deleting a find deletes its photo rows (`ForeignKey.CASCADE`, `data/Entities.kt:141`).
 
-**Display picture.** The photo that stands for an item on tiles, lists, the item page and map pins. It is the photo you chose ("Use as display picture"), else the newest photo of the newest find (`data/CollectionDao.kt:11-22`). For a manhole card with no photo, a downloaded card picture is used instead (section 3.14).
+**Cover photo.** The photo that stands for an item on tiles, lists, the item page and map pins. It is the photo you chose ("Set as cover photo"), else the newest photo of the newest find (`data/CollectionDao.kt:11-22`). For a manhole card with no photo, a downloaded card picture is used instead (section 3.14).
 
 **Line.** A railway line with its stations in order (`data/Entities.kt:162-184`). A station on two lines is one item with two line rows. Lines drive the station stamp books and the Trip planner.
 
@@ -174,7 +174,7 @@ The sheet sits at the height of its content, capped per step (60% of the screen 
 
 **How you get there.** It is the start page (`ui/App.kt:277`), and "Nearby" in the bottom bar. Tapping "Nearby" or "My book" keeps each tab's state (`ui/App.kt:69-73`).
 
-**Layout.** A map fills the screen (section 3.9). A sheet of round tiles sits over its lower part. A search bar floats at the top. Two small items float over the map: the "Back to where you are" (icon) button and the map's credit button. (Figure 1)
+**Layout.** A map fills the screen (section 3.9). A sheet of round tiles sits over its lower part. A search bar floats at the top. Two small items float over the map: the "My location" (icon) button and the map's credit button. (Figure 1)
 
 <p><img src="guide-media/shots/01-nearby.png" width="300" alt="Nearby"></p>
 
@@ -206,7 +206,7 @@ Not confirmed from code: "showing recent items" does not match what the grid sho
 
 *Figure 2. Tapping a group. The gold "2" zooms in until it opens into Urasa's station stamp and its Ekitag, side by side. Tapping the stamp opens its pin card; Back closes the card.*
 
-- "Back to where you are" (icon), bottom right just above the sheet, shown only when a position is known. Tap: the map moves to you at street level (zoom 15) (`ui/MeguriMap.kt:454-459`).
+- "My location" (icon), bottom right just above the sheet, shown only when a position is known. Tap: the map moves to you at street level (zoom 15) (`ui/MeguriMap.kt:454-459`).
 - The map credit button sits top left under the search bar (`ui/MeguriMap.kt:160-164`).
 
 **Pin card** (`ui/MapScreen.kt:146-211`). It grows out of the tapped pin and stays on it while the map moves; above the pin, or below it when there is no room above. On one line:
@@ -456,18 +456,18 @@ A row with no value is not shown.
 **"Photos".** A grid of squares, up to four to a line (`ui/FindPhotos.kt:104-212`):
 - One square per photo kind for the category, filled with the first photo of that kind, or dotted with a camera and the kind's name.
 - Then any other photos, then a dotted "Other photo" square.
-- The display picture's label ends with " ★".
+- The cover photo's label ends with " ★".
 - Tap a dotted square: the dialog "Add: %1$s" with "Take a photo", "Choose from the gallery" and "Cancel".
 - Tap a photo: a dialog titled with the photo's kind, such as "Station stamp": (Figure 9)
   - The photo at card size, whole. Tap it, or "View full screen" (icon), for the full-screen viewer.
   - "Type": a drop-down of the kinds for this category plus "Other photo".
-  - "Use as display picture" or "Stop using as display picture". Either closes the dialog. With no display picture chosen, the photo shown by default (the newest) says "This is the display picture for now: with none chosen, the newest photo is shown." and its button reads "Keep as display picture".
+  - "Set as cover photo" or "Remove cover photo". Either closes the dialog. With no cover photo chosen, the photo shown by default (the newest) says "This is the cover photo for now: with none chosen, the newest photo is shown." and its button reads "Keep as cover photo".
   - "Done": saves a changed kind and closes.
   - "Remove photo" (red): asks first ("Remove this photo?"), then removes the photo and Meguri's copy. A long press shows "Removes Meguri's copy. A photo you took with the camera stays in your gallery."
 
 <p><img src="guide-media/shots/07-photo.png" width="300" alt="The photo dialog"></p>
 
-*Figure 9. Tapping the station stamp photo. The dialog is titled with the photo's kind and shows the whole photo, its "Type", the line saying it is the display picture for now, "Keep as display picture", "Remove photo" and "Done".*
+*Figure 9. Tapping the station stamp photo. The dialog is titled with the photo's kind and shows the whole photo, its "Type", the line saying it is the cover photo for now, "Keep as cover photo", "Remove photo" and "Done".*
 
 Photo kinds by category (`ui/FindPhotos.kt:68-95`):
 
@@ -488,7 +488,7 @@ Every category also has "Other photo".
 - The find's notes, if any.
 - "Map" (text button), when the find has a position. Tap: opens the maps app at the find's position (`geo:`).
 - "Remove the collection from %1$s" (icon, a bin). Tap: the dialog "Remove this collection?" with "This removes the collection from %1$s. If it is the only one, the item goes back to Uncollected. Its photos leave Meguri; ones you took with the camera stay in your gallery.", "Remove" (red) and "Cancel".
-- Tap the row: the dialog "This collection" with "How many" and the buttons "One fewer" and "One more" (icons; 1 to 99), and, for goshuin and your own categories with "Note what I paid", "What you paid" in yen. "Done" saves; "Cancel" closes.
+- Tap the row: the dialog "This collection" with "How many" and the buttons "Decrease" and "Increase" (icons; 1 to 99), and, for goshuin and your own categories with "Note what I paid", "What you paid" in yen. "Done" saves; "Cancel" closes.
 
 **Bottom buttons.**
 - Outlined "Photo" with a drop-down arrow. Tap: a sheet "Add a photo" listing the kinds for this category and "Other photo". Tap one: the dialog "Add: %1$s" with "Take a photo", "Choose from the gallery" and "Cancel".
@@ -657,7 +657,7 @@ Two screens share a route family: Collection check is a card deck (`ui/Collectio
 
 **Top bar.**
 - "Back" (icon), title "Trip".
-- "Clear the plan" (icon, a cross), shown once either end is set. Tap: clears both ends and today's saved plan. Proximity mode, if on, keeps running.
+- "Clear" (icon, a cross), shown once either end is set. Tap: clears both ends and today's saved plan. Proximity mode, if on, keeps running.
 - "Trip report" (icon). Tap: opens the Trip report.
 - "Paste a Google Maps link" (icon). Tap: opens the link dialog.
 - "Share trip" (icon), enabled when there is a route. Tap: shares the plan as text (below).
@@ -1069,12 +1069,12 @@ A dialog, not a page (`ui/WhatsNew.kt`).
 
 **The kind of a camera photo** is held in memory while the camera is open. If Android stops the app meanwhile, the photo is still attached, as "Other photo", and its kind can be changed later (`data/CollectionRepository.kt:205-213`).
 
-**Automatic display picture.** When an item has no display picture yet, the first photo of its main kind becomes it (`data/Entities.kt:45-53`): a manhole card's "Manhole cover", a station's or Ekitag's "Ekitag screenshot", a goshuin's "Goshuin" photo. Changing a photo's kind applies the same rule (`data/CollectionRepository.kt:299-304`). Other categories get a display picture only when you choose one.
+**Automatic cover photo.** When an item has no cover photo yet, the first photo of its main kind becomes it (`data/Entities.kt:45-53`): a manhole card's "Manhole cover", a station's or Ekitag's "Ekitag screenshot", a goshuin's "Goshuin" photo. Changing a photo's kind applies the same rule (`data/CollectionRepository.kt:299-304`). Other categories get a cover photo only when you choose one.
 
 ### 3.3 Marks
 
 A mark is the round or rounded-square picture that stands for an item on tiles, lists and the item page (`ui/Marks.kt:40-64`). In order:
-1. The display picture, in a rounded square. A picture that cannot be read falls back to the next step.
+1. The cover photo, in a rounded square. A picture that cannot be read falls back to the next step.
 2. A manhole card whose card picture is downloaded: that picture, grey and faded until collected (section 3.14).
 3. A collected manhole card with a code: a seal in the category colour with the code's last part, such as "A001".
 4. Anything else collected: a seal in the category colour with the category icon.
@@ -1177,7 +1177,7 @@ The Trip station picker uses a simpler match on station names (`ui/TripScreen.kt
 
 **You.** A blue dot with a soft halo, under the pins.
 
-**Pins as pictures.** Each item is a round marker, 40 dp (26 dp on the small maps), with a ring in its category colour (your own category's colour). Inside: your display picture, else the downloaded card picture, else the category icon in colour. Uncollected items are grey inside; the ring keeps its colour. Pins first show their icons, then switch to pictures once drawn. Pictures and collected items sit on top of the rest (`ui/MapMarkers.kt:17-80`, `ui/MeguriMap.kt:308-343`).
+**Pins as pictures.** Each item is a round marker, 40 dp (26 dp on the small maps), with a ring in its category colour (your own category's colour). Inside: your cover photo, else the downloaded card picture, else the category icon in colour. Uncollected items are grey inside; the ring keeps its colour. Pins first show their icons, then switch to pictures once drawn. Pictures and collected items sit on top of the rest (`ui/MapMarkers.kt:17-80`, `ui/MeguriMap.kt:308-343`).
 
 **Grouping.** Items close together on screen merge into a gold circle with how many there are, up to zoom 16 (`ui/MeguriMap.kt:216-250`). Tap a group: the map zooms in until it opens. Items on exactly the same spot (a station's stamp and its Ekitag) sit side by side round the spot once their group opens.
 
@@ -1265,7 +1265,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 - **Columns.** `type, catalog_key, code, name_ja, name_romaji, series, release_date, prefecture, municipality, place_name, address, place_phone, lat, lng, hours_text, closed_days, notes, source_url, line_id, line_name_ja, line_name_romaji, line_seq`, with a header row. `type` is one of the internal names in section 1.3.
 - **Required.** `type` and `name_ja`; a manhole card also needs `code`. A row missing these is skipped.
 - **Matching.** Each row is matched to an existing item by `catalog_key`, which defaults to `MANHOLE_CARD:<code>` for manhole cards and `<TYPE>:<name_ja>` for everything else (`data/Csv.kt:79-86`).
-- **Adds and updates, never deletes.** An empty cell keeps what is stored. Your finds, display picture, "None here" mark and category of your own are always kept. An item whose details you edited is left exactly as you made it.
+- **Adds and updates, never deletes.** An empty cell keeps what is stored. Your finds, cover photo, "None here" mark and category of your own are always kept. An item whose details you edited is left exactly as you made it.
 - **Lines.** A row with `line_id` and `line_seq` puts the item on that line at that place. A station on two lines is two rows with the same key.
 - **Messages.** "Catalogue loaded: %1$d new, %2$d updated, %3$d railway lines", "Catalogue already up to date: %1$d items, %2$d railway lines", "No catalogue rows found in that file. Is it the catalogue CSV?", or "Couldn't read the catalogue: %1$s".
 - **The bundled catalogue.** The onboarding loads it for the chosen prefectures and remembers them. When an app update brings a changed file, or a line it brings is missing, the next start loads it again for the same prefectures (`data/CatalogAndBackup.kt:115-139`). A phone that never loaded it is left alone.

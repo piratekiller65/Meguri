@@ -94,4 +94,13 @@ class ShareGroupingTest {
         assertNull(SharedPhotoReader.exifMillis("    :  :     :  :  ", null))
         assertNull(SharedPhotoReader.exifMillis(null, "+09:00"))
     }
+
+    // #280: today's photos shared with one from last year's visit put the new find on last year's day
+    @Test fun aNewFindTakesTheNewestPhotosTime() {
+        val lastYear = 1_762_480_800_000L
+        val today = lastYear + 365L * 86_400_000L
+        val photos = listOf(SharedPhoto("old", takenAt = lastYear), SharedPhoto("new", takenAt = today), SharedPhoto("screenshot"))
+        assertEquals(today, ShareGrouping.findTime(photos, now = today + 3_600_000L))
+        assertEquals(42L, ShareGrouping.findTime(listOf(SharedPhoto("screenshot")), now = 42L))
+    }
 }

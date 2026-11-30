@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ import io.github.thisisartman.collectibles.data.ReportRow
 import io.github.thisisartman.collectibles.data.TripReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -102,7 +104,7 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
     val days = remember(times) { TripReport.days(times) }
     // The day it was opened on (a Timeline day header), else the newest
     var day by rememberSaveable { mutableStateOf(startDay) }
-    val chosen = day ?: days.firstOrNull()?.first
+    val chosen = TripReport.shownDay(day, days)
     val rowsById by vm.rows.collectAsStateWithLifecycle()
     val items = remember(rowsById) { rowsById.associateBy { it.item.id } }
     val finds by remember(chosen) { chosen?.let { vm.findsBetween(it, TripReport.nextDay(it)) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -163,6 +165,8 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
         }
     }
     var image by remember { mutableStateOf<Bitmap?>(null) }
+    var sharing by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(spec) { image = spec?.let { s -> withContext(Dispatchers.Default) { render(context, s) } } }
 
     Column(Modifier.fillMaxSize()) {
@@ -200,11 +204,22 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
                 Text(stringResource(R.string.trip_report_share_csv))
             }
             Button(
-                enabled = image != null && chosen != null,
-                onClick = { val b = image; val c = chosen; if (b != null && c != null) shareImage(context, c, b) },
+                enabled = image != null && chosen != null && !sharing,
+                onClick = {
+                    val b = image; val c = chosen
+                    if (b != null && c != null) scope.launch {
+                        // A full-size PNG takes a moment: written off the main thread, with a spinner meanwhile (#279)
+                        sharing = true
+                        try {
+                            val f = withContext(Dispatchers.IO) { writePng(context, c, b) }
+                            share(context, f, "image/png", context.getString(R.string.trip_report_share_image))
+                        } finally { sharing = false }
+                    }
+                },
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(18.dp))
+                if (sharing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                else Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.trip_report_share_image))
             }
@@ -323,10 +338,10 @@ private fun share(context: Context, file: File, type: String, title: String) {
     context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
 
-private fun shareImage(context: Context, day: Long, bmp: Bitmap) {
+private fun writePng(context: Context, day: Long, bmp: Bitmap): File {
     val f = sharedFile(context, fileName(day, "png"))
     f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    share(context, f, "image/png", context.getString(R.string.trip_report_share_image))
+    return f
 }
 
 private fun shareCsv(context: Context, day: Long, rows: List<ReportRow>) {

@@ -23,7 +23,7 @@
     <string name="merge_this_phone">This phone</string>
     <string name="merge_the_backup">Backup</string>
     <string name="merge_kept">Kept</string>
-    <string name="merge_field_cover">Display picture</string>
+    <string name="merge_field_cover">Cover photo</string>
     <string name="merge_field_position">Cover position</string>
     <string name="merge_field_notes">Notes</string>
     <string name="merge_field_hours">Hours</string>

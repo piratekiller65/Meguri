@@ -215,11 +215,11 @@
     <string name="photo_done">Done</string>
     <string name="a11y_photo_kind">Photo: %1$s. Tap to change or remove.</string>
     <string name="menu_settings">Settings</string>
-    <string name="menu_open">Menu</string>
+    <string name="menu_open">More options</string>
     <string name="nav_log">Log</string>
     <string name="nearby_search">Search stamps and cards</string>
     <string name="nearby_search_clear">Clear search</string>
-    <string name="nearby_recenter">Back to where you are</string>
+    <string name="nearby_recenter">My location</string>
     <string name="item_photos">Photos</string>
     <string name="photo_add_kind">Add: %1$s</string>
     <string name="kind_station_stamp">Station stamp</string>
@@ -239,7 +239,14 @@
     <string name="new_use_position">Use my position</string>
     <string name="new_find_place">Search for the place</string>
     <string name="new_finding_place">Finding…</string>
-    <string name="new_no_place">No place found. OpenStreetMap often knows only the Japanese name: try that. Otherwise your position is used.</string>
+    <string name="new_no_place">No place found. OpenStreetMap often knows only the Japanese name: try that.</string>
+    <string name="new_offline">You\'re offline. Search again when you\'re online.</string>
+    <string name="new_position_found">Your position is used, unless you search for the place.</string>
+    <string name="new_position_finding">Finding your position…</string>
+    <string name="new_position_none">Your position isn\'t found yet. Without it, the item is saved with no place. You can add one later in Edit details.</string>
+    <string name="new_already">Already in Meguri: %1$s</string>
+    <string name="new_already_open">Open</string>
+    <string name="new_already_use">Use it</string>
     <string name="osm_credit">Places © OpenStreetMap contributors</string>
     <string name="new_cost">What you paid</string>
     <string name="collection_new_title">New category</string>
@@ -253,8 +260,8 @@
     <string name="find_edit_title">This find</string>
     <string name="find_quantity">How many</string>
     <string name="find_cost">What you paid</string>
-    <string name="a11y_less">One fewer</string>
-    <string name="a11y_more">One more</string>
+    <string name="a11y_less">Decrease</string>
+    <string name="a11y_more">Increase</string>
     <string name="nearby_tab_mine">Other</string>
     <string name="check_title">Collection check</string>
     <string name="check_hint">Tick what you already have. Swipe left or right for the next group.</string>
@@ -270,7 +277,7 @@
     <string name="trip_from">From</string>
     <string name="trip_to">To</string>
     <string name="trip_pick_station">Choose a station</string>
-    <string name="trip_station_search">Station name</string>
+    <string name="trip_station_search">Search stations</string>
     <string name="trip_swap">Swap start and end</string>
     <string name="trip_link">Google Maps link</string>
     <string name="trip_link_hint">Directions link</string>
@@ -281,6 +288,7 @@
     <string name="trip_link_far">%1$s is the nearest station on the lines in the app, %2$s from the place in the link.</string>
     <string name="trip_link_mode">The link is for %1$s; the app plans the train between the two stations.</string>
     <string name="trip_empty">Shows what to collect within 2 km of the line.</string>
+    <string name="trip_no_lines">No railway lines on this phone yet. They come with a region.</string>
     <string name="trip_no_route">These two stations are not joined by the lines in the app.</string>
     <string name="trip_shinkansen">Shinkansen</string>
     <string name="trip_local">Local lines</string>
@@ -304,9 +312,9 @@
     <string name="trip_share_directions">Directions: %1$s</string>
     <string name="trip_route_until">%1$s → %2$s until %3$s</string>
     <string name="trip_get_off_next">Get off next: %1$s, %2$s</string>
-    <string name="trip_clear">Clear the plan</string>
+    <string name="trip_clear">Clear</string>
     <string name="trip_report">Trip report</string>
-    <string name="trip_report_none">Nothing collected yet. Each find keeps the day it was logged.</string>
+    <string name="trip_report_none">Nothing collected yet. Each find keeps the day it was collected.</string>
     <string name="trip_report_share_image">Share image</string>
     <string name="trip_report_share_csv">Share CSV</string>
     <string name="trip_report_more">+%1$d more</string>
@@ -320,8 +328,8 @@
     <string name="none_here_ask">%1$s?</string>
     <string name="none_here_marked">%1$s · checked %2$s</string>
     <string name="none_here_undo">There is one</string>
-    <string name="photo_cover_set">Use as display picture</string>
-    <string name="photo_cover_clear">Stop using as display picture</string>
+    <string name="photo_cover_set">Set as cover photo</string>
+    <string name="photo_cover_clear">Remove cover photo</string>
     <string name="alert_station_rule">Station stamps alert only at stations you get off at in today\'s trip (menu, Trip). Riding through a station never alerts, and with no trip planned there are no station alerts.</string>
     <string name="settings_alerts">Alerts</string>
     <string name="settings_data">Backup and data</string>
@@ -406,7 +414,7 @@
     <string name="edit_use_here">Use where I am</string>
     <string name="edit_link">Google Maps link</string>
     <string name="edit_read">Read</string>
-    <string name="edit_search">Search for the place</string>
+    <string name="edit_search">Search</string>
     <string name="edit_find">Search</string>
     <string name="edit_save">Save</string>
     <string name="edit_link_failed">That link has no place Meguri can read (a short link needs the network once).</string>
@@ -445,7 +453,7 @@
     <plurals name="kind_prefectures"><item quantity="one">%d prefecture</item><item quantity="other">%d prefectures</item></plurals>
     <string name="kind_next">Next: %s</string>
     <string name="timeline_title">Timeline</string>
-    <string name="timeline_empty">Nothing collected yet. Each find keeps the day it was logged.</string>
+    <string name="timeline_empty">Nothing collected yet. Each find keeps the day it was collected.</string>
     <string name="filter_to_get">Not collected</string>
     <string name="filter_have">Collected</string>
     <string name="photo_hint_setting">Photo suggestions</string>
@@ -496,6 +504,9 @@
     <string name="nb_review_title">Stamps on this page</string>
     <string name="nb_review_hint">Drag a box to move it or its corner to resize it. Tap a box, then its cross, to remove it.</string>
     <string name="nb_add_box">Add a box</string>
+    <string name="nb_page_gone">This page is no longer open. Scan it again.</string>
+    <string name="nb_photo_failed">Couldn\'t open the photo.</string>
+    <string name="nb_scan_again">Scan again</string>
     <string name="nb_match_title">Which station?</string>
     <string name="nb_reading">Reading the stamps…</string>
     <string name="nb_stamp_n">Stamp %1$d</string>
@@ -505,7 +516,7 @@
     <string name="nb_keep">Keep</string>
     <string name="nb_change">Change</string>
     <string name="nb_seems">This seems to be %1$s</string>
-    <string name="nb_search">Type the station or place</string>
+    <string name="nb_search">Search</string>
     <string name="nb_not_in_meguri">Not in Meguri? Add it</string>
     <plurals name="nb_save">
         <item quantity="one">Save 1 stamp</item>
@@ -698,9 +709,8 @@
     <string name="privacy_cards">Card pictures, when you tap Download: the card codes</string>
     <string name="privacy_directions">Directions open Google Maps with the place. A Google Maps link pasted into Trip is opened once to see where it leads</string>
     <string name="privacy_play">Position for alerts and the card scanner run through Google Play services on this phone</string>
-    <string name="a11y_plus">Scan, search or add</string>
     <string name="photo_cover_auto">The newest photo is shown until you choose one.</string>
-    <string name="photo_cover_keep">Keep as display picture</string>
+    <string name="photo_cover_keep">Keep as cover photo</string>
     <string name="check_no_prefecture">No prefecture</string>
     <plurals name="check_left">
         <item quantity="one">%1$d to check</item>
@@ -757,7 +767,7 @@
     <string name="feedback_no_mail_app">No mail app could open this. Install or set up a mail app and try again.</string>
     <string name="regions_builtin">Its cards and stamps are already on this phone, from the earlier version. Downloading keeps your finds and adds updates and the map.</string>
     <string name="map_credits_title">Map data</string>
-    <string name="item_picture_open">Display picture, open</string>
+    <string name="item_picture_open">Open cover photo</string>
     <plurals name="no_stamp_count"><item quantity="one">%d has no stamp</item><item quantity="other">%d have no stamp</item></plurals>
     <string name="filter_empty_have">Nothing collected here yet</string>
     <string name="filter_empty_to_get">Everything here is collected</string>

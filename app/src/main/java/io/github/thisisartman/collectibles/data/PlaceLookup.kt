@@ -22,23 +22,42 @@ data class PlaceHit(
 /**
  * Looks a place up on OpenStreetMap (owner, 2026-11-07: when adding a location, pull the place from Maps or OSM).
  * Online, one request per search, as Nominatim's usage policy asks (an app name in the User-Agent, no bulk use).
- * Results near [nearLat]/[nearLng] come first. Returns an empty list offline or on any error.
+ * Results near [nearLat]/[nearLng] come first. [search] returns an empty list offline or on any error; [lookup] also
+ * says when the phone couldn't reach the server.
  */
 object PlaceLookup {
     private const val ENDPOINT = "https://nominatim.openstreetmap.org/search"
 
-    suspend fun search(query: String, nearLat: Double?, nearLng: Double?, japanese: Boolean): List<PlaceHit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val q = URLEncoder.encode(query.trim(), "UTF-8")
-            val near = if (nearLat != null && nearLng != null) viewbox(nearLat, nearLng) else ""
-            val url = URL("$ENDPOINT?q=$q&format=jsonv2&limit=8&countrycodes=jp&addressdetails=0&namedetails=1$near")
-            val c = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 8_000; readTimeout = 8_000
-                setRequestProperty("User-Agent", UserAgent.value)
-                setRequestProperty("Accept-Language", if (japanese) "ja,en" else "en,ja")
-            }
-            c.inputStream.bufferedReader().use { r -> parse(r.readText()) }
-        }.getOrDefault(emptyList())
+    /** What a search found, and whether it failed for want of a connection rather than finding nothing (#281). */
+    data class Result(val hits: List<PlaceHit>, val offline: Boolean = false)
+
+    suspend fun search(query: String, nearLat: Double?, nearLng: Double?, japanese: Boolean): List<PlaceHit> =
+        lookup(query, nearLat, nearLng, japanese).hits
+
+    suspend fun lookup(query: String, nearLat: Double?, nearLng: Double?, japanese: Boolean): Result = withContext(Dispatchers.IO) {
+        try {
+            Result(request(query, nearLat, nearLng, japanese))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result(emptyList(), offline = isOffline(e))
+        }
+    }
+
+    /** No network, or no answer from it: offline, as against a server error or an answer that couldn't be read (#281). */
+    internal fun isOffline(e: Throwable): Boolean =
+        e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException || e is java.net.NoRouteToHostException
+
+    private fun request(query: String, nearLat: Double?, nearLng: Double?, japanese: Boolean): List<PlaceHit> {
+        val q = URLEncoder.encode(query.trim(), "UTF-8")
+        val near = if (nearLat != null && nearLng != null) viewbox(nearLat, nearLng) else ""
+        val url = URL("$ENDPOINT?q=$q&format=jsonv2&limit=8&countrycodes=jp&addressdetails=0&namedetails=1$near")
+        val c = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000; readTimeout = 8_000
+            setRequestProperty("User-Agent", UserAgent.value)
+            setRequestProperty("Accept-Language", if (japanese) "ja,en" else "en,ja")
+        }
+        return c.inputStream.bufferedReader().use { r -> parse(r.readText()) }
     }
 
     /**

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -120,6 +121,11 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
     val scope = rememberCoroutineScope()
     val byId = remember(rows) { rows.associateBy { it.item.id } }
     val lineName = remember(lines, ja) { lines.associate { it.id to (if (ja) it.nameJa else it.nameRomaji ?: it.nameJa) } }
+    val stations = remember(rows, graph) { rows.filter { graph.has(it.item.id) } }
+    // Only once the database has answered, so the message doesn't flash while it loads (#275)
+    val loaded by vm.rowsOrNull.collectAsStateWithLifecycle()
+    val noLines = loaded != null && stations.isEmpty()
+    val openRegions: () -> Unit = { MoreStart.regions(); nav.openMore() }
 
     val fast = remember(graph, from, to) { from?.let { f -> to?.let { t -> graph.route(f, t) } } }
     val local = remember(graph, from, to) { from?.let { f -> to?.let { t -> graph.route(f, t, avoid = setOf(RailGraph.SHINKANSEN)) } } }
@@ -194,6 +200,8 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             }
         }
         when {
+            // Lines come with a region download; with none on the phone the picker would be empty (#275)
+            noLines && (from == null || to == null) -> { NoLines(openRegions); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
             from == null || to == null -> { Hint(stringResource(R.string.trip_empty)); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
             plan == null -> { Hint(stringResource(R.string.trip_no_route)); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
             else -> {
@@ -247,9 +255,10 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
 
     picking?.let { choosingFrom ->
         StationPicker(
-            stations = remember(rows, graph) { rows.filter { graph.has(it.item.id) } },
+            stations = stations,
             here = here.fix?.let { it.lat to it.lng }, ja = ja,
             onDismiss = { picking = null },
+            onRegions = if (noLines) { { picking = null; openRegions() } } else null,
             // Picking the other end's station swaps the two, rather than a trip from a station to itself
             onPick = { id ->
                 when {
@@ -288,6 +297,19 @@ private const val FAR_M = 3_000.0
 @Composable
 private fun Hint(text: String) {
     Text(text, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** No railway lines on the phone yet: they come with a region, so offer Settings › Regions (#275). */
+@Composable
+private fun NoLines(onRegions: () -> Unit) {
+    Column(Modifier.padding(16.dp)) {
+        Text(stringResource(R.string.trip_no_lines), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = onRegions, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) {
+            Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.book_get_region))
+        }
+    }
 }
 
 @Composable
@@ -332,7 +354,11 @@ private fun StopRow(
             // The station's own stamp is part of its line, not a second row with the same name (review 2026-11-07)
             val own = stop.things.firstOrNull { it.row.item.id == stop.stationId }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).then(if (own != null) Modifier.clickable(role = Role.Button) { onOpen(stop.stationId) } else Modifier)) {
+                // At least 48 dp tall, so the name is as easy to tap as the chip beside it (#275)
+                Column(
+                    Modifier.weight(1f).heightIn(min = 48.dp).then(if (own != null) Modifier.clickable(role = Role.Button) { onOpen(stop.stationId) } else Modifier),
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     Text(
                         station?.item?.displayName(ja) ?: stop.stationId,
                         style = MaterialTheme.typography.titleSmall,
@@ -393,7 +419,7 @@ private fun ClosedWarning(item: io.github.thisisartman.collectibles.data.Item) {
 }
 
 @Composable
-private fun StationPicker(stations: List<ItemRow>, here: Pair<Double, Double>?, ja: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+private fun StationPicker(stations: List<ItemRow>, here: Pair<Double, Double>?, ja: Boolean, onDismiss: () -> Unit, onRegions: (() -> Unit)?, onPick: (String) -> Unit) {
     var q by remember { mutableStateOf("") }
     val shown = remember(stations, q, here) {
         val k = io.github.thisisartman.collectibles.data.MapsLink.stationKey(q)
@@ -413,7 +439,9 @@ private fun StationPicker(stations: List<ItemRow>, here: Pair<Double, Double>?, 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.trip_pick_station)) },
         text = {
-            Column {
+            // No lines at all: say where they come from, rather than a search that finds nothing (#275)
+            if (onRegions != null) NoLines(onRegions)
+            else Column {
                 OutlinedTextField(
                     value = q, onValueChange = { q = it }, singleLine = true,
                     label = { Text(stringResource(R.string.trip_station_search)) },

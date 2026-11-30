@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,7 +122,7 @@ private fun isStampTarget(r: io.github.thisisartman.collectibles.data.ItemRow, c
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> Unit, onSaved: (Int) -> Unit) {
+fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> Unit, onRescan: () -> Unit, onSaved: (Int) -> Unit) {
     val context = LocalContext.current
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -129,16 +130,20 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
     val targets = remember(rows, custom) { rows.filter { isStampTarget(it, custom) } }
     val work = NotebookSession.work
     var saving by remember { mutableStateOf(false) }
-    LaunchedEffect(NotebookSession.page) {
+    // A page photo that won't open says so, rather than an empty list and a grey Save (#274)
+    var unreadable by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(NotebookSession.page, attempt) {
         val page = NotebookSession.page ?: return@LaunchedEffect
         val boxes = NotebookSession.boxes.toList()
         // Back from the Add page (or Back from here and Done again with the same boxes): the stamps as they were
         if (NotebookSession.work != null && NotebookSession.workBoxes == boxes) return@LaunchedEffect
         NotebookSession.work = null
+        unreadable = false
         val cands = targets.map { io.github.thisisartman.collectibles.data.StationMatch.Candidate(it.item.id, it.item.nameJa, it.item.nameRomaji) }
         val reader = com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build())
         val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val full = decodePage(context, page, 3000) ?: return@withContext emptyList()
+            val full = decodePage(context, page, 3000) ?: return@withContext null
             boxes.mapNotNull { b ->
                 val x = (b.left * full.width).toInt(); val y = (b.top * full.height).toInt()
                 val w = ((b.right - b.left) * full.width).toInt().coerceAtLeast(8); val h = ((b.bottom - b.top) * full.height).toInt().coerceAtLeast(8)
@@ -163,6 +168,7 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
                 StampWork(small, cleaned, text, matches)
             }
         }
+        if (read == null) { unreadable = true; return@LaunchedEffect }
         NotebookSession.workBoxes = boxes
         NotebookSession.work = read
     }
@@ -172,6 +178,9 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
             title = { Text(stringResource(R.string.nb_match_title)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
+        // The session lives in memory only: after Android closed Meguri the page is gone, so scan it again (#274)
+        if (NotebookSession.page == null) { NotebookProblem(stringResource(R.string.nb_page_gone), onRetry = null, onRescan = onRescan); return@Column }
+        if (unreadable) { NotebookProblem(stringResource(R.string.nb_photo_failed), onRetry = { attempt++ }, onRescan = onRescan); return@Column }
         val list = work
         if (list == null) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -309,18 +318,47 @@ internal fun decodePage(context: android.content.Context, uri: Uri, longSide: In
     }
 }.getOrNull()
 
+/** Why the page can't go on, and the way forward pinned at the bottom: scan again, and Try again where it may help (#274). */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.NotebookProblem(text: String, onRetry: (() -> Unit)?, onRescan: () -> Unit) {
+    Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scan: @Composable () -> Unit = {
+            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_scan), contentDescription = null, modifier = Modifier.size(18.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.nb_scan_again), maxLines = 1)
+        }
+        if (onRetry == null) Button(onClick = onRescan, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { scan() }
+        else {
+            InkOutlinedButton(onClick = onRescan, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { scan() }
+            Button(onClick = onRetry, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.nearby_try_again), maxLines = 1)
+            }
+        }
+    }
+}
+
 /**
  * The one review step (owner: "halfway"): the page with a box round each stamp found. Drag a box to move it, drag a
  * corner to resize it, tap one and then its cross to remove it, or add a box for a stamp that was missed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotebookReviewScreen(onBack: () -> Unit, onDone: () -> Unit) {
+fun NotebookReviewScreen(onBack: () -> Unit, onDone: () -> Unit, onRescan: () -> Unit) {
     val context = LocalContext.current
     val page = NotebookSession.page
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(page) {
+    // A photo that won't open ends the spinner with "Couldn't open the photo" and Try again (#274)
+    var failed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(page, attempt) {
+        failed = false
         bmp = page?.let { u -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodePage(context, u, 1600) } }
+        failed = page != null && bmp == null
     }
     val boxes = NotebookSession.boxes
     var selected by remember { mutableIntStateOf(-1) }
@@ -341,6 +379,9 @@ fun NotebookReviewScreen(onBack: () -> Unit, onDone: () -> Unit) {
             title = { Text(stringResource(R.string.nb_review_title)) },
             navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
+        // The session lives in memory only: after Android closed Meguri the page is gone, so scan it again (#274)
+        if (page == null) { NotebookProblem(stringResource(R.string.nb_page_gone), onRetry = null, onRescan = onRescan); return@Column }
+        if (failed) { NotebookProblem(stringResource(R.string.nb_photo_failed), onRetry = { attempt++ }, onRescan = onRescan); return@Column }
         Text(stringResource(R.string.nb_review_hint), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
             val b = bmp

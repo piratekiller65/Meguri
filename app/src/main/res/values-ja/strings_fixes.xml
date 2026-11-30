@@ -9,7 +9,7 @@
     <string name="backup_now_sub">記録をファイルに保存します（写真ありかなしを選べます）</string>
     <string name="nb_date">日付</string>
     <string name="nb_today">今日</string>
-    <string name="nb_date_clear">今日に戻す</string>
+    <string name="nb_date_clear">今日</string>
     <string name="nb_new_where">場所を検索するか、空のままにします。</string>
     <string name="nb_new_save">保存</string>
     <string name="check_cards_missing">カードの画像がまだこの端末にないため、カードはアイコンで表示されます。</string>

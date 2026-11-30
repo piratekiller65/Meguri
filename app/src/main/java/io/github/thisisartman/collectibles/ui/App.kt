@@ -347,10 +347,12 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     }
                     composable("logs") { Page { LogsScreen(onBack = { nav.popBackStack() }) } }
                     // Notebook stamps (owner, 2026-11-09): review the boxes, then match each stamp to a station
-                    composable("stamps") { Page { NotebookReviewScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("stamps-match") }) } }
+                    // A page lost to a restart, or a photo that won't open, goes back to the scanner (#274)
+                    val rescan: () -> Unit = { nav.popBackStack(NEARBY, inclusive = false); scanTrigger++ }
+                    composable("stamps") { Page { NotebookReviewScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("stamps-match") }, onRescan = rescan) } }
                     composable("stamps-match") {
                         Page {
-                            NotebookMatchScreen(vm, onBack = { nav.popBackStack() }, onAddNew = { nav.navigate("new-for-notebook") }, onSaved = { n ->
+                            NotebookMatchScreen(vm, onBack = { nav.popBackStack() }, onAddNew = { nav.navigate("new-for-notebook") }, onRescan = rescan, onSaved = { n ->
                                 nav.popBackStack(NEARBY, inclusive = false)
                                 NotebookSession.finish()
                                 appScope.launch { snackbar.showSnackbar(context.resources.getQuantityString(R.plurals.nb_saved, n, n)) }
@@ -364,17 +366,16 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                                 nav.popBackStack()
                                 nav.openItem(itemId)
                                 if (withPhoto) photo.capture(findId)
-                            })
+                            }, onExisting = { itemId -> nav.popBackStack(); nav.openItem(itemId) })
                         }
                     }
                     // "Not in Meguri? Add it" on a notebook stamp (finding 33): the new item becomes that stamp's choice,
                     // and Back returns to the stamps as they were
                     composable("new-for-notebook") {
                         Page {
-                            NewItemScreen(vm, forNotebook = true, onBack = { nav.popBackStack() }, onSaved = { itemId, _, _ ->
-                                NotebookSession.added(itemId)
-                                nav.popBackStack()
-                            })
+                            // The item already in Meguri is used for the stamp, as if just made (#281)
+                            val use: (String) -> Unit = { itemId -> NotebookSession.added(itemId); nav.popBackStack() }
+                            NewItemScreen(vm, forNotebook = true, onBack = { nav.popBackStack() }, onSaved = { itemId, _, _ -> use(itemId) }, onExisting = use)
                         }
                     }
                     composable("check") { Page { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }) } }

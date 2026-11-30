@@ -19,7 +19,15 @@ import javax.inject.Singleton
 import kotlin.coroutines.resume
 
 /** A position and when it was taken. */
-data class Fix(val lat: Double, val lng: Double, val accuracyM: Float?, val timeMs: Long)
+data class Fix(val lat: Double, val lng: Double, val accuracyM: Float?, val timeMs: Long) {
+    /**
+     * Recent enough to place a new item at once. New item says "found" by this same rule, so it can't promise a
+     * position the save then leaves out (#281).
+     */
+    fun freshAt(nowMs: Long): Boolean = nowMs - timeMs <= FRESH_FIX_MS
+}
+
+const val FRESH_FIX_MS = 120_000L
 
 /**
  * GPS through Android's own LocationManager (works offline, no Play Services). Never blocks a log:
