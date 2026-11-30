@@ -46,12 +46,22 @@ class MockupActivity : ComponentActivity() {
 /** Each page by its name; a new one adds its own line here. */
 val MOCKUP_PAGES = listOf(
     "bulk-suggest" to "Reads every picture in --es dir and shows what #206 suggests; writes files/bulk-suggest.csv",
+    "tablet-nearby" to "#151: Nearby on a wide window, three arrangements (A, B, C) beside the navigation rail",
+    "tablet-nearby-2" to "#151 round 2: bottom-corner controls, list left or right, sheet or pinned, My book and Settings",
+    "tablet-place" to "#151 round 3: what opens when a place is tapped, A to E",
+    "tablet-book" to "#151 round 4: My book (A to D) and Settings (A to C) on the tablet",
+    "tablet-trip" to "#151 round 5: Trip, Trip report and Collection check on the tablet",
 )
 
 @Composable
 fun MockupPage(page: String, dir: String?, repo: CollectionRepository) {
     when (page) {
         "bulk-suggest" -> BulkSuggestPage(dir, repo)
+        "tablet-nearby" -> TabletNearbyPage()
+        "tablet-nearby-2" -> TabletNearby2Page()
+        "tablet-place" -> TabletPlacePage()
+        "tablet-book" -> TabletBookPage()
+        "tablet-trip" -> TabletTripPage()
         else -> Column(Modifier.padding(24.dp)) {
             Text(if (page.isEmpty()) "No page given" else "Unknown page: $page", style = MaterialTheme.typography.titleLarge)
             Text("Open one with --es page <name>. Pages:", Modifier.padding(top = 12.dp, bottom = 8.dp))
