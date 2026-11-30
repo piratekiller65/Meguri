@@ -342,7 +342,7 @@
     <string name="settings_collections_sub">まだありません</string>
     <string name="photo_kind_label">種類</string>
     <string name="profile_today">今日</string>
-    <string name="profile_open_map">集めた場所</string>
+    <string name="profile_open_map">地図を開く</string>
     <string name="profile_collections">コレクション</string>
     <string name="map_title_collected">集めた場所</string>
     <plurals name="profile_finds">

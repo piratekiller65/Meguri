@@ -7,6 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- My book's small map: the button says Open map, and the Timeline's line and its dots are easier to see (#305)
 - My book: a collection page shows Collected or All, one choice, Collected first. Collection check is now Rapid check and sits under Your collections. The Timeline draws a line through the days, each day with its date, how many you collected and those finds beside it. On tablets, collection pages, line stamp books, the Timeline and items open inside My book's sheet, and Back steps out one level at a time (#301)
 - Tablets: My book and Settings open in a sheet between the corner islands. Turned sideways, the list sits on the left and the category or settings page you pick on the right; upright, what you pick opens in the same sheet with a back arrow. What's new opens in a sheet over the map instead of a pop-up (#299)
 - Tablets: a place opens inside Nearby's sheet, at full height, with a back arrow, while the map moves to it beside the sheet; Back returns to the list where you left it (#292)

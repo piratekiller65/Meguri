@@ -90,7 +90,8 @@ fun TimelineScreen(
             Text(stringResource(R.string.timeline_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
-        val line = MaterialTheme.colorScheme.outlineVariant
+        // Strong enough to read as a line in both themes (owner review, 2026-12-01: outlineVariant was too faint)
+        val line = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
         val node = MaterialTheme.colorScheme.primary
         LazyColumn(Modifier.weight(1f, fill = !inSheet), contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)) {
             days.forEachIndexed { d, day ->
@@ -116,7 +117,7 @@ fun TimelineScreen(
                 itemsIndexed(day.entries, key = { _, e -> e.second.id }) { i, (at, find, row) ->
                     // The very last find ends the line at its middle
                     val end = if (lastDay && i == day.entries.lastIndex) 0.5f else 1f
-                    TimelineRow(row, if (TripReport.hasTime(find)) time.format(Date(at)) else null, ja, Modifier.timelineLine(line, 0f, end)) {
+                    TimelineRow(row, if (TripReport.hasTime(find)) time.format(Date(at)) else null, ja, Modifier.timelineLine(line, 0f, end).timelineDot(line)) {
                         open(BookPage.Item(row.item.id))
                     }
                 }
@@ -128,7 +129,12 @@ fun TimelineScreen(
 /** The Timeline's line down this row, from [from] to [to] of its height (0 is the top). */
 private fun Modifier.timelineLine(color: androidx.compose.ui.graphics.Color, from: Float, to: Float, x: Dp = LINE_X): Modifier = drawBehind {
     val px = lineX(x.toPx(), size.width, layoutDirection)
-    drawLine(color, Offset(px, size.height * from), Offset(px, size.height * to), strokeWidth = 2.dp.toPx())
+    drawLine(color, Offset(px, size.height * from), Offset(px, size.height * to), strokeWidth = 3.dp.toPx())
+}
+
+/** A find's small dot on the Timeline's line, level with the middle of its row, so each find hangs off its day. */
+private fun Modifier.timelineDot(color: androidx.compose.ui.graphics.Color, x: Dp = LINE_X): Modifier = drawBehind {
+    drawCircle(color, radius = 4.dp.toPx(), center = Offset(lineX(x.toPx(), size.width, layoutDirection), size.height / 2))
 }
 
 /** The line's x from the start edge, mirrored right to left. */

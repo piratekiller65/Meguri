@@ -342,7 +342,7 @@
     <string name="settings_collections_sub">None yet</string>
     <string name="photo_kind_label">Type</string>
     <string name="profile_today">today</string>
-    <string name="profile_open_map">Where you collected</string>
+    <string name="profile_open_map">Open map</string>
     <string name="profile_collections">Collections</string>
     <string name="map_title_collected">Where you collected</string>
     <plurals name="profile_finds">
