@@ -232,7 +232,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 Button(
                     onClick = {
                         if (tripOn) TripModeService.stop(context)
-                        else if (!startTrip(context, alerts)) tripPerms.launch(foregroundAlertPermissions())
+                        else if (!startTrip(context, alerts, askFirst = true)) tripPerms.launch(foregroundAlertPermissions())
                         tick++
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp),

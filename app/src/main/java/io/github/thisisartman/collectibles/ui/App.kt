@@ -218,7 +218,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 AlertNotifierCancel.cancel(context, r.itemId)
                 vm.logFromAlert(r.itemId, japanese, r.fix) { nav.openItem(r.itemId) }
             }
-            AppRequest.StartTrip -> if (!startTrip(context, alertsVm)) tripPerms.launch(foregroundAlertPermissions())
+            AppRequest.StartTrip -> if (!startTrip(context, alertsVm, askFirst = true)) tripPerms.launch(foregroundAlertPermissions())
             is AppRequest.Share -> { vm.openShare(r.uris); nav.navigate("share") }
             is AppRequest.Attach -> vm.attachPhoto(r.itemId, r.uri) { nav.openItem(r.itemId) }
             // Take photo on the suggestion after a collect (#228): the camera, the picture as the find's place photo
