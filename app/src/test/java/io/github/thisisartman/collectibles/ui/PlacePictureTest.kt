@@ -93,6 +93,14 @@ class PlacePictureTest {
         assertEquals("stamp.jpg", Places.picture(things))
     }
 
+    @Test fun aLonePlaceShowsItsFirstStampEverywhere() {
+        // Hakkaisan as one Place: the stamp photo first, a goshuin later (the latest photo, its photoUri)
+        val place = row("ropeway", ItemType.PLACE, firstAt = 100, first = "stamp.jpg").copy(photoUri = "goshuin.jpg")
+        assertEquals("stamp.jpg", Places.picture(listOf(place)))
+        assertEquals("stamp.jpg", Places.ownPicture(place).photoUri)
+        assertEquals("stamp.jpg", Places.asPlace(place, Places.pictures(listOf(place))).photoUri)
+    }
+
     @Test fun aPlaceThingInMyBookShowsItsPlacesPicture() {
         val place = row("ropeway", ItemType.PLACE, firstAt = 200, first = "ropeway-latest.jpg")
         val goshuin = row("goshuin", ItemType.GOSHUIN, firstAt = 100, first = "goshuin.jpg")

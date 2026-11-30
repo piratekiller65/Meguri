@@ -137,6 +137,13 @@ object Places {
     fun asPlace(r: ItemRow, pictures: Map<String, String>): ItemRow =
         if (r.item.type == ItemType.PLACE) pictures[r.item.id]?.let { r.copy(photoUri = it) } ?: r else r
 
+    /**
+     * A Place-type thing on its own page (tile, card, the photo marked as the cover for now): its own place picture,
+     * the first stamp or goshuin added, not the latest photo, so it matches the ring above it (#293).
+     */
+    fun ownPicture(r: ItemRow): ItemRow =
+        if (r.item.type == ItemType.PLACE) picture(listOf(r))?.let { r.copy(photoUri = it) } ?: r else r
+
     fun shortPlace(s: String): String = s.trim().split(' ', '　', '（', '(').first().trim().ifBlank { s.trim() }
 
     /** How far the nearest thing at the place is, or null without a position. */

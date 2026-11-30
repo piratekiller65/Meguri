@@ -130,7 +130,9 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             kotlinx.coroutines.flow.combine(ids.map { vm.finds(it) }) { all -> ids.zip(all.toList()).toMap() }
         }.collectAsStateWithLifecycle(emptyMap())
         // A station's stamp and its Ekitag share one set of photos, as on the station page
-        val sections = remember(place.things, rows) { photoSections(place.things, rows) }
+        // A Place shows its own place picture on its tile, card and photos, as on the ring above (#293)
+        val shown = remember(place.things) { place.things.map { Places.ownPicture(it) } }
+        val sections = remember(shown, rows) { photoSections(shown, rows) }
         val photo = LocalPhoto.current
         val context = LocalContext.current
         val ekitagLabel = stringResource(R.string.type_ekitag)
@@ -211,7 +213,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             }
             item {
                 ThingsAndCard(
-                    place.things, open, onToggle = { t -> open = if (open == t) null else t }, vm, findsById,
+                    shown, open, onToggle = { t -> open = if (open == t) null else t }, vm, findsById,
                     // Your own thing removed: the page closes when it was the only one, else its card does
                     onRemoved = { t -> if (place.things.size == 1) onBack() else if (open == t) open = null },
                 )
