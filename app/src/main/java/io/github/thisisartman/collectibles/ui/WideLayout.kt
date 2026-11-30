@@ -107,9 +107,43 @@ object WideLayout {
         listOfNotNull(SheetStop.STOWED.takeIf { canStow }?.let { it to peekPx }, SheetStop.HALF to halfPx, SheetStop.FULL to fullPx)
             .minBy { abs(it.second - heightPx) }.first
 
+    /**
+     * What Back does on a tablet's Nearby, one step at a time (#151, #288): close a pin's card, leave the place back
+     * to the list, clear the search, lower a full sheet to half; null leaves it to the app (the onboarding has its own).
+     */
+    fun backStep(pinOpen: Boolean, placeOpen: Boolean, searching: Boolean, full: Boolean, inOnboarding: Boolean): WideBack? = when {
+        inOnboarding -> null
+        pinOpen -> WideBack.PIN
+        placeOpen -> WideBack.PLACE
+        searching -> WideBack.SEARCH
+        full -> WideBack.LOWER
+        else -> null
+    }
+
+    /** The sheet's height while a place shows in it (#151, option A): at least half; a full sheet stays full. */
+    fun placeStop(current: SheetStop): SheetStop = if (current == SheetStop.FULL) SheetStop.FULL else SheetStop.HALF
+
+    /**
+     * The camera centre that shows [lat], [lng] at [dxDp], [dyDp] from the map's middle (right and down positive), at
+     * [zoom]: so a place can sit in the middle of what the sheet leaves uncovered. Web Mercator, with MapLibre's 512 dp
+     * world at zoom 0.
+     */
+    fun shiftedCentre(lat: Double, lng: Double, zoom: Double, dxDp: Double, dyDp: Double): Pair<Double, Double> {
+        val world = 512.0 * Math.pow(2.0, zoom)
+        val x = (lng + 180.0) / 360.0 * world - dxDp
+        val s = Math.sin(Math.toRadians(lat.coerceIn(-85.0, 85.0)))
+        val y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - dyDp
+        val cLng = x / world * 360.0 - 180.0
+        val cLat = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y / world))))
+        return cLat to cLng
+    }
+
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
 }
+
+/** One step of Back on a tablet's Nearby ([WideLayout.backStep]). */
+enum class WideBack { PIN, PLACE, SEARCH, LOWER }
 
 /** Width of each bottom-corner island column, and the side sheet's width (from the approved mockup). */
 val CORNER_W = WideLayout.CORNER_W_DP.dp
@@ -336,6 +370,13 @@ fun BoxScope.WideLocationButton(wide: Wide, hand: Hand, onClick: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.primary,
     ) { Icon(painterResource(R.drawable.ic_my_location), contentDescription = stringResource(R.string.nearby_recenter)) }
 }
+
+/**
+ * The map's side covered by the sheet in landscape (the sheet and the island beside it), for framing and centring
+ * beside it; none upright, or with the sheet pulled down to its handle.
+ */
+fun wideMapSideInset(wide: Wide, stop: SheetStop): Dp =
+    if (wide.portrait || stop == SheetStop.STOWED) 0.dp else CORNER_W + PANEL_W
 
 /** The map's lower part covered by the sheet upright (none beside it in landscape), for framing pins above it. */
 fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {

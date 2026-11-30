@@ -154,6 +154,8 @@ fun MapScreen(vm: MainViewModel, nav: NavHostController, section: MapSection, ki
 fun PinPopup(
     row: ItemRow, at: androidx.compose.ui.geometry.Offset?, vm: MainViewModel, nav: NavHostController,
     here: Pair<Double, Double>?, topLimit: androidx.compose.ui.unit.Dp, onCollected: () -> Unit,
+    // A tablet's Nearby opens the place in its sheet instead (#151)
+    onOpen: () -> Unit = { nav.openItem(row.item.id) },
 ) {
     val context = LocalContext.current
     val ja = isJapanese()
@@ -192,7 +194,7 @@ fun PinPopup(
         ) {
             Row(Modifier.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f, fill = false).heightIn(min = 48.dp).clickable { nav.openItem(row.item.id) },
+                    Modifier.weight(1f, fill = false).heightIn(min = 48.dp).clickable { onOpen() },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ItemTypeIcon(row.item, PIN_ICON)

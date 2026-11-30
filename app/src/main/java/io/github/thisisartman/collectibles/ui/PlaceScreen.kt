@@ -92,7 +92,7 @@ import io.github.thisisartman.collectibles.data.PhotoKind
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> Unit) {
+fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> Unit, inSheet: Boolean = false) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val here by vm.here.collectAsStateWithLifecycle()
@@ -107,20 +107,28 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
     val place = remember(rows, id, open, known) { Places.placeOf(rows, listOfNotNull(open, id) + known) }
     LaunchedEffect(place) { place?.let { p -> known = p.things.map { it.item.id } } }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
+        // The first place page: the tiles, Collect and Cover directions (#224)
+        val tipped: @Composable (@Composable () -> Unit) -> Unit = { title ->
+            FirstTip(
+                TipId.PLACE,
+                listOf(
+                    TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
+                    TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
+                    TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
+                ),
+                enabled = place != null,
+            ) { title() }
+        }
+        // In the tablet's Nearby sheet (#151, option A): a compact row with Back and the place's name, under the
+        // sheet's handle; on the phone the page's own top bar
+        if (inSheet) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
+            Box(Modifier.weight(1f)) {
+                tipped { Text(place?.let { Places.name(it, ja) } ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        } else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = {
-                // The first place page: the tiles, Collect and Cover directions (#224)
-                FirstTip(
-                    TipId.PLACE,
-                    listOf(
-                        TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
-                        TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
-                        TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
-                    ),
-                    enabled = place != null,
-                ) { Text(place?.let { stringResource(it.kind.one()) } ?: "") }
-            },
+            title = { tipped { Text(place?.let { stringResource(it.kind.one()) } ?: "") } },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
         )
         if (place == null) return@Column

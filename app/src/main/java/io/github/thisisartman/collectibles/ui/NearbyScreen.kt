@@ -1,6 +1,7 @@
 package io.github.thisisartman.collectibles.ui
 
 import androidx.compose.ui.text.withStyle
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import kotlinx.coroutines.launch
@@ -125,6 +126,13 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     val wide = rememberWideLayout()
     val hand = Handedness.hand(ctx)
     var wideStop by rememberSaveable { mutableStateOf(SheetStop.HALF) }
+    // Tablets (#151, option A): a place opens in the sheet over the list, which stays as it was underneath (scroll,
+    // tabs, search). Its thing and open card are saved, so a turn of the tablet keeps it open; Back returns the sheet
+    // to the height it had before
+    var placeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var placeOpenArg by rememberSaveable { mutableStateOf<String?>(null) }
+    var stopBefore by rememberSaveable { mutableStateOf(SheetStop.HALF) }
+    fun leavePlace() { placeId = null; placeOpenArg = null; wideStop = stopBefore }
     // Distances follow you while Nearby is on screen, not only on return to the app (finding 41); restarts once
     // location is allowed
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -157,8 +165,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     androidx.compose.runtime.LaunchedEffect(focusSearch) {
         if (focusSearch > searchDone) {
             searchDone = focusSearch
-            // Tablets: Nearby brings a sheet pulled down to its handle back up first (owner, 2026-11-30)
+            // Tablets: Nearby brings a sheet pulled down to its handle back up first (owner, 2026-11-30), and leaves a
+            // place open in the sheet for the list, whose search bar it was covering
             if (wide != null && wideStop == SheetStop.STOWED) { wideStop = SheetStop.HALF; return@LaunchedEffect }
+            if (wide != null && placeId != null) { leavePlace(); return@LaunchedEffect }
             kotlinx.coroutines.delay(250); runCatching { focusRequester.requestFocus() }
         }
     }
@@ -264,14 +274,36 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     androidx.activity.compose.BackHandler(
         enabled = wide == null && !inOnboarding && sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
     ) { sheetScope.launch { runCatching { sheet.bottomSheetState.partialExpand() } } }
-    // The same on a tablet: Back lowers a full sheet to half
-    androidx.activity.compose.BackHandler(enabled = wide != null && !inOnboarding && wideStop == SheetStop.FULL) { wideStop = SheetStop.HALF }
     // Back closes a tapped pin's card first (seen on the Poco, 2026-11-09: Back left the app with the card open)
-    androidx.activity.compose.BackHandler(enabled = picked != null) { picked = null }
+    androidx.activity.compose.BackHandler(enabled = wide == null && picked != null) { picked = null }
     // Back clears a search before it leaves the app (S23 run, 2026-11-09: Back with "urasa" in the bar left Meguri)
     // Back leaves the search, empty or not: tapping Nearby again focuses an empty search, which hides the sheet; Back
     // only closed the keyboard, the next Back closed Meguri (owner, 2026-11-29)
-    androidx.activity.compose.BackHandler(enabled = picked == null && (searching || searchFocused)) { query = ""; listOpen = false; focus.clearFocus() }
+    val clearSearch = { query = ""; listOpen = false; focus.clearFocus() }
+    androidx.activity.compose.BackHandler(enabled = wide == null && picked == null && (searching || searchFocused)) { clearSearch() }
+    // Tablets (#151, #288): one step at a time, in WideLayout.backStep's order: the pin's card, the place in the
+    // sheet, the search, then a full sheet down to half
+    val wideBack = if (wide == null) null else WideLayout.backStep(
+        pinOpen = picked != null, placeOpen = placeId != null, searching = searching || searchFocused,
+        full = wideStop == SheetStop.FULL, inOnboarding = inOnboarding,
+    )
+    androidx.activity.compose.BackHandler(enabled = wideBack != null) {
+        when (wideBack) {
+            WideBack.PIN -> picked = null
+            WideBack.PLACE -> leavePlace()
+            WideBack.SEARCH -> clearSearch()
+            WideBack.LOWER -> wideStop = SheetStop.HALF
+            null -> {}
+        }
+    }
+    // Tablets (#151, option A): a place opens in the sheet, replacing the list, and the map moves to it; at least
+    // half height (a full sheet stays full). Phones open the place page, as before
+    fun openHere(id: String, open: String?) {
+        if (placeId == null) stopBefore = wideStop
+        picked = null; focus.clearFocus(); listOpen = false
+        placeId = id; placeOpenArg = open
+        wideStop = WideLayout.placeStop(wideStop)
+    }
     // Back steps through the onboarding (seen on the emulator: it left the app mid-picker and the picks were lost)
     androidx.activity.compose.BackHandler(enabled = inOnboarding && onboarding.step != OnboardingStep.START) {
         when (onboarding.step) {
@@ -562,7 +594,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                                     RoundTile(
                                         r, tile, r.item.tileLabel(ja),
                                         if (r.noneHere) stringResource(noneHereLabel(r.item.type)) else distanceText(distTo(r)),
-                                        onOpen = { tick(); nav.openItem(r.item.id) },
+                                        onOpen = { tick(); if (wide != null) openHere(r.item.id, r.item.id) else nav.openItem(r.item.id) },
                                         ekitag = if (r.item.type == ItemType.EKI_STAMP) ekitags[stationKey(r)] else null,
                                         onCollect = quickCollect,
                                     )
@@ -594,7 +626,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                                         p, tile, Places.name(p, ja),
                                         if (p.noneHere) stringResource(noneHereLabel(p.anchor.item.type)) else distanceText(placeDist(p)),
                                         // One page per place, with the first thing still to get open (owner, 2026-11-26)
-                                        onOpen = { tick(); nav.openPlace(p.id, open = Places.toOpen(p)) },
+                                        onOpen = { tick(); if (wide != null) openHere(p.id, Places.toOpen(p)) else nav.openPlace(p.id, open = Places.toOpen(p)) },
                                         onCollect = quickCollect,
                                     )
                                 }
@@ -609,7 +641,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                             RoundTile(
                                 r, tile, r.item.tileLabel(ja),
                                 if (r.noneHere) stringResource(noneHereLabel(r.item.type)) else distanceText(distTo(r)),
-                                onOpen = { tick(); nav.openItem(r.item.id) },
+                                onOpen = { tick(); if (wide != null) openHere(r.item.id, r.item.id) else nav.openItem(r.item.id) },
                                 ekitag = if (r.item.type == ItemType.EKI_STAMP) ekitags[stationKey(r)] else null,
                                 onCollect = quickCollect,
                             )
@@ -621,6 +653,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     }
     var recenter by remember { mutableIntStateOf(0) }
     var pinAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    // Where the place open in a tablet's sheet is, for the map to move to (null on phones)
+    val placeAt = if (wide == null) null else (placeOpenArg ?: placeId)?.let { pid ->
+        rows.firstOrNull { it.item.id == pid }?.item?.let { i -> i.lat?.let { lat -> i.lng?.let { lat to it } } }
+    }
     // [inset]: how much of the map's lower part the sheet covers, so fits keep pins above it
     val mapView: @Composable (Dp) -> Unit = { inset ->
         MeguriMap(
@@ -639,6 +675,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             highlight = if (noCatalogue) prefectures.filter { it.ja in onboarding.chosen } else emptyList(),
             // The sheet always covers the map's lower part, so every fit keeps pins above it (Poco, 2026-11-08)
             bottomInset = inset,
+            // Tablets (#151): beside the sheet in landscape, and on the place open in it
+            sideInset = wide?.let { wideMapSideInset(it, wideStop) } ?: 0.dp,
+            sideLeft = wide != null && WideLayout.sheetOnLeft(hand),
+            focusOn = placeAt,
         )
     }
     val searchBox: @Composable (Modifier) -> Unit = { m ->
@@ -696,7 +736,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                         items(shown.take(8), key = { "s-" + it.item.id }) { r ->
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 60.dp)
-                                    .clickable { focus.clearFocus(); listOpen = false; nav.openItem(r.item.id) }
+                                    .clickable { focus.clearFocus(); listOpen = false; if (wide != null) openHere(r.item.id, r.item.id) else nav.openItem(r.item.id) }
                                     .padding(horizontal = 16.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -775,7 +815,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         // A tapped pin: what it is, with Details and Directions (#52)
         // Grows out of the tapped pin and stays on it (#76); below the search bar
         pickedRow?.let { r ->
-            PinPopup(r, pinAt, vm, nav, here.fix?.let { it.lat to it.lng }, topLimit = 120.dp, onCollected = { picked = null })
+            if (wide != null) PinPopup(
+                r, pinAt, vm, nav, here.fix?.let { it.lat to it.lng }, topLimit = 120.dp, onCollected = { picked = null },
+                onOpen = { openHere(r.item.id, r.item.id) },
+            ) else PinPopup(r, pinAt, vm, nav, here.fix?.let { it.lat to it.lng }, topLimit = 120.dp, onCollected = { picked = null })
         }
     }
     if (wide == null) BottomSheetScaffold(
@@ -806,9 +849,32 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         // hand's side) or between them (upright), with search at its top as in the mockup
         Box(Modifier.fillMaxSize()) {
             mapView(wideMapInset(wide, wideStop, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp))
-            WideNearbySheet(wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding) {
-                searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth())
-                sheetBody()
+            // Not pulled down to its handle while a place shows: that would drop the place's open card
+            WideNearbySheet(wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding && placeId == null) {
+                val shownPlace = placeId
+                // The list stays composed under an open place, so Back finds it as it was (scroll, tabs, search);
+                // hidden and silent meanwhile. A place fills the sheet, upright too
+                Box(if (shownPlace != null) Modifier.fillMaxSize() else Modifier) {
+                    Column(if (shownPlace != null) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) {
+                        searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth())
+                        sheetBody()
+                    }
+                    // The place page itself, its back arrow and the place's name in place of its top bar; an opaque
+                    // surface, so taps never reach the list under it
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = shownPlace?.let { it to placeOpenArg },
+                        transitionSpec = { androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut() },
+                        modifier = Modifier.matchParentSize(),
+                        label = "place",
+                    ) { shown ->
+                        if (shown != null) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                            // A new place starts afresh: its open card and known things belong to the one before
+                            androidx.compose.runtime.key(shown) {
+                                PlaceScreen(vm, shown.first, shown.second, onBack = { leavePlace() }, inSheet = true)
+                            }
+                        }
+                    }
+                }
             }
             if (here.fix != null) WideLocationButton(wide, hand, onClick = { recenter++ })
             pinCard()

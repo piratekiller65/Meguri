@@ -85,6 +85,12 @@ fun MeguriMap(
     // Prefectures shaded on the map (the onboarding's region step, #81); the camera fits them above [bottomInset]
     highlight: List<io.github.thisisartman.collectibles.data.Prefecture> = emptyList(),
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    // A tablet's side sheet in landscape (#151): how much of the map's left ([sideLeft]) or right side it covers, so
+    // fits and centring keep to the rest. None on phones
+    sideInset: androidx.compose.ui.unit.Dp = 0.dp,
+    sideLeft: Boolean = false,
+    // A place opened in the tablet's sheet (#151): the camera moves to it, in the middle of the map left uncovered
+    focusOn: Pair<Double, Double>? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -373,6 +379,17 @@ fun MeguriMap(
     }
     val hasHere = here != null
     val fitInsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { bottomInset.roundToPx() }
+    // The side sheet's cover on each side, added to every fit's padding (0 on phones)
+    val sidePx = with(androidx.compose.ui.platform.LocalDensity.current) { sideInset.roundToPx() }
+    val leftPx = if (sideLeft) sidePx else 0
+    val rightPx = if (sideLeft) 0 else sidePx
+    // Where the camera centres to show [t] mid-way across the uncovered part (and [upDp] higher); [t] itself with no sheet
+    fun centred(t: LatLng, zoom: Double, upDp: Double = 0.0): LatLng {
+        val dx = sideInset.value.toDouble() / 2 * (if (sideLeft) 1 else -1)
+        if (dx == 0.0 && upDp == 0.0) return t
+        val (lat, lng) = WideLayout.shiftedCentre(t.latitude, t.longitude, zoom, dx, -upDp)
+        return LatLng(lat, lng)
+    }
     // Framed on you alone because the pins had not loaded yet: frame again once they arrive, unless you moved the map
     var framedWithoutPins by remember { mutableStateOf(false) }
     var userMoved by remember { mutableStateOf(false) }
@@ -406,8 +423,8 @@ fun MeguriMap(
         // lower part, so the frame sits above it (Poco 2026-11-08: opened at street level with nothing in view)
         val d = context.resources.displayMetrics.density
         val update = if (focus.size >= 2) CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(),
-            (40 * d).toInt(), (140 * d).toInt(), (40 * d).toInt(), fitInsetPx + (40 * d).toInt())
-        else CameraUpdateFactory.newLatLngZoom(LatLng(h.first, h.second), 14.0)
+            leftPx + (40 * d).toInt(), (140 * d).toInt(), rightPx + (40 * d).toInt(), fitInsetPx + (40 * d).toInt())
+        else CameraUpdateFactory.newLatLngZoom(centred(LatLng(h.first, h.second), 14.0), 14.0)
         m.animateCamera(update, 1400)
     }
     LaunchedEffect(style, pins, here, route) {
@@ -440,9 +457,10 @@ fun MeguriMap(
             placedAt = here
             val focus = framing(pins, here, fitAllPins)
             if (focus.size >= 2) {
-                m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(), 80))
+                val b = LatLngBounds.Builder().includes(focus).build()
+                m.moveCamera(if (sidePx == 0) CameraUpdateFactory.newLatLngBounds(b, 80) else CameraUpdateFactory.newLatLngBounds(b, 80 + leftPx, 80, 80 + rightPx, 80))
             } else {
-                m.cameraPosition = CameraPosition.Builder().target(focus.first()).zoom(13.0).build()
+                m.cameraPosition = CameraPosition.Builder().target(centred(focus.first(), 13.0)).zoom(13.0).build()
             }
         }
     }
@@ -464,7 +482,7 @@ fun MeguriMap(
             // Framed by each prefecture's main outline: Tokyo's islands reach 24.7°N and would frame most of Japan
             val pts = highlight.flatMap { it.mainRing() }.map { (x, y) -> LatLng(y, x) }
             val bounds = if (pts.size >= 2) LatLngBounds.Builder().includes(pts).build() else JAPAN
-            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 40, 140, 40, insetPx + 40), 600)
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, leftPx + 40, 140, rightPx + 40, insetPx + 40), 600)
         }
     }
     LaunchedEffect(fitTick) {
@@ -477,16 +495,25 @@ fun MeguriMap(
                 val d = context.resources.displayMetrics.density
                 // Above whatever covers the map's lower part (the onboarding picker's sheet, #81)
                 m.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pts).build(),
-                    (40 * d).toInt(), (130 * d).toInt(), (40 * d).toInt(), maxOf((60 * d).toInt(), insetPx + (40 * d).toInt())), 700)
+                    leftPx + (40 * d).toInt(), (130 * d).toInt(), rightPx + (40 * d).toInt(), maxOf((60 * d).toInt(), insetPx + (40 * d).toInt())), 700)
             }
-            pts.size == 1 -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(pts.first(), 15.0), 700)
+            pts.size == 1 -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(centred(pts.first(), 15.0), 15.0), 700)
         }
     }
     LaunchedEffect(recenter) {
         if (recenter == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val h = here ?: return@LaunchedEffect
-        m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(h.first, h.second), 15.0), 600)
+        m.animateCamera(CameraUpdateFactory.newLatLngZoom(centred(LatLng(h.first, h.second), 15.0), 15.0), 600)
+    }
+    // A place opened in the tablet's sheet: to it, at street level or closer, mid-way across the uncovered map (above
+    // the sheet upright). Waits for the style, so a place open across a turn of the tablet is shown again
+    LaunchedEffect(focusOn, style) {
+        val f = focusOn ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        if (style == null) return@LaunchedEffect
+        val zoom = maxOf(m.cameraPosition.zoom, 15.0)
+        m.animateCamera(CameraUpdateFactory.newLatLngZoom(centred(LatLng(f.first, f.second), zoom, upDp = bottomInset.value / 2.0), zoom), 600)
     }
     androidx.compose.foundation.layout.Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
