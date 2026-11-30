@@ -239,7 +239,7 @@ Top to bottom:
 #### Tablets
 
 On a tablet Nearby's list is a sheet beside the corner islands, not under them (`ui/WideLayout.kt`, `WideNearbySheet`).
-- Landscape: a 420 dp sheet next to the island on your hand's side (Settings › Appearance › Handedness; right by default). "My location" sits next to the other island.
+- Landscape: a 420 dp sheet next to the island on your hand's side (Settings › Appearance › Interface alignment; right by default). "My location" sits next to the other island.
 - Portrait: the sheet spans between the two islands and is only as tall as its content. "My location" sits above the island on your hand's side.
 - Drag the handle to move the sheet between its handle only, half, and full height. Tap "Nearby" to bring a stowed sheet back; hold "Nearby" to open it full.
 - Back lowers a full sheet to half, after closing a pin's card and clearing the search.
@@ -789,7 +789,7 @@ Title "Settings". Six rows, each with a round icon badge, a bold name, a grey li
 
 | Row | Grey line |
 |---|---|
-| "Appearance" | "Theme, colours, Nearby, language" ("handedness" too on a tablet) |
+| "Appearance" | "Theme, colours, Nearby, language" ("alignment" too on a tablet) |
 | "Alerts" | "Alert type, distance, update frequency, categories, bedtime mode" |
 | "Notifications" | "Alerts, suggestions, backups, updates" |
 | "Data & backup" | "Custom types, photos, backup, restore"; when the weekly backup failed, the failure instead, as it needs doing something |
@@ -810,7 +810,7 @@ Tap a row to open its page.
   - Android 13 and later: switches the app's language at once (`ui/AppLanguage.kt:22-26`).
   - Android 10 to 12: opens the phone's language settings, with the note "On this Android version the language is set in your phone's settings. Tapping opens them."
 
-- "Handedness" (tablets only): "Left-handed", "Right-handed" (default). Puts Nearby's sheet on that side; My location moves to the other side in landscape, and above your hand's island in portrait (`ui/WideLayout.kt`).
+- "Interface alignment" (tablets only): "Left", "Right" (default), with the line "Which side of the screen Nearby's list sits on. Pick the side your hand holds the tablet from; My location moves to the other side." Puts Nearby's sheet on that side; My location moves to the other side in landscape, and above your hand's island in portrait (`ui/WideLayout.kt`).
 
 Each choice is one tap and is saved at once (section 5.1).
 

@@ -832,13 +832,15 @@ fun MoreScreen(
                     stringResource(R.string.look_switch_names), stringResource(R.string.look_switch_names_sub),
                     NearbyPrefs.namesOnSwitch(context),
                 ) { NearbyPrefs.setNamesOnSwitch(context, it) }
-                // Tablets only (#151): the hand that holds the controls; Nearby's list and My location follow it
+                // Tablets only (#151): Interface alignment (owner, 2026-12-01, for "Handedness"), the side Nearby's list
+                // sits on; My location follows it. A line under it says what it does
                 if (rememberWideLayout() != null) {
                     SectionTitle(stringResource(R.string.look_hand))
                     val hand = Handedness.hand(context)
                     Choice(listOf(stringResource(R.string.look_hand_left), stringResource(R.string.look_hand_right)), if (hand == Hand.LEFT) 0 else 1) {
                         Handedness.set(context, if (it == 0) Hand.LEFT else Hand.RIGHT)
                     }
+                    Note(stringResource(R.string.look_hand_sub))
                 }
                 SectionTitle(stringResource(R.string.more_language))
                 Choice(listOf(stringResource(R.string.more_english), stringResource(R.string.more_japanese)), if (ja) 1 else 0) {
