@@ -258,7 +258,9 @@ fun TripReportScreen(
         list = {
             WideSheetTitle(stringResource(R.string.trip_report), onBack = onBack)
             when {
-                days.isEmpty() -> None()
+                // Nothing yet: upright the note sits in the sheet; sideways it goes in the middle of the right pane, so half
+                // the sheet is not left blank (layout pass, 2026-12-01)
+                days.isEmpty() -> if (wide.portrait) None()
                 wide.portrait -> { DayChips(); Report(fill = false) }
                 else -> LazyColumn(Modifier.weight(1f)) {
                     items(days, key = { it.first }) { (d, n) ->
@@ -277,7 +279,10 @@ fun TripReportScreen(
                 }
             }
         },
-        page = { if (days.isNotEmpty()) Report(fill = true) },
+        page = {
+            if (days.isNotEmpty()) Report(fill = true)
+            else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { None() }
+        },
     )
 }
 
