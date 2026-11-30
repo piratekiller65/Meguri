@@ -406,6 +406,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     onScan = { showLog = false; scanTrigger++ },
                     // No Search here any more (#223): the search bar on Nearby does it, and Nearby tapped again
                     onAdd = { showLog = false; nav.navigate("new") },
+                    onTrip = { showLog = false; nav.navigate("trip") { popUpTo(NEARBY); launchSingleTop = true } },
                 )
             }
         }

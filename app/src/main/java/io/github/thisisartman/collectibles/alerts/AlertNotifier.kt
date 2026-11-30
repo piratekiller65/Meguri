@@ -90,10 +90,16 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
         val open = PendingIntent.getActivity(
             context, id, MainActivity.openItemIntent(context, item.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // Collect opens the item page (owner, 2026-11-07: photos are added there, so no Photo button)
-        val collect = PendingIntent.getActivity(
-            context, id + 1, MainActivity.collectIntent(context, item.id, fix), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        // Collect works from the lock screen without opening Meguri (#241, owner 2026-11-29); the Collected notification
+        // that replaces this one opens the place page on a tap, for photos
+        val collect = broadcast(AlertReceiver.ACTION_DONE, id + 1) {
+            putExtra(AlertReceiver.EXTRA_ITEM, item.id)
+            if (fix != null) {
+                putExtra(AlertReceiver.EXTRA_LAT, fix.lat); putExtra(AlertReceiver.EXTRA_LNG, fix.lng)
+                putExtra(AlertReceiver.EXTRA_TIME, fix.timeMs)
+                fix.accuracyM?.let { putExtra(AlertReceiver.EXTRA_ACC, it) }
+            }
+        }
         val dismiss = broadcast(AlertReceiver.ACTION_DISMISS, id + 3) { putExtra(AlertReceiver.EXTRA_ITEM, item.id) }
         val where = listOfNotNull(item.placeName?.takeIf { it != item.nameJa }, item.hoursText).joinToString(" · ")
         val text = if (meters < HERE_M) context.getString(R.string.alert_text_here, typeLabel(item.type))
@@ -141,10 +147,13 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
         post(id, n)
     }
 
-    /** Replaces the alert after Done: what was logged, with Undo for a while (M4). Only reached from alerts posted by builds before 0.3.0-beta.6. */
+    /** Replaces the alert after Collect (#241): what was collected, Undo for a while (M4), and a tap opens the place page. */
     fun notifyLogged(item: Item, findId: String) {
         if (!canPost()) return
         val id = notificationId(item.id)
+        val open = PendingIntent.getActivity(
+            context, id + 5, MainActivity.openItemIntent(context, item.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val undo = broadcast(AlertReceiver.ACTION_UNDO, id + 4) {
             putExtra(AlertReceiver.EXTRA_ITEM, item.id); putExtra(AlertReceiver.EXTRA_FIND, findId)
         }
@@ -154,6 +163,8 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setSilent(true)
             .setTimeoutAfter(UNDO_WINDOW_MS)
+            .setContentIntent(open)
+            .setAutoCancel(true)
             .addAction(0, context.getString(R.string.undo), undo)
             .build()
         post(id, n)

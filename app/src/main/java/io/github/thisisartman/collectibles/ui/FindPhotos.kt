@@ -293,11 +293,12 @@ fun PhotoSourceDialog(title: String, onCamera: () -> Unit, onGallery: () -> Unit
 
 /**
  * The Photo button's menu (owner, 2026-11-07): a vertical list of the kinds for this type; picking one asks camera
- * or gallery. [anchor] is the button that opens it.
+ * or gallery. [onCamera], when given, puts a camera button on each row that opens the camera for that kind
+ * straight away (#240): tile, Add photo, camera, three taps instead of four.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPick: (String) -> Unit, onCamera: ((String) -> Unit)? = null) {
     // A Material bottom sheet with a list, not a floating menu (owner, 2026-11-07)
     if (!expanded) return
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -310,6 +311,21 @@ fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPi
             androidx.compose.material3.ListItem(
                 headlineContent = { Text(stringResource(kindLabel(type, k))) },
                 leadingContent = { KindAddIcon(type, k) },
+                trailingContent = onCamera?.let { cam ->
+                    {
+                        val label = stringResource(kindLabel(type, k))
+                        androidx.compose.material3.FilledTonalIconButton(
+                            onClick = { onDismiss(); cam(k) },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_add_photo),
+                                contentDescription = stringResource(R.string.photo_take) + ": " + label,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                },
                 modifier = Modifier.clickable { onDismiss(); onPick(k) }.padding(horizontal = 8.dp),
                 colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )

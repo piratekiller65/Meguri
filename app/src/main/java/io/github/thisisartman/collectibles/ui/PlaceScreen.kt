@@ -246,7 +246,10 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             onAddPhoto = { open = barThing.item.id; addFor = barThing.item.id; kindMenu = true },
             onCollect = { open = barThing.item.id },
             kindMenuContent = {
-                sectionOf(addFor)?.let { s -> PhotoKindMenu(s.main.item.type, kindMenu, onDismiss = { kindMenu = false }, onPick = { menuKind = it }) }
+                sectionOf(addFor)?.let { s -> PhotoKindMenu(
+                    s.main.item.type, kindMenu, onDismiss = { kindMenu = false }, onPick = { menuKind = it },
+                    onCamera = { k -> actionsFor(s).takePhoto(k) },
+                ) }
             },
             vm = vm,
         )
