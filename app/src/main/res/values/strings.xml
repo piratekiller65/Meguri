@@ -307,7 +307,7 @@
     <string name="trip_get_off_next">Get off next: %1$s, %2$s</string>
     <string name="trip_clear">Clear the plan</string>
     <string name="trip_report">Trip report</string>
-    <string name="trip_report_none">Nothing collected yet. Each find keeps the day it was logged.</string>
+    <string name="trip_report_none">Nothing collected yet. Each find keeps the day it was collected.</string>
     <string name="trip_report_share_image">Share image</string>
     <string name="trip_report_share_csv">Share CSV</string>
     <string name="trip_report_more">+%1$d more</string>
@@ -446,7 +446,7 @@
     <plurals name="kind_prefectures"><item quantity="one">%d prefecture</item><item quantity="other">%d prefectures</item></plurals>
     <string name="kind_next">Next: %s</string>
     <string name="timeline_title">Timeline</string>
-    <string name="timeline_empty">Nothing collected yet. Each find keeps the day it was logged.</string>
+    <string name="timeline_empty">Nothing collected yet. Each find keeps the day it was collected.</string>
     <string name="filter_to_get">Not collected</string>
     <string name="filter_have">Collected</string>
     <string name="photo_hint_setting">Photo suggestions</string>

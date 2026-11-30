@@ -26,6 +26,13 @@ object TripReport {
         times.groupingBy { dayStart(it, tz) }.eachCount().toList().sortedByDescending { it.first }
 
     /**
+     * The day the report shows: [picked] while it still has finds, else the newest of [days] (#279). A Timeline day
+     * whose finds were all removed opened a blank page with no chip selected.
+     */
+    fun shownDay(picked: Long?, days: List<Pair<Long, Int>>): Long? =
+        picked?.takeIf { p -> days.any { it.first == p } } ?: days.firstOrNull()?.first
+
+    /**
      * Whether a find's time of day is real. "Already went" marks a past trip by its day only (stored at noon), so its
      * time is not shown (review 2026-11-07: every such find read "12:00").
      */

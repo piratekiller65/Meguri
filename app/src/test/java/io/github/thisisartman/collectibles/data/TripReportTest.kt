@@ -43,4 +43,14 @@ class TripReportTest {
         val k = TripReport.byKind(listOf(row("1", nov7, qty = 2), row("2", nov7), row("3", nov7, ItemType.CUSTOM, collection = "Museum stamps")))
         assertEquals(listOf("MANHOLE_CARD" to 3, "Museum stamps" to 1), k)
     }
+
+    // #279: a Timeline day whose finds were all removed opened a blank report with no chip selected
+    @Test fun aDayWithNoFindsLeftFallsBackToTheNewest() {
+        val nov8 = nov7 + 86_400_000L
+        val days = listOf(nov8 to 2, nov7 to 1)
+        assertEquals(nov7, TripReport.shownDay(nov7, days))
+        assertEquals(nov8, TripReport.shownDay(nov7 - 86_400_000L, days))
+        assertEquals(nov8, TripReport.shownDay(null, days))
+        assertEquals(null, TripReport.shownDay(nov7, emptyList()))
+    }
 }

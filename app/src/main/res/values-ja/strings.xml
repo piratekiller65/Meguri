@@ -307,7 +307,7 @@
     <string name="trip_get_off_next">次に降りる駅：%1$s・%2$s</string>
     <string name="trip_clear">計画を消す</string>
     <string name="trip_report">トリップレポート</string>
-    <string name="trip_report_none">まだ記録がありません。記録はそれぞれ記録した日に残ります。</string>
+    <string name="trip_report_none">まだ集めたものがありません。集めたものはそれぞれ集めた日に残ります。</string>
     <string name="trip_report_share_image">画像を共有</string>
     <string name="trip_report_share_csv">CSVを共有</string>
     <string name="trip_report_more">ほか%1$d件</string>
@@ -441,7 +441,7 @@
     <plurals name="kind_prefectures"><item quantity="other">%d 都道府県</item></plurals>
     <string name="kind_next">次：%s</string>
     <string name="timeline_title">タイムライン</string>
-    <string name="timeline_empty">まだ記録がありません。記録はそれぞれ記録した日に残ります。</string>
+    <string name="timeline_empty">まだ集めたものがありません。集めたものはそれぞれ集めた日に残ります。</string>
     <string name="filter_to_get">未取得</string>
     <string name="filter_have">取得済み</string>
     <string name="photo_hint_setting">写真の提案</string>
