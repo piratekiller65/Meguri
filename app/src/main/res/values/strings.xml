@@ -199,7 +199,7 @@
     <string name="welcome_catalogue">A catalogue lists what there is to collect and where. Start with the Niigata one, which comes with the app, or load your own CSV file.</string>
     <string name="welcome_load_bundled">Load the Niigata catalogue</string>
     <string name="welcome_load_file">Load a CSV file</string>
-    <string name="welcome_other_ways">Moving from another phone? More, Restore from a backup. Anything not in a catalogue can still be logged with +.</string>
+    <string name="welcome_other_ways">Moving from another phone? Settings › Backup and data › Restore from a backup. Anything not in a catalogue can still be logged with +.</string>
 
     <!-- Colour setting (#57, Legion) -->
     <string name="look_device_colours_sub">Use your phone\'s wallpaper colours instead of Meguri\'s own. The colours for each category stay the same.</string>

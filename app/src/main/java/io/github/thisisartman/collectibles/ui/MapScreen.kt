@@ -104,6 +104,8 @@ fun MapScreen(vm: MainViewModel, nav: NavHostController, section: MapSection, ki
     val pins = remember(shown) { shown.mapNotNull { it.toPin() } }
     val tick = rememberTick()
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    // Back closes a pin's card before it leaves the map, as on Nearby's map (review B2, 2026-11-29)
+    androidx.activity.compose.BackHandler(enabled = picked != null) { picked = null }
     val row = shown.firstOrNull { it.item.id == picked }
 
     var pinAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }

@@ -249,14 +249,24 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     val peek = if (dropdownShown && !inOnboarding) 0.dp else if (inOnboarding) onbPeek.coerceAtMost(onbMax) else restingEased
     // The picker (#81 O3) opens expanded; pulled down, the map shows what it lists and frames it (idle while covered)
     val picking = onboarding.step == OnboardingStep.HAVE
+    // Back lowers a full-screen sheet before it leaves the app (review B1, 2026-11-29: the #248 pattern). Composed
+    // first, so a tapped pin and the search below still take Back before it
+    val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(
+        enabled = !inOnboarding && sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
+    ) { sheetScope.launch { runCatching { sheet.bottomSheetState.partialExpand() } } }
     // Back closes a tapped pin's card first (seen on the Poco, 2026-11-09: Back left the app with the card open)
     androidx.activity.compose.BackHandler(enabled = picked != null) { picked = null }
     // Back clears a search before it leaves the app (S23 run, 2026-11-09: Back with "urasa" in the bar left Meguri)
-    androidx.activity.compose.BackHandler(enabled = picked == null && searching) { query = ""; listOpen = false; focus.clearFocus() }
+    // Back leaves the search, empty or not: tapping Nearby again focuses an empty search, which hides the sheet; Back
+    // only closed the keyboard, the next Back closed Meguri (owner, 2026-11-29)
+    androidx.activity.compose.BackHandler(enabled = picked == null && (searching || searchFocused)) { query = ""; listOpen = false; focus.clearFocus() }
     // Back steps through the onboarding (seen on the emulator: it left the app mid-picker and the picks were lost)
     androidx.activity.compose.BackHandler(enabled = inOnboarding && onboarding.step != OnboardingStep.START) {
         when (onboarding.step) {
             OnboardingStep.PERMISSIONS, OnboardingStep.REGIONS -> onboarding.step = OnboardingStep.START
+            // "N added to My book": Back does what its Done does (review B3, 2026-11-29)
+            OnboardingStep.FINISHED -> { onboarding.step = OnboardingStep.START; onboarding.already = false }
             else -> {} // picker, loading, finish: stay
         }
     }
