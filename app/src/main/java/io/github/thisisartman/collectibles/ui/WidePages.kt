@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,6 +63,8 @@ fun WidePanes(
     backdrop: @Composable () -> Unit,
     list: @Composable ColumnScope.() -> Unit,
     page: @Composable ColumnScope.() -> Unit,
+    /** The sheet's height as drawn, in px (Trip frames its route above an upright sheet). */
+    onSheetHeight: (Int) -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         backdrop()
@@ -72,7 +75,7 @@ fun WidePanes(
             Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
         }
         Surface(
-            place, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
+            place.onSizeChanged { onSheetHeight(it.height) }, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
             color = MaterialTheme.colorScheme.surface,
         ) {
             Column {

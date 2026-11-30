@@ -395,6 +395,18 @@ fun MeguriMap(
             CameraPosition.Builder().target(t).zoom(zoom).padding(leftPx.toDouble(), 0.0, rightPx.toDouble(), bottomPx.toDouble()).build(),
         )
     }
+    // A trip's whole line, framed clear of a tablet's sheet (#151); on a phone (no insets) the plain fit it always was
+    fun routeFit(r: List<Pair<Double, Double>>): org.maplibre.android.camera.CameraUpdate {
+        val b = LatLngBounds.Builder().includes(r.map { LatLng(it.first, it.second) }).build()
+        return if (leftPx == 0 && rightPx == 0 && fitInsetPx == 0) CameraUpdateFactory.newLatLngBounds(b, 60)
+        else CameraUpdateFactory.newLatLngBounds(b, 60 + leftPx, 60, 60 + rightPx, 60 + fitInsetPx)
+    }
+    // Upright on a tablet the plan's sheet covers the map's lower part (#151): the line is framed again above it when
+    // the sheet's height changes. Never on a phone, which has no inset
+    LaunchedEffect(fitInsetPx) {
+        val m = map ?: return@LaunchedEffect
+        if (fitInsetPx > 0 && route.size >= 2) m.moveCamera(routeFit(route))
+    }
     // Framed on you alone because the pins had not loaded yet: frame again once they arrive, unless you moved the map
     var framedWithoutPins by remember { mutableStateOf(false) }
     var userMoved by remember { mutableStateOf(false) }
@@ -452,7 +464,7 @@ fun MeguriMap(
         if (route.size >= 2 && route != fittedRoute) {
             placed = true
             fittedRoute = route
-            m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(route.map { LatLng(it.first, it.second) }).build(), 60))
+            m.moveCamera(routeFit(route))
             return@LaunchedEffect
         }
         // Place once, and again when you have moved far (over about 5 km) from where it was placed

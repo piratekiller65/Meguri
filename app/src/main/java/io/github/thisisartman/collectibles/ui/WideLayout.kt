@@ -137,12 +137,26 @@ object WideLayout {
      */
     fun paneBackInside(portrait: Boolean, pageOpen: Boolean, innerPage: Boolean): Boolean = if (portrait) pageOpen else innerPage
 
+    /**
+     * What Back does in Collection check on a tablet (#151, #288), one level at a time. Upright as on a phone: the deck
+     * back to its prefectures, the prefectures back to the categories, then leave. Sideways the deck is already beside
+     * the prefectures, so Back goes from the prefectures to the categories, then leaves.
+     */
+    fun checkBack(portrait: Boolean, categoryOpen: Boolean, prefectureOpen: Boolean): CheckBack = when {
+        portrait && prefectureOpen -> CheckBack.PREFECTURES
+        categoryOpen -> CheckBack.CATEGORIES
+        else -> CheckBack.LEAVE
+    }
+
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
 }
 
 /** One step of Back on a tablet's Nearby ([WideLayout.backStep]). */
 enum class WideBack { PIN, PLACE, SEARCH, LOWER }
+
+/** One step of Back in Collection check on a tablet ([WideLayout.checkBack]): to the prefectures, to the categories, or out. */
+enum class CheckBack { PREFECTURES, CATEGORIES, LEAVE }
 
 /** Width of each bottom-corner island column, and the side sheet's width (from the approved mockup). */
 val CORNER_W = WideLayout.CORNER_W_DP.dp

@@ -808,4 +808,5 @@
     <string name="look_hand_right">Right-handed</string>
     <string name="wide_sheet_handle">Drag handle</string>
     <string name="wide_sheet_show">Show list</string>
+    <string name="wide_check_pick">Choose a category, then a prefecture</string>
 </resources>

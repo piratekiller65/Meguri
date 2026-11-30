@@ -80,10 +80,12 @@ fun CollectionCheckScreen(
     // "Already went?" on a trip (#46, owner item 9): only the route's things, saved as got on the trip's day
     only: Set<String>? = null,
     tripDay: Boolean = false,
+    /** On a tablet (#151): what shows behind the deck's sheet (the map). */
+    backdrop: @Composable () -> Unit = {},
 ) {
     // The plain Collection check is a deck now: category, prefecture, then swipe (owner, 2026-11-09). The trip's
     // "Already went" keeps the page of tiles below, since it is one route's things on one day.
-    if (only == null && !tripDay) { CollectionCheckFlow(vm, onBack); return }
+    if (only == null && !tripDay) { CollectionCheckFlow(vm, onBack, backdrop); return }
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val lines by vm.lines.collectAsStateWithLifecycle()

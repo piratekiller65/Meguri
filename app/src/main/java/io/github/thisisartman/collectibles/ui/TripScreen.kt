@@ -151,7 +151,22 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         startTrip(context, alerts); tick++
     }
 
-    Column(Modifier.fillMaxSize()) {
+    val routePts = remember(plan) { plan?.stops.orEmpty().mapNotNull { s -> byId[s.stationId]?.item?.let { i -> i.lat?.let { la -> i.lng?.let { lo -> la to lo } } } } }
+    val routePins = remember(plan) { plan?.stops.orEmpty().flatMap { s -> s.things.mapNotNull { it.row.toPin() } } }
+    // The route on a map: on a phone above the stops, on a tablet behind the sheet (upright) or beside the plan
+    @Composable
+    fun RouteMap(modifier: Modifier, inCard: Boolean, bottomInset: androidx.compose.ui.unit.Dp) = MeguriMap(
+        pins = routePins,
+        here = here.fix?.let { it.lat to it.lng },
+        route = routePts,
+        onPinTap = { nav.openItem(it) },
+        modifier = modifier, inCard = inCard, bottomInset = bottomInset,
+    )
+
+    // The plan: ends, route choice, stops and Start trip. [showMap] puts the small map above the stops (phones);
+    // [fillList] lets the stops take the rest of the height, else an upright tablet's sheet is only as tall as the plan
+    @Composable
+    fun androidx.compose.foundation.layout.ColumnScope.Plan(showMap: Boolean, fillList: Boolean) {
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             // The first Trip (#224)
@@ -201,20 +216,12 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         }
         when {
             // Lines come with a region download; with none on the phone the picker would be empty (#275)
-            noLines && (from == null || to == null) -> { NoLines(openRegions); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
-            from == null || to == null -> { Hint(stringResource(R.string.trip_empty)); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
-            plan == null -> { Hint(stringResource(R.string.trip_no_route)); Spacer(Modifier.weight(1f)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
+            noLines && (from == null || to == null) -> { NoLines(openRegions); Spacer(Modifier.weight(1f, fill = fillList)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
+            from == null || to == null -> { Hint(stringResource(R.string.trip_empty)); Spacer(Modifier.weight(1f, fill = fillList)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
+            plan == null -> { Hint(stringResource(R.string.trip_no_route)); Spacer(Modifier.weight(1f, fill = fillList)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
             else -> {
                 val p = plan
-                val routePts = remember(p) { p.stops.mapNotNull { s -> byId[s.stationId]?.item?.let { i -> i.lat?.let { la -> i.lng?.let { lo -> la to lo } } } } }
-                val pins = remember(p) { p.stops.flatMap { s -> s.things.mapNotNull { it.row.toPin() } } }
-                MeguriMap(
-                    pins = pins,
-                    here = here.fix?.let { it.lat to it.lng },
-                    route = routePts,
-                    onPinTap = { nav.openItem(it) },
-                    modifier = Modifier.fillMaxWidth().height(200.dp).padding(top = 4.dp),
-                )
+                if (showMap) RouteMap(Modifier.fillMaxWidth().height(200.dp).padding(top = 4.dp), inCard = false, bottomInset = 0.dp)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.trip_summary, p.stops.size, p.toCollect), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                     OutlinedButton(onClick = onAlready, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp)) {
@@ -223,7 +230,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                         Text(stringResource(R.string.trip_already))
                     }
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(Modifier.weight(1f, fill = fillList).fillMaxWidth()) {
                     items(p.stops, key = { it.stationId }) { s ->
                         StopRow(
                             stop = s, station = byId[s.stationId], ja = ja,
@@ -251,6 +258,26 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 }
             }
         }
+    }
+
+    val wide = rememberWideLayout()
+    if (wide == null) Column(Modifier.fillMaxSize()) { Plan(showMap = true, fillList = true) }
+    else {
+        // Tablets (#151, B): sideways a full-height sheet, the plan on the left and the route on a map on the right;
+        // upright the plan in a sheet as tall as it needs, the route on the map behind it, framed above the sheet
+        var sheetPx by remember { mutableIntStateOf(0) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        WidePanes(
+            wide, pageOpen = false,
+            backdrop = {
+                if (wide.portrait) RouteMap(Modifier.fillMaxSize(), inCard = false, bottomInset = with(density) { sheetPx.toDp() })
+                else WideBackdropMap(vm, nav, interactive = false)
+            },
+            list = { Plan(showMap = false, fillList = !wide.portrait) },
+            // In the sheet, so drawn as an ordinary view (as the category map beside My book)
+            page = { RouteMap(Modifier.fillMaxSize(), inCard = true, bottomInset = 0.dp) },
+            onSheetHeight = { sheetPx = it },
+        )
     }
 
     picking?.let { choosingFrom ->

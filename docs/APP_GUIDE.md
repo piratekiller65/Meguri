@@ -664,6 +664,12 @@ Two screens share a route family: Collection check is a card deck (`ui/Collectio
 - Pages, one per group, swiped left or right; a grid of marks with short names (a manhole card reads "Saitama-ken A001"). Tap an uncollected item to tick it; tap again to untick.
 - Button "Add %d to my collection": makes a find for each ticked item on the chosen day, at noon, with no place or photo. The snackbar "Added %1$d to your collection" offers "Undo".
 
+**On a tablet** (`ui/CollectionDeck.kt`, `CollectionCheckFlow`). The corner islands stay on screen, and Collection check sits in a sheet over a map of where you collected. Already went keeps its phone page.
+- Landscape: the left side has "Collection check" and the categories at the top. Tap a category: the left side shows its prefectures, with the category's name and a "Back" (icon) arrow to the categories. The right side shows the deck of the chosen prefecture, which starts as the first one, and the row of that prefecture is highlighted. "Not yet", "Undo" and "Collect" work as on a phone. When the pile is empty there is no "Choose another prefecture", because the prefectures are already beside the deck. Before a category is chosen, the right side reads "Choose a category, then a prefecture".
+- Portrait: the same three steps as on a phone, in a sheet between the islands that is only as tall as the list. The deck opens in the same sheet with a "Back" (icon) arrow and fills it up to 90 % of the screen.
+- Back: in portrait, from the deck to the prefectures, then to the categories, then out. In landscape, from the prefectures to the categories, then out.
+- The chosen category and prefecture are kept when you turn the tablet. If no prefecture was chosen, portrait shows the prefecture list and landscape shows the first prefecture's deck.
+
 ### 2.18 Trip
 
 **How you get there.** "Trip" in the My book menu (route `trip`, `ui/TripScreen.kt`). A trip is one day. The plan is kept for today only and forgets itself after 23:59 (`data/TripStore.kt:11-36`). (Figure 16)
@@ -724,6 +730,12 @@ With nothing left: "Nothing left to collect along the line." The text goes to An
 
 **Back.** Goes to My book.
 
+**On a tablet** (`ui/TripScreen.kt`, `ui/WidePages.kt`). The corner islands stay on screen, and Trip sits in a sheet between them.
+- Landscape: a sheet that reaches nearly to the top. The plan is on the left, without the small map: the top bar, "From" and "To", the route chips, the stops, "Already went" and "Start trip". The right side has the route on a map, with pins for what is near it. Tap a pin to open its item page. A map of where you collected shows behind the sheet.
+- Portrait: the plan sits in a sheet that is only as tall as it needs, up to 90 % of the screen. The route is drawn on the map behind it and framed in the part of the map above the sheet.
+- Back: leaves Trip, as on a phone.
+- The plan is kept when you turn the tablet.
+
 ### 2.19 Trip report
 
 **How you get there.** "Trip report" (icon) on the Trip page, or a day header on the Timeline (route `trip-report`, `ui/TripReportScreen.kt`). (Figure 17)
@@ -744,6 +756,12 @@ With nothing left: "Nothing left to collect along the line." The text goes to An
 **The CSV** (`data/TripReport.kt:38-53`): a header row `date, time, type, collection, name_ja, name_romaji, code, prefecture, quantity, cost_yen, lat, lng`, then one row per find, in the phone's time zone. The file starts with a byte-order mark so spreadsheet apps read Japanese as UTF-8.
 
 **Files.** `meguri-trip-YYYY-MM-DD.png` and `.csv`, written to the app's cache folder `shared/` and shared read-only through the app's file provider (`ui/TripReportScreen.kt:273-294`, `app/src/main/res/xml/shared_files.xml`).
+
+**On a tablet** (`ui/TripReportScreen.kt`). The corner islands stay on screen, and Trip report sits in a sheet over a map of where you collected.
+- Landscape: the left side has a "Back" (icon) arrow, "Trip report" and one row per day ("date · n", newest first), with the day shown highlighted. The right side has the report image preview with "Share CSV" and "Share image" under it. Tap a day to show its report.
+- Portrait: "Trip report", the day chips, then the preview and the two buttons, in a sheet that is only as tall as they are.
+- Back: leaves the Trip report, as on a phone.
+- The chosen day is kept when you turn the tablet.
 
 ### 2.20 Map: "Where you collected"
 

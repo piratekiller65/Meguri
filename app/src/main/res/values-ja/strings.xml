@@ -788,4 +788,5 @@
     <string name="look_hand_right">右利き</string>
     <string name="wide_sheet_handle">ドラッグハンドル</string>
     <string name="wide_sheet_show">一覧を表示</string>
+    <string name="wide_check_pick">カテゴリーを選んでから、都道府県を選んでください</string>
 </resources>

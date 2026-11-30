@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -78,7 +80,7 @@ private data class CheckCategory(val key: String, val name: String, val type: It
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit) {
+fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Composable () -> Unit = {}) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val customTypes = LocalCustomTypes.current
@@ -105,43 +107,91 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit) {
             else -> onBack()
         }
     }
-    androidx.activity.compose.BackHandler { back() }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = {
-                Text(
-                    when {
-                        category != null && prefecture != null -> category.name + " · " + prefectureLabel(prefecture!!, ja)
-                        category != null -> category.name
-                        else -> stringResource(R.string.check_title)
-                    },
-                    maxLines = 1,
-                )
-            },
-            navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
-        )
-        // Categories, prefectures and the deck step in and out instead of swapping at the tap (owner, 2026-11-10)
-        androidx.compose.animation.AnimatedContent(
-            targetState = categoryKey to prefecture, transitionSpec = Motion.step(), label = "check",
-        ) { (ck, pf) ->
+    val title = when {
+        category != null && prefecture != null -> category.name + " · " + prefectureLabel(prefecture!!, ja)
+        category != null -> category.name
+        else -> stringResource(R.string.check_title)
+    }
+    @Composable
+    fun CategoryList() = Column {
+        CardPicturesOffer(categories.firstOrNull { it.type == ItemType.MANHOLE_CARD }?.rows.orEmpty())
+        ChoiceList(
+            categories.map { c -> Triple(c.key, c.name, c.rows) },
+            lead = { key -> categories.first { it.key == key }.rows.first().item.let { ItemTypeIcon(it, 24.dp) } },
+        ) { categoryKey = it }
+    }
+    // Categories, prefectures and the deck step in and out instead of swapping at the tap (owner, 2026-11-10)
+    @Composable
+    fun Steps() = androidx.compose.animation.AnimatedContent(
+        targetState = categoryKey to prefecture, transitionSpec = Motion.step(), label = "check",
+    ) { (ck, pf) ->
         val category = categories.firstOrNull { it.key == ck }
         val pref = pf
         when {
             categories.isEmpty() -> Text(stringResource(R.string.check_nothing), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            category == null -> Column {
-                CardPicturesOffer(categories.firstOrNull { it.type == ItemType.MANHOLE_CARD }?.rows.orEmpty())
-                ChoiceList(
-                    categories.map { c -> Triple(c.key, c.name, c.rows) },
-                    lead = { key -> categories.first { it.key == key }.rows.first().item.let { ItemTypeIcon(it, 24.dp) } },
-                ) { categoryKey = it }
-            }
+            category == null -> CategoryList()
             pref == null -> ChoiceList(
                 category.rows.groupBy { it.item.prefecture.orEmpty() }.toSortedMap().map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) },
             ) { prefecture = it }
             else -> Deck(vm, category.rows.filter { it.item.prefecture.orEmpty() == pref }, category.key + "|" + pref, history, made) { prefecture = null }
         }
+    }
+
+    val wide = rememberWideLayout()
+    if (wide != null) {
+        // Tablets (#151, B): Back one level at a time; sideways the deck is beside its prefectures
+        val wideBack: () -> Unit = {
+            when (WideLayout.checkBack(wide.portrait, categoryOpen = categoryKey != null, prefectureOpen = prefecture != null)) {
+                CheckBack.PREFECTURES -> prefecture = null
+                CheckBack.CATEGORIES -> { categoryKey = null; prefecture = null }
+                CheckBack.LEAVE -> onBack()
+            }
         }
+        androidx.activity.compose.BackHandler { wideBack() }
+        // Sideways: the categories, then a category's prefectures, on the left; the deck of the chosen prefecture (the
+        // first until you pick) on the right. Upright: the same steps as a phone, in a sheet between the islands
+        val prefs = category?.rows?.groupBy { it.item.prefecture.orEmpty() }?.toSortedMap()?.map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) }.orEmpty()
+        val shownPref = if (category == null) null else WideLayout.paneDetail(prefecture, prefs.map { it.first }, wide.portrait)
+        WidePanes(
+            wide, pageOpen = false, backdrop = backdrop,
+            list = {
+                WideSheetTitle(if (wide.portrait) title else category?.name ?: stringResource(R.string.check_title), onBack = wideBack)
+                when {
+                    wide.portrait -> Steps()
+                    categories.isEmpty() -> Text(stringResource(R.string.check_nothing), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    category == null -> CategoryList()
+                    else -> ChoiceList(prefs, selected = shownPref) { prefecture = it }
+                }
+            },
+            page = {
+                when {
+                    categories.isEmpty() -> Unit
+                    category == null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.wide_check_pick), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    }
+                    shownPref != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.widthIn(max = 520.dp).fillMaxSize()) {
+                            val deckKey = category.key + "|" + shownPref
+                            androidx.compose.runtime.key(deckKey) {
+                                // No "Choose another prefecture" here: the prefectures are beside the deck
+                                Deck(vm, category.rows.filter { it.item.prefecture.orEmpty() == shownPref }, deckKey, history, made, onFinished = null)
+                            }
+                        }
+                    }
+                }
+            },
+        )
+        return
+    }
+
+    androidx.activity.compose.BackHandler { back() }
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+            title = { Text(title, maxLines = 1) },
+            navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
+        )
+        Steps()
     }
 }
 
@@ -182,12 +232,19 @@ private fun CardPicturesOffer(cards: List<ItemRow>, more: MoreViewModel = androi
 
 /** A list of choices, each with how many you have of it and an arrow. */
 @Composable
-private fun ChoiceList(choices: List<Triple<String, String, List<ItemRow>>>, lead: (@Composable (String) -> Unit)? = null, onPick: (String) -> Unit) {
+private fun ChoiceList(
+    choices: List<Triple<String, String, List<ItemRow>>>, lead: (@Composable (String) -> Unit)? = null,
+    /** The choice shown beside the list on a tablet held sideways (#151), highlighted. */
+    selected: String? = null,
+    onPick: (String) -> Unit,
+) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         choices.forEach { (key, name, list) ->
             val have = list.count { it.collected }
             Row(
-                Modifier.fillMaxWidth().clickable { onPick(key) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth()
+                    .then(if (key == selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
+                    .clickable { onPick(key) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (lead != null) { lead(key); Spacer(Modifier.width(16.dp)) }
@@ -207,7 +264,7 @@ private fun ChoiceList(choices: List<Triple<String, String, List<ItemRow>>>, lea
 
 /** The deck: what you don't have yet, one at a time. */
 @Composable
-private fun Deck(vm: MainViewModel, rows: List<ItemRow>, key: String, history: MutableList<Pair<String, Boolean>>, made: MutableMap<String, List<String>>, onFinished: () -> Unit) {
+private fun Deck(vm: MainViewModel, rows: List<ItemRow>, key: String, history: MutableList<Pair<String, Boolean>>, made: MutableMap<String, List<String>>, onFinished: (() -> Unit)?) {
     val ja = isJapanese()
     // The pile is fixed when you open it, so saving one doesn't reshuffle the rest
     val pile = remember(key) { rows.filter { !it.collected }.sortedBy { it.item.code ?: it.item.nameJa }.map { it.item.id } }
@@ -248,7 +305,7 @@ private fun Deck(vm: MainViewModel, rows: List<ItemRow>, key: String, history: M
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(R.string.check_done), style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onFinished) { Text(stringResource(R.string.check_pick_another)) }
+                        if (onFinished != null) TextButton(onClick = onFinished) { Text(stringResource(R.string.check_pick_another)) }
                     }
                 } else {
                     val dx = offset.value

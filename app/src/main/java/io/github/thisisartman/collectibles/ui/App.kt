@@ -62,6 +62,12 @@ val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { } }
 private const val NEARBY = "nearby"
 private const val BOOK = "book"
 private const val MORE = "more"
+private const val TRIP = "trip"
+private const val CHECK = "check"
+/** Trip report's route as the back stack names it, with its argument pattern. */
+private const val TRIP_REPORT = "trip-report?day={day}"
+/** Pages that sit in a sheet between a tablet's corner islands (#151), the islands staying on screen. */
+private val WIDE_SHEETS = setOf(MORE, TRIP, CHECK, TRIP_REPORT)
 
 /**
  * A thing opens the page of the place it is at, with its card open (owner, 2026-11-26: one page per place, no inner
@@ -265,8 +271,9 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val wide = rememberWideLayout()
     // Hidden while marking owned cards: the mark button takes the bottom of the screen
     val showBar = topLevel && !(route == BOOK && bookMarking)
-    // Tablets: the islands stay on Settings too, whose sheet sits between them (#151); phones keep the bar as it was
-    val showIslands = wide != null && (showBar || route == MORE)
+    // Tablets: the islands stay on Settings, Trip, Trip report and Collection check too, whose sheets sit between them
+    // (#151); phones keep the bar as it was
+    val showIslands = wide != null && (showBar || route in WIDE_SHEETS)
     // The bar's actions, shared by the bottom bar and the tablet's islands.
     // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
     // on My book opens Settings. The holds act on the page you are on, else they are a tap
@@ -409,12 +416,20 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                             NewItemScreen(vm, forNotebook = true, onBack = { nav.popBackStack() }, onSaved = { itemId, _, _ -> use(itemId) }, onExisting = use)
                         }
                     }
-                    composable("check") { Page { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }) } }
-                    composable("trip") { Page { TripScreen(vm, nav, snackbar, onBack = { nav.popBackStack() }, onAlready = { nav.navigate("trip-check") }) } }
+                    // Tablets (#151): Collection check, Trip and Trip report are sheets over a map, so no solid page under them
+                    composable(CHECK) {
+                        if (wide != null) CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }, backdrop = { WideBackdropMap(vm, nav, interactive = false) })
+                        else Page { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }) }
+                    }
+                    composable(TRIP) {
+                        if (wide != null) TripScreen(vm, nav, snackbar, onBack = { nav.popBackStack() }, onAlready = { nav.navigate("trip-check") })
+                        else Page { TripScreen(vm, nav, snackbar, onBack = { nav.popBackStack() }, onAlready = { nav.navigate("trip-check") }) }
+                    }
                     // A Timeline day header opens its own day (finding 34); from Trip, the newest day
-                    composable("trip-report?day={day}", listOf(navArgument("day") { type = NavType.LongType; defaultValue = -1L })) {
+                    composable(TRIP_REPORT, listOf(navArgument("day") { type = NavType.LongType; defaultValue = -1L })) {
                         val day = it.arguments?.getLong("day")?.takeIf { d -> d >= 0 }
-                        Page { TripReportScreen(vm, day, onBack = { nav.popBackStack() }) }
+                        if (wide != null) TripReportScreen(vm, day, onBack = { nav.popBackStack() }, backdrop = { WideBackdropMap(vm, nav, interactive = false) })
+                        else Page { TripReportScreen(vm, day, onBack = { nav.popBackStack() }) }
                     }
                     composable("timeline") { Page { TimelineScreen(vm, nav, onBack = { nav.popBackStack() }) } }
                     composable("trip-check") {
@@ -444,9 +459,17 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // Settings above My book on the right; drawn over the + card's dim, so + closes it again
                 // What's new on a tablet (#151, option B), after an update: a sheet where Nearby's sits, under the islands
                 if (wide != null && whatsNew) WideWhatsNewSheet(wide, onClose = { WhatsNew.markSeen(appContext); whatsNew = false })
-                // From Settings, Settings closes first: openTab would otherwise save it with My book's stack and bring
-                // it straight back (restoreState), so My book or Nearby seemed to do nothing
-                val leaveMore: (() -> Unit) -> () -> Unit = { go -> { if (here == MORE) nav.popBackStack(MORE, inclusive = true); go() } }
+                // From Settings, Trip, Trip report or Collection check, those pages close first, back to the tab under
+                // them: openTab would otherwise save them with that tab's stack and bring them straight back
+                // (restoreState), so My book or Nearby seemed to do nothing
+                val leaveMore: (() -> Unit) -> () -> Unit = { go ->
+                    {
+                        if (here in WIDE_SHEETS) {
+                            while (nav.currentDestination?.route.let { it != null && it !in setOf(NEARBY, BOOK) } && nav.popBackStack()) Unit
+                        }
+                        go()
+                    }
+                }
                 if (showIslands) CornerIslands(
                     nearbySelected = here == NEARBY, bookSelected = here == BOOK,
                     onNearby = leaveMore(onNearby), onNearbyHold = leaveMore(onNearbyHold), nearbyActions = nearbyActions.map { HoldAction(it.label, leaveMore(it.run)) },
