@@ -128,7 +128,9 @@ private fun BookHome(
     Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
         // The title never wraps; the action takes what is left and wraps instead (large text)
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 16.dp),
+            // In a tablet sheet: the same title size and row height as the page beside it and as Settings, so the two
+            // titles line up (layout pass, 2026-12-01)
+            Modifier.fillMaxWidth().then(if (inSheet) Modifier.heightIn(min = 48.dp).padding(start = 16.dp, end = 8.dp) else Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp)),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -139,7 +141,7 @@ private fun BookHome(
                     TipLine(androidx.compose.material.icons.Icons.Outlined.DonutLarge, null, stringResource(R.string.tip_book_rings)),
                     TipLine(androidx.compose.material.icons.Icons.Filled.TouchApp, null, stringResource(R.string.tip_book_hold)),
                 ),
-            ) { Text(stringResource(R.string.book_title), style = MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false) }
+            ) { Text(stringResource(R.string.book_title), style = if (inSheet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false) }
             Spacer(Modifier.width(8.dp))
             val action = if (marking) R.string.cancel else R.string.book_mark_owned
             // Only catalogue items still to get can be marked; things added by hand already have their find
