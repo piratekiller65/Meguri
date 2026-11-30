@@ -444,12 +444,15 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // Settings above My book on the right; drawn over the + card's dim, so + closes it again
                 // What's new on a tablet (#151, option B), after an update: a sheet where Nearby's sits, under the islands
                 if (wide != null && whatsNew) WideWhatsNewSheet(wide, onClose = { WhatsNew.markSeen(appContext); whatsNew = false })
+                // From Settings, Settings closes first: openTab would otherwise save it with My book's stack and bring
+                // it straight back (restoreState), so My book or Nearby seemed to do nothing
+                val leaveMore: (() -> Unit) -> () -> Unit = { go -> { if (here == MORE) nav.popBackStack(MORE, inclusive = true); go() } }
                 if (showIslands) CornerIslands(
                     nearbySelected = here == NEARBY, bookSelected = here == BOOK,
-                    onNearby = onNearby, onNearbyHold = onNearbyHold, nearbyActions = nearbyActions,
+                    onNearby = leaveMore(onNearby), onNearbyHold = leaveMore(onNearbyHold), nearbyActions = nearbyActions.map { HoldAction(it.label, leaveMore(it.run)) },
                     onPlus = { showLog = !showLog }, onPlusHold = scan,
                     onSettings = settings,
-                    onBook = onBook, onBookHold = onBookHold, bookActions = bookActions,
+                    onBook = leaveMore(onBook), onBookHold = leaveMore(onBookHold), bookActions = bookActions,
                     settingsSelected = here == MORE,
                 )
             }

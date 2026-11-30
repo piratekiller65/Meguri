@@ -1116,7 +1116,12 @@ fun MoreScreen(
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
     } else Box(Modifier.fillMaxSize()) {
-        WidePanes(
+        // What's new (#151, option B): in a sheet where Nearby's sits, with the map in view, so Settings' own sheet
+        // steps aside meanwhile; closing it comes back to Help and about
+        if (whatsNew) {
+            backdrop()
+            WideWhatsNewSheet(wide, onClose = { whatsNew = false })
+        } else WidePanes(
             wide, pageOpen = shownPage != null, backdrop = backdrop,
             list = {
                 WideSheetTitle(stringResource(R.string.more_title), onBack = null)
@@ -1133,8 +1138,6 @@ fun MoreScreen(
                 }
             },
         )
-        // What's new (#151, option B): in a sheet where Nearby's sits, over Settings, in place of the dialog
-        if (whatsNew) WideWhatsNewSheet(wide, onClose = { whatsNew = false })
     }
 }
 
