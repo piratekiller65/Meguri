@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,56 +41,104 @@ import io.github.thisisartman.collectibles.data.TripReport
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+
+/** The Timeline's days (#301): each day's finds together, newest day first and newest find first within a day. */
+object TimelineDays {
+    data class Day<T>(val start: Long, val entries: List<T>)
+
+    fun <T> byDay(entries: List<T>, at: (T) -> Long, tz: TimeZone = TimeZone.getDefault()): List<Day<T>> =
+        entries.groupBy { TripReport.dayStart(at(it), tz) }.entries.sortedByDescending { it.key }
+            .map { (day, list) -> Day(day, list.sortedByDescending(at)) }
+}
+
+/** Where the Timeline's line runs, from the page's start edge, and the room the content leaves for it. */
+private val LINE_X = 28.dp
+private val LINE_ROOM = 52.dp
 
 /**
- * Timeline (M6): every find, newest day first, each day with its finds and their times (every find has a day
- * since #194). A day opens its trip report.
+ * Timeline (M6, #301): a line down the page through the days, newest first. Each day is a node with its date and how
+ * many were collected (a tap opens its trip report); that day's finds sit beside the line with their times (every
+ * find has a day since #194). All on one side: alternating sides left too little room for names at phone width.
+ * [inSheet]: in My book's tablet sheet, with its compact title row; [open] opens a find there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimelineScreen(vm: MainViewModel, nav: NavHostController, onBack: () -> Unit) {
+fun TimelineScreen(
+    vm: MainViewModel, nav: NavHostController, onBack: (() -> Unit)?,
+    inSheet: Boolean = false, open: (BookPage) -> Unit = { nav.openBookPage(it) },
+) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val byId = remember(rows) { rows.associateBy { it.item.id } }
     val finds by remember { vm.findsBetween(0L, Long.MAX_VALUE) }.collectAsState(emptyList())
     val days = remember(finds, byId) {
-        finds.mapNotNull { f -> val at = f.find.acquiredAt ?: return@mapNotNull null; byId[f.find.itemId]?.let { Triple(at, f.find, it) } }
-            .groupBy { TripReport.dayStart(it.first) }.toSortedMap(compareByDescending { it })
+        TimelineDays.byDay(
+            finds.mapNotNull { f -> val at = f.find.acquiredAt ?: return@mapNotNull null; byId[f.find.itemId]?.let { Triple(at, f.find, it) } },
+            at = { it.first },
+        )
     }
     val time = remember { Dates.timeFormat() }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
+    Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
+        if (inSheet) WideSheetTitle(stringResource(R.string.timeline_title), onBack)
+        else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(stringResource(R.string.timeline_title)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
         if (days.isEmpty()) {
             Text(stringResource(R.string.timeline_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
-            days.forEach { (day, list) ->
-                item(key = "d$day") {
+        val line = MaterialTheme.colorScheme.outlineVariant
+        val node = MaterialTheme.colorScheme.primary
+        LazyColumn(Modifier.weight(1f, fill = !inSheet), contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)) {
+            days.forEachIndexed { d, day ->
+                val lastDay = d == days.lastIndex
+                item(key = "d${day.start}") {
+                    // The day's node on the line: its date and count; the line comes down from the day above
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { nav.navigate("trip-report?day=$day") }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            .timelineLine(line, from = if (d == 0) 0.5f else 0f, to = 1f)
+                            .drawBehind {
+                                val c = Offset(lineX(LINE_X.toPx(), size.width, layoutDirection), size.height / 2)
+                                drawCircle(line, radius = 9.dp.toPx(), center = c)
+                                drawCircle(node, radius = 7.dp.toPx(), center = c)
+                            }
+                            .clickable { nav.navigate("trip-report?day=${day.start}") }
+                            .padding(start = LINE_ROOM, end = 16.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(dateText(day), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text(pluralStringResource(R.plurals.timeline_count, list.size, list.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(dateText(day.start), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(pluralStringResource(R.plurals.timeline_count, day.entries.size, day.entries.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                items(list.sortedByDescending { it.first }, key = { it.second.id }) { (at, find, row) ->
-                    TimelineRow(row, if (TripReport.hasTime(find)) time.format(Date(at)) else null, ja) { nav.openItem(row.item.id) }
+                itemsIndexed(day.entries, key = { _, e -> e.second.id }) { i, (at, find, row) ->
+                    // The very last find ends the line at its middle
+                    val end = if (lastDay && i == day.entries.lastIndex) 0.5f else 1f
+                    TimelineRow(row, if (TripReport.hasTime(find)) time.format(Date(at)) else null, ja, Modifier.timelineLine(line, 0f, end)) {
+                        open(BookPage.Item(row.item.id))
+                    }
                 }
             }
         }
     }
 }
 
+/** The Timeline's line down this row, from [from] to [to] of its height (0 is the top). */
+private fun Modifier.timelineLine(color: androidx.compose.ui.graphics.Color, from: Float, to: Float, x: Dp = LINE_X): Modifier = drawBehind {
+    val px = lineX(x.toPx(), size.width, layoutDirection)
+    drawLine(color, Offset(px, size.height * from), Offset(px, size.height * to), strokeWidth = 2.dp.toPx())
+}
+
+/** The line's x from the start edge, mirrored right to left. */
+private fun lineX(x: Float, width: Float, dir: androidx.compose.ui.unit.LayoutDirection) =
+    if (dir == androidx.compose.ui.unit.LayoutDirection.Rtl) width - x else x
+
 @Composable
-private fun TimelineRow(row: ItemRow, time: String?, ja: Boolean, onOpen: () -> Unit) {
+private fun TimelineRow(row: ItemRow, time: String?, ja: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOpen).padding(start = LINE_ROOM, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Mark(row, 40.dp)

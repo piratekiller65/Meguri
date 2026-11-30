@@ -13,6 +13,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,18 +92,34 @@ private fun WideBook(wide: Wide, vm: MainViewModel, nav: NavHostController, snac
         val m = lineStations.groupBy({ it.itemId }, { it.lineId })
         BookKinds.kinds(rows, { m[it].orEmpty().toSet() }, { customTypes[it]?.createdAt ?: Long.MAX_VALUE }).map { it.key }
     }
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = WideLayout.paneDetail(chosen, keys, wide.portrait)
-    // Back: upright, out of the category to My book; sideways both are on screen, so Back leaves My book as before
-    androidx.activity.compose.BackHandler(enabled = WideLayout.paneBackInside(wide.portrait, pageOpen = shown != null, innerPage = false)) { chosen = null }
+    // Everything opened inside My book stays in its sheet (#301): the pages open, kept when the tablet turns
+    var saved by rememberSaveable { mutableStateOf("") }
+    val stack = BookPages.shown(BookPages.decode(saved), keys, wide.portrait)
+    fun set(pages: List<BookPage>) { saved = BookPages.encode(pages) }
+    val back = BookPages.back(stack, wide.portrait)
+    // Back: one level at a time; sideways the list is beside the first page, so from there Back leaves My book
+    androidx.activity.compose.BackHandler(enabled = back != null) { back?.let { set(it) } }
+    val open: (BookPage) -> Unit = { set(BookPages.push(stack, it)) }
     WidePanes(
-        wide, pageOpen = shown != null,
+        wide, pageOpen = stack.isNotEmpty(),
         backdrop = { WideBackdropMap(vm, nav, interactive = true) },
-        list = { BookHome(vm, nav, snackbar, onMarkingChange, inSheet = true, selectedKind = if (wide.portrait) null else shown, onOpenKind = { chosen = it }) },
+        list = {
+            BookHome(
+                vm, nav, snackbar, onMarkingChange, inSheet = true,
+                chosen = if (wide.portrait) null else stack.firstOrNull(), onOpen = { set(BookPages.choose(it)) },
+            )
+        },
         page = {
-            shown?.let { key ->
-                androidx.compose.runtime.key(key) {
-                    KindScreen(vm, key, nav, onBack = if (wide.portrait) ({ chosen = null }) else null, inSheet = true)
+            stack.lastOrNull()?.let { page ->
+                val onBack = back?.let { b -> { set(b) } }
+                androidx.compose.runtime.key(BookPages.encode(stack)) {
+                    when (page) {
+                        is BookPage.Kind -> KindScreen(vm, page.key, nav, onBack = onBack, inSheet = true, open = open)
+                        is BookPage.Group -> GroupScreen(vm, page.kind, page.group, nav, onBack = onBack, inSheet = true, open = open)
+                        is BookPage.Line -> LineScreen(vm, page.id, nav, onBack = onBack, inSheet = true, open = open)
+                        is BookPage.Timeline -> TimelineScreen(vm, nav, onBack = onBack, inSheet = true, open = open)
+                        is BookPage.Item -> PlaceScreen(vm, page.id, page.id, onBack = onBack ?: {}, inSheet = true)
+                    }
                 }
             }
         },
@@ -106,13 +127,13 @@ private fun WideBook(wide: Wide, vm: MainViewModel, nav: NavHostController, snac
 }
 
 /**
- * My book's own page: totals, categories, Timeline. [inSheet]: in a tablet's sheet, as tall as its content (upright);
- * [onOpenKind] there opens a category beside it or in the sheet, and [selectedKind] is highlighted.
+ * My book's own page: totals, categories, Rapid check, Timeline. [inSheet]: in a tablet's sheet, as tall as its content
+ * (upright); [onOpen] there opens a category or the Timeline beside it or in the sheet, and [chosen] is highlighted.
  */
 @Composable
 private fun BookHome(
     vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHostState, onMarkingChange: (Boolean) -> Unit,
-    inSheet: Boolean = false, selectedKind: String? = null, onOpenKind: ((String) -> Unit)? = null,
+    inSheet: Boolean = false, chosen: BookPage? = null, onOpen: ((BookPage) -> Unit)? = null,
 ) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -143,15 +164,10 @@ private fun BookHome(
                 ),
             ) { Text(stringResource(R.string.book_title), style = if (inSheet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false) }
             Spacer(Modifier.width(8.dp))
-            val action = if (marking) R.string.cancel else R.string.book_mark_owned
-            // Only catalogue items still to get can be marked; things added by hand already have their find
+            // Rapid check moved into "Your collections" (#301); the header keeps only Cancel while marking
             // 48 dp tall like every other control (it measured 32 dp in the 2026-11-06 Poco review)
-            if (marking || rows.any { !it.collected && it.item.origin != io.github.thisisartman.collectibles.data.Origin.USER }) TextButton(onClick = { if (marking) { marking = false; selected = emptySet() } else nav.navigate("check") }, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)) {
-                if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f && !marking) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Filled.Check, contentDescription = stringResource(action),
-                    )
-                } else Text(stringResource(action), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (marking) TextButton(onClick = { marking = false; selected = emptySet() }, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cancel), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // The same top-right menu as Nearby: Settings and Logs
             if (!marking) MenuButton(nav)
@@ -180,14 +196,19 @@ private fun BookHome(
                     }
                     if (kinds.isNotEmpty()) {
                         SectionTitle(stringResource(R.string.book_your_collections))
-                        KindTiles(kinds, nav, selected = selectedKind, onOpen = onOpenKind)
+                        KindTiles(kinds, nav, selected = (chosen as? BookPage.Kind)?.key, onOpen = onOpen?.let { o -> { k: String -> o(BookPage.Kind(k)) } })
                     }
-                    // Timeline (M6): every find by day
-                    androidx.compose.material3.ListItem(
-                        headlineContent = { Text(stringResource(R.string.timeline_title)) },
-                        leadingContent = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_history), contentDescription = null) },
-                        modifier = Modifier.padding(top = 8.dp).clickable { nav.navigate("timeline") },
-                    )
+                    Spacer(Modifier.height(8.dp))
+                    // Rapid check (#301, was "Collection check" in the header): part of Your collections. Only catalogue
+                    // items still to get can be ticked; things added by hand already have their find
+                    if (rows.any { !it.collected && it.item.origin != io.github.thisisartman.collectibles.data.Origin.USER }) BookRow(
+                        stringResource(R.string.book_mark_owned), { Icon(Icons.Filled.DoneAll, contentDescription = null) }, selected = false,
+                    ) { nav.navigate("check") }
+                    // Timeline (M6): every find by day; on a tablet it opens beside My book (#301)
+                    BookRow(
+                        stringResource(R.string.timeline_title), { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_history), contentDescription = null) },
+                        selected = chosen == BookPage.Timeline,
+                    ) { if (onOpen != null) onOpen(BookPage.Timeline) else nav.openBookPage(BookPage.Timeline) }
                 }
             }
             // The long list is only for marking what you already have
@@ -278,6 +299,19 @@ private fun BookHome(
     }
 }
 
+/** A row in My book's "Your collections": Rapid check and Timeline. [selected]: the page shown beside My book on a tablet. */
+@Composable
+private fun BookRow(title: String, icon: @Composable () -> Unit, selected: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.ListItem(
+        headlineContent = { Text(title) },
+        leadingContent = icon,
+        colors = if (selected) androidx.compose.material3.ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        else androidx.compose.material3.ListItemDefaults.colors(),
+        modifier = Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+            .then(if (selected) Modifier.semantics { this.selected = true } else Modifier),
+    )
+}
+
 @Composable
 fun GroupHeader(
     type: ItemType, title: String, count: String?,
@@ -353,7 +387,10 @@ fun ItemListRow(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LineScreen(vm: MainViewModel, lineId: String, nav: NavHostController, onBack: () -> Unit) {
+fun LineScreen(
+    vm: MainViewModel, lineId: String, nav: NavHostController, onBack: (() -> Unit)?,
+    inSheet: Boolean = false, open: (BookPage) -> Unit = { nav.openBookPage(it) },
+) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val lines by vm.lines.collectAsStateWithLifecycle()
@@ -371,12 +408,8 @@ fun LineScreen(vm: MainViewModel, lineId: String, nav: NavHostController, onBack
     val dist = stations.associate { it.item.id to vm.distanceTo(it) }
     val nearest = stations.filter { !it.collected && dist[it.item.id] != null }.minByOrNull { dist[it.item.id]!! }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = {
-                Column {
-                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // The count and the nearest station, under the title in both the top bar and a tablet sheet's title row
+    val sub: @Composable () -> Unit = {
                     Text(
                         stringResource(R.string.type_eki_plural) + sep() +
                             stations.filter { !it.noneHere }.let { s -> stringResource(R.string.count, s.count { it.collected }, s.size) } +
@@ -390,9 +423,21 @@ fun LineScreen(vm: MainViewModel, lineId: String, nav: NavHostController, onBack
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
+    }
+    Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
+        // In My book's tablet sheet (#301): the sheet's compact title row, the count and nearest station under it
+        if (inSheet) {
+            WideSheetTitle(title, onBack)
+            Column(Modifier.padding(start = if (onBack != null) 56.dp else 16.dp, end = 16.dp)) { sub() }
+        } else TopAppBar(
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+            title = {
+                Column {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    sub()
                 }
             },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
+            navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
         )
         LazyVerticalGrid(
             // Two columns with large text, so station names wrap between words, not inside them
@@ -400,11 +445,11 @@ fun LineScreen(vm: MainViewModel, lineId: String, nav: NavHostController, onBack
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (inSheet) Modifier.weight(1f, fill = false) else Modifier.fillMaxSize(),
         ) {
             items(stations, key = { it.item.id }) { r ->
                 val state = stringResource(if (r.collected) R.string.state_collected else R.string.state_to_get)
-                Column(Modifier.clickable { nav.openItem(r.item.id) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.clickable { open(BookPage.Item(r.item.id)) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
                     val isNearest = r.item.id == nearest?.item?.id
                     Box(contentAlignment = Alignment.Center) {
                         Mark(r, 72.dp)
