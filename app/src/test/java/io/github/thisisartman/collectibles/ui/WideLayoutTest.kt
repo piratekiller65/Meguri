@@ -82,20 +82,9 @@ class WideLayoutTest {
         assertEquals(0.dp, wideMapSideInset(Wide(portrait = false), SheetStop.STOWED))
     }
 
-    @Test fun `a shifted centre puts the place where asked`() {
-        // No shift: the place itself
-        val (lat0, lng0) = WideLayout.shiftedCentre(37.0, 139.0, 15.0, 0.0, 0.0)
-        assertEquals(37.0, lat0, 1e-9)
-        assertEquals(139.0, lng0, 1e-9)
-        // To show the place 256 dp left of the middle at zoom 0 (a 512 dp world), the centre is half the world east
-        val (lat1, lng1) = WideLayout.shiftedCentre(0.0, 0.0, 0.0, -256.0, 0.0)
-        assertEquals(0.0, lat1, 1e-9)
-        assertEquals(180.0, lng1, 1e-9)
-        // Shown higher than the middle (up is negative), the centre lies south of the place; and it comes back
-        val (lat2, lng2) = WideLayout.shiftedCentre(37.0, 139.0, 15.0, 0.0, -100.0)
-        assertTrue(lat2 < 37.0)
-        assertEquals(139.0, lng2, 1e-9)
-        val (lat3, _) = WideLayout.shiftedCentre(lat2, 139.0, 15.0, 0.0, 100.0)
-        assertEquals(37.0, lat3, 1e-9)
+    @Test fun `upright, the map leaves room for the sheet at its height`() {
+        assertEquals(0.dp, wideMapInset(Wide(portrait = false), SheetStop.FULL, 1000))
+        assertEquals(450.dp, wideMapInset(Wide(portrait = true), SheetStop.HALF, 1000))
+        assertEquals(900.dp, wideMapInset(Wide(portrait = true), SheetStop.FULL, 1000))
     }
 }

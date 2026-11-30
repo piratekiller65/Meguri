@@ -383,12 +383,17 @@ fun MeguriMap(
     val sidePx = with(androidx.compose.ui.platform.LocalDensity.current) { sideInset.roundToPx() }
     val leftPx = if (sideLeft) sidePx else 0
     val rightPx = if (sideLeft) 0 else sidePx
-    // Where the camera centres to show [t] mid-way across the uncovered part (and [upDp] higher); [t] itself with no sheet
-    fun centred(t: LatLng, zoom: Double, upDp: Double = 0.0): LatLng {
-        val dx = sideInset.value.toDouble() / 2 * (if (sideLeft) 1 else -1)
-        if (dx == 0.0 && upDp == 0.0) return t
-        val (lat, lng) = WideLayout.shiftedCentre(t.latitude, t.longitude, zoom, dx, -upDp)
-        return LatLng(lat, lng)
+    // A move to one point [t]. On a tablet the camera gets padding for what the sheet covers (beside it in landscape,
+    // [bottomPx] below upright), so [t] lands mid-way across the uncovered map. Padding stays on MapLibre's camera after
+    // a fit with padding, so once a tablet has used it every move sets it again, zeros included; on a phone (no sheet,
+    // never padded) the move is the plain one it always was.
+    var padded by remember { mutableStateOf(false) }
+    fun to(t: LatLng, zoom: Double, bottomPx: Int = 0): org.maplibre.android.camera.CameraUpdate {
+        if (sidePx == 0 && bottomPx == 0 && !padded) return CameraUpdateFactory.newLatLngZoom(t, zoom)
+        padded = true
+        return CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(t).zoom(zoom).padding(leftPx.toDouble(), 0.0, rightPx.toDouble(), bottomPx.toDouble()).build(),
+        )
     }
     // Framed on you alone because the pins had not loaded yet: frame again once they arrive, unless you moved the map
     var framedWithoutPins by remember { mutableStateOf(false) }
@@ -424,7 +429,7 @@ fun MeguriMap(
         val d = context.resources.displayMetrics.density
         val update = if (focus.size >= 2) CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(),
             leftPx + (40 * d).toInt(), (140 * d).toInt(), rightPx + (40 * d).toInt(), fitInsetPx + (40 * d).toInt())
-        else CameraUpdateFactory.newLatLngZoom(centred(LatLng(h.first, h.second), 14.0), 14.0)
+        else to(LatLng(h.first, h.second), 14.0)
         m.animateCamera(update, 1400)
     }
     LaunchedEffect(style, pins, here, route) {
@@ -460,7 +465,8 @@ fun MeguriMap(
                 val b = LatLngBounds.Builder().includes(focus).build()
                 m.moveCamera(if (sidePx == 0) CameraUpdateFactory.newLatLngBounds(b, 80) else CameraUpdateFactory.newLatLngBounds(b, 80 + leftPx, 80, 80 + rightPx, 80))
             } else {
-                m.cameraPosition = CameraPosition.Builder().target(centred(focus.first(), 13.0)).zoom(13.0).build()
+                if (sidePx == 0 && !padded) m.cameraPosition = CameraPosition.Builder().target(focus.first()).zoom(13.0).build()
+                else m.moveCamera(to(focus.first(), 13.0))
             }
         }
     }
@@ -497,14 +503,14 @@ fun MeguriMap(
                 m.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pts).build(),
                     leftPx + (40 * d).toInt(), (130 * d).toInt(), rightPx + (40 * d).toInt(), maxOf((60 * d).toInt(), insetPx + (40 * d).toInt())), 700)
             }
-            pts.size == 1 -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(centred(pts.first(), 15.0), 15.0), 700)
+            pts.size == 1 -> m.animateCamera(to(pts.first(), 15.0), 700)
         }
     }
     LaunchedEffect(recenter) {
         if (recenter == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val h = here ?: return@LaunchedEffect
-        m.animateCamera(CameraUpdateFactory.newLatLngZoom(centred(LatLng(h.first, h.second), 15.0), 15.0), 600)
+        m.animateCamera(to(LatLng(h.first, h.second), 15.0), 600)
     }
     // A place opened in the tablet's sheet: to it, at street level or closer, mid-way across the uncovered map (above
     // the sheet upright). Waits for the style, so a place open across a turn of the tablet is shown again
@@ -513,7 +519,7 @@ fun MeguriMap(
         val m = map ?: return@LaunchedEffect
         if (style == null) return@LaunchedEffect
         val zoom = maxOf(m.cameraPosition.zoom, 15.0)
-        m.animateCamera(CameraUpdateFactory.newLatLngZoom(centred(LatLng(f.first, f.second), zoom, upDp = bottomInset.value / 2.0), zoom), 600)
+        m.animateCamera(to(LatLng(f.first, f.second), zoom, bottomPx = fitInsetPx), 600)
     }
     androidx.compose.foundation.layout.Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())

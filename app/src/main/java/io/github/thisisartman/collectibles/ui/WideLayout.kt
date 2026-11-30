@@ -123,21 +123,6 @@ object WideLayout {
     /** The sheet's height while a place shows in it (#151, option A): at least half; a full sheet stays full. */
     fun placeStop(@Suppress("UNUSED_PARAMETER") current: SheetStop): SheetStop = SheetStop.FULL  // owner, #151: a place grows the sheet to full height
 
-    /**
-     * The camera centre that shows [lat], [lng] at [dxDp], [dyDp] from the map's middle (right and down positive), at
-     * [zoom]: so a place can sit in the middle of what the sheet leaves uncovered. Web Mercator, with MapLibre's 512 dp
-     * world at zoom 0.
-     */
-    fun shiftedCentre(lat: Double, lng: Double, zoom: Double, dxDp: Double, dyDp: Double): Pair<Double, Double> {
-        val world = 512.0 * Math.pow(2.0, zoom)
-        val x = (lng + 180.0) / 360.0 * world - dxDp
-        val s = Math.sin(Math.toRadians(lat.coerceIn(-85.0, 85.0)))
-        val y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world - dyDp
-        val cLng = x / world * 360.0 - 180.0
-        val cLat = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * y / world))))
-        return cLat to cLng
-    }
-
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
 }
@@ -382,5 +367,6 @@ fun wideMapSideInset(wide: Wide, stop: SheetStop): Dp =
 fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {
     !wide.portrait -> 0.dp
     stop == SheetStop.STOWED -> PEEK
+    stop == SheetStop.FULL -> (screenHeightDp * 0.9f).dp   // the portrait sheet's cap at full height
     else -> (screenHeightDp * 0.45f).dp
 }
