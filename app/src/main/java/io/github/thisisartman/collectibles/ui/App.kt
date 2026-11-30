@@ -59,15 +59,13 @@ fun interface PhotoLauncher {
 
 val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { } }
 
-private const val NEARBY = "nearby"
-private const val BOOK = "book"
-private const val MORE = "more"
-private const val TRIP = "trip"
-private const val CHECK = "check"
+private const val NEARBY = WideRoutes.NEARBY
+private const val BOOK = WideRoutes.BOOK
+private const val MORE = WideRoutes.MORE
+private const val TRIP = WideRoutes.TRIP
+private const val CHECK = WideRoutes.CHECK
 /** Trip report's route as the back stack names it, with its argument pattern. */
-private const val TRIP_REPORT = "trip-report?day={day}"
-/** Pages that sit in a sheet between a tablet's corner islands (#151), the islands staying on screen. */
-private val WIDE_SHEETS = setOf(MORE, TRIP, CHECK, TRIP_REPORT)
+private const val TRIP_REPORT = WideRoutes.TRIP_REPORT
 
 /**
  * A thing opens the page of the place it is at, with its card open (owner, 2026-11-26: one page per place, no inner
@@ -97,6 +95,17 @@ private fun Page(content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) { Narrow(content) }
+}
+
+/**
+ * A page on a tablet (#302): in a sheet between the corner islands, over the map of where you collected, as
+ * [WideRoutes.sheetOf] says for its [route]; on a phone the page as it was ([Page]).
+ */
+@Composable
+private fun Sheet(vm: MainViewModel, nav: NavHostController, route: String, content: @Composable () -> Unit) {
+    val wide = rememberWideLayout()
+    if (wide == null) Page(content)
+    else WidePageSheet(wide, side = WideRoutes.sheetOf(route) != RouteSheet.WIDE, backdrop = { WideBackdropMap(vm, nav, interactive = false) }) { content() }
 }
 
 /** On a tablet (#151), a page keeps the phone's readable width, centred; on a phone it is the page as it was. */
@@ -130,9 +139,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     // For messages that outlive the page that sent them (shared photos added)
     val appScope = androidx.compose.runtime.rememberCoroutineScope()
     var showLog by rememberSaveable { mutableStateOf(false) }
-    // Scan a card (M7, M8): the scanner is hosted here so its result outlives the + sheet
+    // Scan a card (M7, M8): the scanner is hosted in the app frame (below) so its result outlives the + sheet
     var scanTrigger by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    ScanCardHost(vm, nav, scanTrigger)
     // + → Search: each tap focuses Nearby's search bar once
     var searchTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // A hold on Nearby: the sheet opens to full screen (#223)
@@ -271,9 +279,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val wide = rememberWideLayout()
     // Hidden while marking owned cards: the mark button takes the bottom of the screen
     val showBar = topLevel && !(route == BOOK && bookMarking)
-    // Tablets: the islands stay on Settings, Trip, Trip report and Collection check too, whose sheets sit between them
-    // (#151); phones keep the bar as it was
-    val showIslands = wide != null && (showBar || route in WIDE_SHEETS)
+    // Tablets: the islands stay on every page, each in its sheet between them (#151, #302); phones keep the bar as it was
+    val showIslands = wide != null && (showBar || WideRoutes.sheetOf(route) != null)
     // The bar's actions, shared by the bottom bar and the tablet's islands.
     // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
     // on My book opens Settings. The holds act on the page you are on, else they are a tap
@@ -357,25 +364,30 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                         }
                         if (wide != null) more() else Page(more)
                     }
-                    composable("place/{id}?open={open}", listOf(navArgument("id") { type = NavType.StringType }, navArgument("open") { type = NavType.StringType; nullable = true; defaultValue = null })) {
-                        Page { PlaceScreen(vm, it.arguments?.getString("id").orEmpty(), it.arguments?.getString("open"), onBack = { nav.popBackStack() }) }
+                    // Tablets (#302): every page below sits in a sheet between the corner islands (Sheet), over the map
+                    // of where you collected; a place opened from anywhere but Nearby (My book's map, a tile, an alert)
+                    // takes the sheet where Nearby's sits, as a place does in Nearby
+                    composable(WideRoutes.PLACE, listOf(navArgument("id") { type = NavType.StringType }, navArgument("open") { type = NavType.StringType; nullable = true; defaultValue = null })) {
+                        Sheet(vm, nav, WideRoutes.PLACE) { PlaceScreen(vm, it.arguments?.getString("id").orEmpty(), it.arguments?.getString("open"), onBack = { nav.popBackStack() }, inSheet = wide != null) }
                     }
-                    composable("line/{id}", listOf(navArgument("id") { type = NavType.StringType })) {
+                    composable(WideRoutes.LINE, listOf(navArgument("id") { type = NavType.StringType })) {
                         val id = it.arguments?.getString("id").orEmpty().let { s -> if (s == "_other") "" else s }
-                        Page { LineScreen(vm, id, nav, onBack = { nav.popBackStack() }) }
+                        Sheet(vm, nav, WideRoutes.LINE) { LineScreen(vm, id, nav, onBack = { nav.popBackStack() }) }
                     }
-                    composable("map/{section}?category={category}", listOf(navArgument("section") { type = NavType.StringType }, navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null })) {
+                    // A map is the whole window on a tablet too (#302), under the islands; on a phone Narrow is the page
+                    composable(WideRoutes.MAP, listOf(navArgument("section") { type = NavType.StringType }, navArgument("category") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                         val section = runCatching { MapSection.valueOf(it.arguments?.getString("section").orEmpty()) }.getOrDefault(MapSection.ALL)
-                        Narrow { MapScreen(vm, nav, section, kind = it.arguments?.getString("category")) }
+                        if (wide != null) MapScreen(vm, nav, section, kind = it.arguments?.getString("category"))
+                        else Narrow { MapScreen(vm, nav, section, kind = it.arguments?.getString("category")) }
                     }
-                    composable("category/{key}", listOf(navArgument("key") { type = NavType.StringType })) {
-                        Page { KindScreen(vm, it.arguments?.getString("key").orEmpty(), nav, onBack = { nav.popBackStack() }) }
+                    composable(WideRoutes.CATEGORY, listOf(navArgument("key") { type = NavType.StringType })) {
+                        Sheet(vm, nav, WideRoutes.CATEGORY) { KindScreen(vm, it.arguments?.getString("key").orEmpty(), nav, onBack = { nav.popBackStack() }, inSheet = wide != null) }
                     }
-                    composable("group/{category}/{group}", listOf(navArgument("category") { type = NavType.StringType }, navArgument("group") { type = NavType.StringType })) {
-                        Page { GroupScreen(vm, it.arguments?.getString("category").orEmpty(), it.arguments?.getString("group").orEmpty(), nav, onBack = { nav.popBackStack() }) }
+                    composable(WideRoutes.GROUP, listOf(navArgument("category") { type = NavType.StringType }, navArgument("group") { type = NavType.StringType })) {
+                        Sheet(vm, nav, WideRoutes.GROUP) { GroupScreen(vm, it.arguments?.getString("category").orEmpty(), it.arguments?.getString("group").orEmpty(), nav, onBack = { nav.popBackStack() }) }
                     }
-                    composable("share") {
-                        Page {
+                    composable(WideRoutes.SHARE) {
+                        Sheet(vm, nav, WideRoutes.SHARE) {
                             ShareScreen(vm, onClose = { nav.popBackStack() }, onAdded = { n, items ->
                                 val res = context.resources
                                 val text = res.getQuantityString(R.plurals.share_added, n, n, res.getQuantityString(R.plurals.share_items, items, items))
@@ -383,13 +395,13 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                             })
                         }
                     }
-                    composable("logs") { Page { LogsScreen(onBack = { nav.popBackStack() }) } }
+                    composable(WideRoutes.LOGS) { Sheet(vm, nav, WideRoutes.LOGS) { LogsScreen(onBack = { nav.popBackStack() }) } }
                     // Notebook stamps (owner, 2026-11-09): review the boxes, then match each stamp to a station
                     // A page lost to a restart, or a photo that won't open, goes back to the scanner (#274)
                     val rescan: () -> Unit = { nav.popBackStack(NEARBY, inclusive = false); scanTrigger++ }
-                    composable("stamps") { Page { NotebookReviewScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate("stamps-match") }, onRescan = rescan) } }
-                    composable("stamps-match") {
-                        Page {
+                    composable(WideRoutes.STAMPS) { Sheet(vm, nav, WideRoutes.STAMPS) { NotebookReviewScreen(onBack = { nav.popBackStack() }, onDone = { nav.navigate(WideRoutes.STAMPS_MATCH) }, onRescan = rescan) } }
+                    composable(WideRoutes.STAMPS_MATCH) {
+                        Sheet(vm, nav, WideRoutes.STAMPS_MATCH) {
                             NotebookMatchScreen(vm, onBack = { nav.popBackStack() }, onAddNew = { nav.navigate("new-for-notebook") }, onRescan = rescan, onSaved = { n ->
                                 nav.popBackStack(NEARBY, inclusive = false)
                                 NotebookSession.finish()
@@ -397,8 +409,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                             })
                         }
                     }
-                    composable("new") {
-                        Page {
+                    composable(WideRoutes.NEW) {
+                        Sheet(vm, nav, WideRoutes.NEW) {
                             NewItemScreen(vm, onBack = { nav.popBackStack() }, onSaved = { itemId, findId, withPhoto ->
                                 // The new item's page replaces the form, so Back goes to where + was pressed
                                 nav.popBackStack()
@@ -409,8 +421,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     }
                     // "Not in Meguri? Add it" on a notebook stamp (finding 33): the new item becomes that stamp's choice,
                     // and Back returns to the stamps as they were
-                    composable("new-for-notebook") {
-                        Page {
+                    composable(WideRoutes.NEW_FOR_NOTEBOOK) {
+                        Sheet(vm, nav, WideRoutes.NEW_FOR_NOTEBOOK) {
                             // The item already in Meguri is used for the stamp, as if just made (#281)
                             val use: (String) -> Unit = { itemId -> NotebookSession.added(itemId); nav.popBackStack() }
                             NewItemScreen(vm, forNotebook = true, onBack = { nav.popBackStack() }, onSaved = { itemId, _, _ -> use(itemId) }, onExisting = use)
@@ -431,8 +443,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                         if (wide != null) TripReportScreen(vm, day, onBack = { nav.popBackStack() }, backdrop = { WideBackdropMap(vm, nav, interactive = false) })
                         else Page { TripReportScreen(vm, day, onBack = { nav.popBackStack() }) }
                     }
-                    composable("timeline") { Page { TimelineScreen(vm, nav, onBack = { nav.popBackStack() }) } }
-                    composable("trip-check") {
+                    composable(WideRoutes.TIMELINE) { Sheet(vm, nav, WideRoutes.TIMELINE) { TimelineScreen(vm, nav, onBack = { nav.popBackStack() }) } }
+                    composable(WideRoutes.TRIP_CHECK) {
                         // The route's things as today's plan has them (Already went, #46 and owner item 9)
                         val rows by vm.rows.collectAsStateWithLifecycle()
                         val trip by vm.trip.collectAsStateWithLifecycle()
@@ -443,11 +455,15 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                                 legs?.let { io.github.thisisartman.collectibles.data.TripRules.plan(it, rows, t.getOff).countedIds.toSet() }
                             } ?: emptySet()
                         }
-                        Page { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }, only = only, tripDay = true) }
+                        Sheet(vm, nav, WideRoutes.TRIP_CHECK) { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }, only = only, tripDay = true) }
                     }
                 }
+                // A scan's result (#302): on a tablet in a sheet over the page, under the islands; on a phone a dialog
+                ScanCardHost(vm, nav, scanTrigger, wide)
                 // The + card sits in the page area, above the bottom bar, so the bar stays usable (owner, 2026-11-09)
+                // Tablets (#302): just above the + on the left island, where the thumb is
                 LogSheet(
+                    wide = wide,
                     open = showLog && (topLevel || showIslands),
                     onDismiss = { showLog = false },
                     onScan = { showLog = false; scanTrigger++ },
@@ -464,7 +480,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // (restoreState), so My book or Nearby seemed to do nothing
                 val leaveMore: (() -> Unit) -> () -> Unit = { go ->
                     {
-                        if (here in WIDE_SHEETS) {
+                        if (WideRoutes.sheetOf(here) != null) {
                             while (nav.currentDestination?.route.let { it != null && it !in setOf(NEARBY, BOOK) } && nav.popBackStack()) Unit
                         }
                         go()

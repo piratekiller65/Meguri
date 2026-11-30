@@ -120,7 +120,7 @@ private data class Scan(
  * Play services; no picture leaves it.
  */
 @Composable
-fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
+fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int, wide: Wide? = null) {
     val context = LocalContext.current
     val rows by vm.rows.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -345,9 +345,7 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
     else result?.let { s ->
         val ja = isJapanese()
         val row = s.row
-        AlertDialog(
-            onDismissRequest = { askDropScan = true },
-            title = {
+        val title: @Composable () -> Unit = {
                 if (row != null) {
                     // The card's design as the title, the place and code under it (owner, 2026-11-09)
                     val (t, sub) = row.item.cardTitle(ja)
@@ -356,8 +354,8 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
                         sub?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 } else Text(stringResource(if (s.cover) R.string.scan_cover_title else R.string.scan_no_match))
-            },
-            text = {
+            }
+        val text: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Full screen, like on an item page (owner, 2026-11-09: the button did nothing here)
                     LargePhoto(s.photo.toString(), onFullscreen = { fullscreen = s.photo.toString() })
@@ -384,8 +382,8 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
                         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(c.item.shortName(ja), modifier = Modifier.fillMaxWidth()) }
                     }
                 }
-            },
-            confirmButton = {
+            }
+        val confirm: @Composable () -> Unit = {
                 if (row != null) TextButton(onClick = {
                     result = null
                     s.coverAt?.let { vm.setScannedCover(row.item.id, it) }
@@ -409,8 +407,8 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
                 }) {
                     Text(stringResource(R.string.scan_pick))
                 }
-            },
-            dismissButton = {
+            }
+        val dismiss: @Composable () -> Unit = {
                 if (row != null) TextButton(onClick = {
                     result = null
                     s.coverAt?.let { vm.setScannedCover(row.item.id, it) }
@@ -424,8 +422,10 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
                     nav.navigate("share")
                 }) { Text(stringResource(R.string.scan_pick)) }
                 else TextButton(onClick = { result = null }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
+            }
+        // A stray tap outside or Back asks before the scan is thrown away, in the dialog and in the tablet's sheet
+        if (wide == null) AlertDialog(onDismissRequest = { askDropScan = true }, title = title, text = text, confirmButton = confirm, dismissButton = dismiss)
+        else ScanReviewSheet(wide, onDismiss = { askDropScan = true }, title, text, confirm, dismiss)
     }
     // Typing the code by hand, after the tutorial the first time
     if (tutorial) CodeTutorial(onDone = { tips.edit().putBoolean("code_tutorial_seen", true).apply(); tutorial = false })

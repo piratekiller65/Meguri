@@ -2,6 +2,13 @@ package io.github.thisisartman.collectibles.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -110,6 +117,72 @@ fun WideBackdropMap(vm: MainViewModel, nav: NavHostController, interactive: Bool
         pins, null, Modifier.fillMaxSize(), interactive = interactive,
         onPinTap = { if (interactive) nav.openItem(it) }, memoryKey = null, fitAllPins = true,
     )
+}
+
+/**
+ * A page in a tablet sheet (#302), over [backdrop]. Upright: between the islands, only as tall as the page (up to 90 %),
+ * as WidePanes. Sideways, [side]: where Nearby's sheet sits, on the hand's side at full height (a page laid out like a
+ * phone's, so the map stays beside it); otherwise between the islands nearly to the top (a photo, long lines).
+ */
+@Composable
+fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val hand = Handedness.hand(LocalContext.current)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        backdrop()
+        val place = when {
+            wide.portrait -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
+                .heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
+            side -> {
+                val left = WideLayout.sheetOnLeft(hand)
+                // Nearby's sheet at full height: 72 dp below the top
+                Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
+                    .width(PANEL_W).fillMaxHeight()
+            }
+            else -> Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
+        }
+        Surface(
+            place, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column {
+                SheetGrip()
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * A scan's result on a tablet (#302): in the sheet where Nearby's sits, over a light dim of the page, instead of a
+ * dialog in the middle of the screen. The same title, text and buttons as the phone's dialog; Back or a tap on the dim
+ * calls [onDismiss], which asks before the scan is thrown away.
+ */
+@Composable
+fun ScanReviewSheet(
+    wide: Wide, onDismiss: () -> Unit,
+    title: @Composable () -> Unit, text: @Composable () -> Unit, confirm: @Composable () -> Unit, dismiss: @Composable () -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    WidePageSheet(
+        wide, side = true,
+        backdrop = {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+            )
+        },
+    ) {
+        Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp)) { ProvideTextStyle(MaterialTheme.typography.headlineSmall) { title() } }
+        // Sideways the sheet is full height, so the buttons sit at its foot; upright it is only as tall as the result
+        Column(Modifier.weight(1f, fill = !wide.portrait).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            dismiss()
+            confirm()
+        }
+    }
 }
 
 /** A title row in a tablet sheet: an optional back arrow, then the title (as the place page's row in Nearby's sheet). */

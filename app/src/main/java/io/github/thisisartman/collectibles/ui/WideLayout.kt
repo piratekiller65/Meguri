@@ -154,6 +154,49 @@ object WideLayout {
 
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
+
+    /** Where the + card sits above the left island (#302): its height, or a height that clears it until measured. */
+    fun plusCardBottomDp(islandDp: Float): Float = if (islandDp > 0f) islandDp else 200f
+}
+
+/**
+ * How a page shows on a tablet (#302): every page sits between the corner islands, none full screen or in a narrow
+ * column. [OWN]: the page draws its own sheet (Settings, Trip, Trip report, Collection check). [SIDE]: a sheet where
+ * Nearby's sits, on the hand's side, for pages laid out like a phone's. [WIDE]: a sheet between the islands, for a
+ * photo or long lines. [MAP]: a map that fills the window under the islands.
+ */
+enum class RouteSheet { OWN, SIDE, WIDE, MAP }
+
+/** The app's routes as the back stack names them (patterns, not filled in), and how each shows on a tablet. */
+object WideRoutes {
+    const val NEARBY = "nearby"
+    const val BOOK = "book"
+    const val MORE = "more"
+    const val TRIP = "trip"
+    const val CHECK = "check"
+    const val TRIP_REPORT = "trip-report?day={day}"
+    const val PLACE = "place/{id}?open={open}"
+    const val LINE = "line/{id}"
+    const val MAP = "map/{section}?category={category}"
+    const val CATEGORY = "category/{key}"
+    const val GROUP = "group/{category}/{group}"
+    const val SHARE = "share"
+    const val LOGS = "logs"
+    const val STAMPS = "stamps"
+    const val STAMPS_MATCH = "stamps-match"
+    const val NEW = "new"
+    const val NEW_FOR_NOTEBOOK = "new-for-notebook"
+    const val TIMELINE = "timeline"
+    const val TRIP_CHECK = "trip-check"
+
+    /** The sheet a route takes on a tablet; null for the two tabs (Nearby and My book, under the islands anyway). */
+    fun sheetOf(route: String?): RouteSheet? = when (route) {
+        MORE, TRIP, CHECK, TRIP_REPORT -> RouteSheet.OWN
+        PLACE, NEW, NEW_FOR_NOTEBOOK, SHARE, STAMPS_MATCH, TIMELINE, TRIP_CHECK, LINE, CATEGORY, GROUP -> RouteSheet.SIDE
+        STAMPS, LOGS -> RouteSheet.WIDE
+        MAP -> RouteSheet.MAP
+        else -> null
+    }
 }
 
 /** One step of Back on a tablet's Nearby ([WideLayout.backStep]). */

@@ -99,7 +99,14 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 - My book has a "Menu" (icon) at the top right with "Trip", "Collection check", "Settings" and "Logs" (`ui/MenuButton.kt:32-61`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
 - Every other page opens on top, with a "Back" (icon) arrow at the top left. Page changes have no animation (`ui/App.kt:270-276`).
 - Phones in landscape: page content keeps a width of at most 640 dp, centred (`ui/App.kt`).
-- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included, and stay on screen on Nearby, My book and Settings ("Settings" lit while it is open). Nearby's list is a sheet beside the islands (section 2.3, Tablets). My book and Settings are sheets between the islands over a map of where you collected (`ui/WidePages.kt`, `WidePanes`): in landscape the sheet reaches nearly to the top, with the list on the left and the chosen page on the right, the same way round for either hand; in portrait the sheet is only as tall as its content (at most 90 % of the screen) and a chosen page opens in it with a "Back" (icon) arrow (sections 2.12 and 2.21). What's new opens in a sheet where Nearby's sits (section 2.23). Other pages keep the 640 dp column for now.
+- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included, and stay on screen on every page ("Settings" lit while it is open); from any page, "Nearby" or "My book" closes the open pages and goes to that tab. Nearby's list is a sheet beside the islands (section 2.3, Tablets). My book and Settings are sheets between the islands over a map of where you collected (`ui/WidePages.kt`, `WidePanes`): in landscape the sheet reaches nearly to the top, with the list on the left and the chosen page on the right, the same way round for either hand; in portrait the sheet is only as tall as its content (at most 90 % of the screen) and a chosen page opens in it with a "Back" (icon) arrow (sections 2.12 and 2.21). What's new opens in a sheet where Nearby's sits (section 2.23). No page opens full screen or in the old 640 dp column (`WideRoutes.sheetOf` lists each page's sheet):
+  - In the sheet where Nearby's sits (landscape: on your hand's side at full height, the map beside it; portrait: between the islands, at most 90 % of the screen): a place opened from anywhere but Nearby (My book's map, a tile, an alert), "New item", adding shared photos, matching notebook stamps, Timeline, "Already went", a category, a collection page and a line stamp book (`WidePageSheet`).
+  - In a sheet between the islands nearly to the top (landscape) or between them (portrait): reviewing a notebook page's stamps, and Logs.
+  - A scan's result: in the sheet where Nearby's sits, over the dimmed page, instead of a pop-up (`ScanReviewSheet`).
+  - "Where you collected" (section 2.20): the map fills the window under the islands.
+  - Full screen by design: the camera and the card scanner, which need the whole screen, and the photo viewer and editor (full-screen media).
+
+  Back steps out one page at a time, as on a phone.
 
 ---
 
@@ -282,6 +289,8 @@ On a tablet Nearby's list is a sheet beside the corner islands, not under them (
 | "Add" | Closes the card and opens the "New item" page (section 2.9) |
 
 Each tap gives a short vibration. A tap on the dimmed page, a second tap on +, Back, or switching tabs closes the card.
+
+**On a tablet.** The card grows up from just above the + on the bottom-left island, its left edge in line with the island's, where the thumb is (`ui/LogSheet.kt`, `WideLayout.plusCardBottomDp`). Every page it opens sits in a sheet between the corner islands, the islands staying on screen: a scan's result in the sheet where Nearby's sits, then "New item", notebook stamps, adding shared photos and Trip each in their sheet (section 1.5). The scanner itself stays full screen.
 
 ### 2.6 Scanning a card or cover
 

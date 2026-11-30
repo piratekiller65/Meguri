@@ -8,6 +8,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -48,7 +52,11 @@ import androidx.compose.ui.res.vectorResource
  * the navigation); the buttons are a quarter smaller than the first try. Tapping outside, + again or Back closes it.
  */
 @Composable
-fun BoxScope.LogSheet(open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, onAdd: () -> Unit, onTrip: () -> Unit) {
+fun BoxScope.LogSheet(
+    open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, onAdd: () -> Unit, onTrip: () -> Unit,
+    /** A tablet (#302): the card rises from just above the + on the bottom-left island. */
+    wide: Wide? = null,
+) {
     if (open) BackHandler(onBack = onDismiss)
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.matchParentSize()) {
         // A light dim over the page only; a tap on it closes the card
@@ -57,11 +65,16 @@ fun BoxScope.LogSheet(open: Boolean, onDismiss: () -> Unit, onScan: () -> Unit, 
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
     }
+    // Phones: above the bar's + in the middle. Tablets: just above the left island, its left edge on the island's,
+    // growing up out of it (the island's measured height includes the gap around it)
+    val islandBottom = with(LocalDensity.current) { WideLayout.plusCardBottomDp(Islands.leftPx.intValue.toDp().value).dp }
+    val grow = TransformOrigin(0f, 1f)
     AnimatedVisibility(
         open,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+        enter = if (wide == null) fadeIn() + slideInVertically { it / 2 } else fadeIn() + scaleIn(initialScale = 0.6f, transformOrigin = grow),
+        exit = if (wide == null) fadeOut() + slideOutVertically { it / 2 } else fadeOut() + scaleOut(targetScale = 0.6f, transformOrigin = grow),
+        modifier = if (wide == null) Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+        else Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = islandBottom),
     ) {
         // The first time the card opens: what Scan and Add do, and that a hold on + scans (#224)
         val tip = listOf(
