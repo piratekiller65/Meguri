@@ -39,6 +39,8 @@ import io.github.thisisartman.collectibles.R
 @Composable
 fun RegionsPage(vm: MoreViewModel) {
     val context = LocalContext.current
+    // On mobile data (or any metered network) the offline map starts unticked (RG2)
+    val metered = androidx.compose.runtime.remember { context.getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }
     val ja = isJapanese()
     val index by vm.packIndex.collectAsState()
     val loading by vm.packIndexLoading.collectAsState()
@@ -81,7 +83,8 @@ fun RegionsPage(vm: MoreViewModel) {
             // Read once: the bar's lambda runs later, after the download may have cleared it
             val fraction = progress?.takeIf { it.first == pref }?.second
             val busy = fraction != null
-            var withMap by rememberSaveable(pref) { mutableStateOf(map != null) }
+            // Ticked by default only off mobile data (RG2, owner 2026-11-30): a map is tens of MB; it can still be ticked
+            var withMap by rememberSaveable(pref) { mutableStateOf(map != null && !metered) }
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Text(prefectureName(pref, ja), style = MaterialTheme.typography.titleMedium)

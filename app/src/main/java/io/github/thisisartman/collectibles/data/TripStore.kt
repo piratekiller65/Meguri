@@ -25,6 +25,8 @@ data class SavedTrip(
 @Singleton
 class TripStore @Inject constructor(@ApplicationContext context: Context) {
     private val prefs = context.getSharedPreferences("trip", Context.MODE_PRIVATE)
+    /** The route Trip mode ran with, by day (#276): kept apart from today's plan, which forgets itself at midnight. */
+    private val runs = context.getSharedPreferences("trip_runs", Context.MODE_PRIVATE)
     private val _trip = MutableStateFlow(read())
     val trip: StateFlow<SavedTrip?> = _trip.asStateFlow()
 
@@ -43,6 +45,21 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
             .apply()
         _trip.value = t
     }
+
+    /**
+     * Trip mode started with [t] (#276, owner 2026-11-30: the report names a route only for a trip that ran). The last
+     * route started on a day wins; the newest 120 days are kept.
+     */
+    fun markRan(t: SavedTrip, nowMs: Long = System.currentTimeMillis()) {
+        val day = TripReport.dayStart(nowMs)
+        val e = runs.edit().putString(day.toString(), t.from + SEP + t.to)
+        runs.all.keys.mapNotNull { it.toLongOrNull() }.sortedDescending().drop(119).filter { it != day }.forEach { e.remove(it.toString()) }
+        e.apply()
+    }
+
+    /** The two ends of the route Trip mode ran with on the day starting at [dayStart], if it ran that day. */
+    fun ranOn(dayStart: Long): Pair<String, String>? =
+        runs.getString(dayStart.toString(), null)?.split(SEP)?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
 
     fun clear() {
         prefs.edit().clear().apply()

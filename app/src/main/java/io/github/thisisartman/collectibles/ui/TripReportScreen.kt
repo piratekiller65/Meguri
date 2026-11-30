@@ -77,7 +77,9 @@ private data class ReportSpec(
     val countText: String,
     val kinds: List<Pair<String, Int>>, // label, colour
     val lines: List<ReportLine>,
-    val more: String?,
+    /** Every find of the day, for "+N more": the image counts the lines it could draw (#278). */
+    val total: Int,
+    val moreFmt: String,
     val photos: List<String>,
     val bg: Int, val fg: Int, val muted: Int, val accent: Int,
     val footer: String,
@@ -106,14 +108,18 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
     val finds by remember(chosen) { chosen?.let { vm.findsBetween(it, TripReport.nextDay(it)) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val customTypes = LocalCustomTypes.current
     val rows = remember(finds, items, customTypes) {
-        finds.mapNotNull { f -> items[f.find.itemId]?.item?.let { i -> ReportRow(f.find, i, i.customTypeId?.let { customTypes[it]?.name }) } }
+        // Catching up is not a trip (#277, owner 2026-11-30): Collection check, notebook pages and photo files stay out
+        finds.filter { it.find.via != io.github.thisisartman.collectibles.data.Via.BULK }
+            .mapNotNull { f -> items[f.find.itemId]?.item?.let { i -> ReportRow(f.find, i, i.customTypeId?.let { customTypes[it]?.name }) } }
     }
-    val trip = remember { vm.currentTrip() }
+    // The route Trip mode ran with that day, if it ran (#276); planning a route alone doesn't name a day
+    val ran = remember(chosen) { chosen?.let { vm.tripRanOn(it) } }
 
     // Everything the image needs, resolved here so the drawing code needs no Compose
     val scheme = MaterialTheme.colorScheme
     val types = LocalTypeColors.current
-    val found = rows.sumOf { it.find.quantity }
+    // Finds, as the day chip counts them (#278); the kinds line counts copies
+    val found = rows.size
     val countText = pluralStringResource(R.plurals.finds, found, found)
     val sepText = sep()
     val kindFmt = stringResource(R.string.trip_report_kind)
@@ -133,9 +139,9 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
         if (chosen == null || rows.isEmpty()) null else {
             val time = Dates.timeFormat()
             val shown = rows.take(MAX_LINES)
-            // Today's planned route names the trip; another day is just its date
-            val routeLine = trip?.takeIf { TripReport.dayStart(it.untilMs) == chosen }?.let { t ->
-                listOfNotNull(items[t.from]?.item?.displayName(ja), items[t.to]?.item?.displayName(ja)).takeIf { it.size == 2 }?.joinToString(" → ")
+            // The route Trip mode ran with that day names the trip; any other day is just its date (#276)
+            val routeLine = ran?.let { (from, to) ->
+                listOfNotNull(items[from]?.item?.displayName(ja), items[to]?.item?.displayName(ja)).takeIf { it.size == 2 }?.joinToString(" → ")
             }
             ReportSpec(
                 title = Dates.day(context, chosen), subtitle = routeLine, countText = countText,
@@ -149,7 +155,7 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
                         r.find.acquiredAt?.takeIf { TripReport.hasTime(r.find) }?.let { time.format(Date(it)) }.orEmpty(), colorFor(r),
                     )
                 },
-                more = (rows.size - shown.size).takeIf { it > 0 }?.let { moreFmt.format(it) },
+                total = rows.size, moreFmt = moreFmt,
                 photos = finds.flatMap { f -> f.photos.filter { !it.missing }.map { it.contentUri } }.take(6),
                 bg = scheme.surface.toArgb(), fg = scheme.onSurface.toArgb(), muted = scheme.onSurfaceVariant.toArgb(), accent = scheme.primary.toArgb(),
                 footer = footer, sep = sepText,
@@ -270,17 +276,30 @@ private fun render(context: Context, s: ReportSpec): Bitmap {
     val nameP = paint(42f, s.fg)
     val timeP = paint(36f, s.muted)
     val bottom = H - 200f
+    val typeP = paint(34f, s.muted)
+    var drawn = 0
     for ((name, type, time, color) in s.lines) {
-        if (y + 70f > bottom) break
+        val tw = timeP.measureText(time)
+        val room = W - 2 * pad - 60f - tw - 30f
+        val suffix = s.sep + type
+        // One line when the name and its type fit; otherwise the name keeps the line and the type goes under it (#278)
+        val oneLine = nameP.measureText(name + suffix) <= room
+        val step = if (oneLine) 70f else 116f
+        // Keeps room for the "+N more" line while finds are still left after this one
+        if (y + step > bottom - (if (drawn + 1 < s.total) 64f else 0f)) break
         y += 70f
         c.drawCircle(pad + 12f, y - 14f, 12f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
-        val tw = timeP.measureText(time)
-        // The name gives way to the type, so a long name is cut and "· Ekitag" stays
-        val suffix = s.sep + type
-        c.drawText(fit(name, nameP, W - 2 * pad - 60f - tw - 30f - nameP.measureText(suffix)) + suffix, pad + 44f, y, nameP)
-        c.drawText(time, W - pad - tw, y, timeP)
+        if (oneLine) c.drawText(name + suffix, pad + 44f, y, nameP)
+        else {
+            c.drawText(fit(name, nameP, room), pad + 44f, y, nameP)
+            y += 46f
+            c.drawText(type, pad + 44f, y, typeP)
+        }
+        c.drawText(time, W - pad - tw, y - (if (oneLine) 0f else 46f), timeP)
+        drawn++
     }
-    s.more?.let { y += 64f; if (y < bottom + 40f) c.drawText(it, pad + 44f, y, paint(38f, s.muted)) }
+    // Every find the image leaves out is counted, also the ones that didn't fit (#278)
+    (s.total - drawn).takeIf { it > 0 }?.let { left -> y += 64f; c.drawText(s.moreFmt.format(left), pad + 44f, y, paint(38f, s.muted)) }
     // As tall as what is on it (finding 15): one find no longer leaves most of a story image empty
     val h = reportHeight(y)
     c.drawText(s.footer, pad, h - 110f, paint(40f, s.accent, bold = true))
