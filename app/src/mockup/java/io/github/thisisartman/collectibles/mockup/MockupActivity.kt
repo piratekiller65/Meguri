@@ -52,6 +52,7 @@ val MOCKUP_PAGES = listOf(
     "tablet-book" to "#151 round 4: My book (A to D) and Settings (A to C) on the tablet",
     "tablet-trip" to "#151 round 5: Trip, Trip report and Collection check on the tablet",
     "tablet-editor" to "#151 round 6: the photo editor on the tablet, A to D",
+    "tablet-whatsnew" to "#151 round 7: What's new on the tablet, A to C",
 )
 
 @Composable
@@ -64,6 +65,7 @@ fun MockupPage(page: String, dir: String?, repo: CollectionRepository) {
         "tablet-book" -> TabletBookPage()
         "tablet-trip" -> TabletTripPage()
         "tablet-editor" -> TabletEditorPage()
+        "tablet-whatsnew" -> TabletWhatsNewPage()
         else -> Column(Modifier.padding(24.dp)) {
             Text(if (page.isEmpty()) "No page given" else "Unknown page: $page", style = MaterialTheme.typography.titleLarge)
             Text("Open one with --es page <name>. Pages:", Modifier.padding(top = 12.dp, bottom = 8.dp))
