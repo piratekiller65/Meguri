@@ -114,7 +114,7 @@ class CollectionRepository @Inject constructor(
     ): Pair<String, String> {
         val itemId = newId()
         val findId = newId()
-        val fix = location.lastKnown()?.takeIf { now() - it.timeMs <= 120_000 }
+        val fix = location.lastKnown()?.takeIf { it.freshAt(now()) }
         db.withTransaction {
             dao.insertItem(
                 Item(

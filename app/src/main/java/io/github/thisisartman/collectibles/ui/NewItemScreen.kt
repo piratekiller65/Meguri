@@ -32,8 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,8 +51,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.thisisartman.collectibles.R
+import io.github.thisisartman.collectibles.data.Item
 import io.github.thisisartman.collectibles.data.ItemType
 import io.github.thisisartman.collectibles.data.PlaceHit
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A kind offered in the form: one of Meguri's own, or one you made. */
@@ -70,11 +74,15 @@ private val BUILT_IN = listOf(ItemType.MANHOLE_CARD, ItemType.DAM_CARD, ItemType
 @Composable
 fun NewItemScreen(
     vm: MainViewModel, onBack: () -> Unit, onSaved: (itemId: String, findId: String, withPhoto: Boolean) -> Unit,
+    // "Already in Meguri": open that item instead (on a notebook page, use it for the stamp) (#281)
+    onExisting: (itemId: String) -> Unit,
     // From a notebook page (finding 33): only the item is made here; saving the page gives it its find, on the
     // page's date or today, so no photo, cost or position from the phone (the page is photographed at home)
     forNotebook: Boolean = false,
 ) {
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
+    val rows by vm.rows.collectAsStateWithLifecycle()
+    val here by vm.here.collectAsStateWithLifecycle()
     val ja = isJapanese()
     var name by rememberSaveable { mutableStateOf("") }
     var otherName by rememberSaveable { mutableStateOf("") }
@@ -83,7 +91,13 @@ fun NewItemScreen(
     var cost by rememberSaveable { mutableStateOf("") }
     var place by remember { mutableStateOf<PlaceHit?>(null) }
     var hits by remember { mutableStateOf<List<PlaceHit>?>(null) }
+    var offline by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
+    // Where you are, asked for afresh: a new item is placed there only with a recent fix, so ask now and say whether
+    // one was found (#281). The clock moves on so a fix that grows old stops reading "found"
+    if (!forNotebook) LaunchedEffect(Unit) { vm.refreshPosition() }
+    val now by produceState(System.currentTimeMillis()) { while (true) { delay(10_000); value = System.currentTimeMillis() } }
+    val positionFound = here.fix?.freshAt(now) == true
     var placeQuery by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -106,6 +120,10 @@ fun NewItemScreen(
         else -> false
     }
     val ok = name.isNotBlank() && (exact != null || (newKind && category != null)) && !saving
+    // The same name in the same type is most likely the same thing: offer it before a second tile is made (#281)
+    val existing = remember(rows, exact, name, otherName) {
+        exact?.let { e -> sameNameItem(rows.map { it.item }, e.type, e.customId, listOf(name, otherName)) }
+    }
 
     fun save(withPhoto: Boolean) {
         saving = true
@@ -219,8 +237,34 @@ fun NewItemScreen(
                 }
             }
 
+            existing?.let { item ->
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.new_already, item.displayName(ja)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        TextButton(onClick = { onExisting(item.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(if (forNotebook) R.string.new_already_use else R.string.new_already_open))
+                        }
+                    }
+                }
+            }
+
             // Where: your position by default, or a place found on OpenStreetMap (online)
             Text(stringResource(R.string.new_where), style = MaterialTheme.typography.labelLarge)
+            // Whether your position was found, so an item saved with no place is no surprise (#281)
+            if (place == null && !forNotebook) Text(
+                stringResource(
+                    when {
+                        positionFound -> R.string.new_position_found
+                        here.searching -> R.string.new_position_finding
+                        else -> R.string.new_position_none
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             val p = place
             if (p != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,7 +280,7 @@ fun NewItemScreen(
                     val q = placeQuery.ifBlank { name }
                     if (q.isNotBlank() && !searching) {
                         searching = true
-                        scope.launch { hits = vm.lookUpPlace(q, ja); searching = false }
+                        scope.launch { val r = vm.findPlace(q, ja); hits = r.hits; offline = r.offline; searching = false }
                     }
                 }
                 OutlinedTextField(
@@ -254,7 +298,8 @@ fun NewItemScreen(
                 )
                 if (searching) Text(stringResource(R.string.new_finding_place), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 hits?.let { list ->
-                    if (list.isEmpty()) Text(stringResource(R.string.new_no_place), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Offline is not "no place found": searching again in Japanese would not help (#281)
+                    if (list.isEmpty()) Text(stringResource(if (offline) R.string.new_offline else R.string.new_no_place), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     list.forEach { h ->
                         Column(
                             Modifier.fillMaxWidth().clickable {
@@ -290,5 +335,18 @@ fun NewItemScreen(
                 Text(stringResource(if (forNotebook) R.string.nb_new_save else R.string.new_save), maxLines = 1)
             }
         }
+    }
+}
+
+/**
+ * An item already in Meguri of [type] (for your own types, the same one: [customId]) whose Japanese or other name is
+ * exactly one of [names], ignoring case and spaces at the ends (#281). Exact only: a near name may be another place.
+ */
+internal fun sameNameItem(items: List<Item>, type: ItemType, customId: String?, names: List<String>): Item? {
+    val want = names.map { it.trim() }.filter { it.isNotEmpty() }
+    if (want.isEmpty()) return null
+    return items.firstOrNull { i ->
+        i.type == type && (type != ItemType.CUSTOM || i.customTypeId == customId) &&
+            listOfNotNull(i.nameJa, i.nameRomaji).any { n -> want.any { it.equals(n.trim(), ignoreCase = true) } }
     }
 }

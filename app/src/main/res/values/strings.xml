@@ -239,7 +239,14 @@
     <string name="new_use_position">Use my position</string>
     <string name="new_find_place">Search for the place</string>
     <string name="new_finding_place">Finding…</string>
-    <string name="new_no_place">No place found. OpenStreetMap often knows only the Japanese name: try that. Otherwise your position is used.</string>
+    <string name="new_no_place">No place found. OpenStreetMap often knows only the Japanese name: try that.</string>
+    <string name="new_offline">You\'re offline. Search again when you\'re online.</string>
+    <string name="new_position_found">Your position is used, unless you search for the place.</string>
+    <string name="new_position_finding">Finding your position…</string>
+    <string name="new_position_none">Your position isn\'t found yet. Without it, the item is saved with no place. You can add one later in Edit details.</string>
+    <string name="new_already">Already in Meguri: %1$s</string>
+    <string name="new_already_open">Open</string>
+    <string name="new_already_use">Use it</string>
     <string name="osm_credit">Places © OpenStreetMap contributors</string>
     <string name="new_cost">What you paid</string>
     <string name="collection_new_title">New category</string>

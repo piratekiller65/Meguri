@@ -366,17 +366,16 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                                 nav.popBackStack()
                                 nav.openItem(itemId)
                                 if (withPhoto) photo.capture(findId)
-                            })
+                            }, onExisting = { itemId -> nav.popBackStack(); nav.openItem(itemId) })
                         }
                     }
                     // "Not in Meguri? Add it" on a notebook stamp (finding 33): the new item becomes that stamp's choice,
                     // and Back returns to the stamps as they were
                     composable("new-for-notebook") {
                         Page {
-                            NewItemScreen(vm, forNotebook = true, onBack = { nav.popBackStack() }, onSaved = { itemId, _, _ ->
-                                NotebookSession.added(itemId)
-                                nav.popBackStack()
-                            })
+                            // The item already in Meguri is used for the stamp, as if just made (#281)
+                            val use: (String) -> Unit = { itemId -> NotebookSession.added(itemId); nav.popBackStack() }
+                            NewItemScreen(vm, forNotebook = true, onBack = { nav.popBackStack() }, onSaved = { itemId, _, _ -> use(itemId) }, onExisting = use)
                         }
                     }
                     composable("check") { Page { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }) } }

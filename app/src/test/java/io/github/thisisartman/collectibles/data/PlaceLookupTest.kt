@@ -34,4 +34,13 @@ class PlaceLookupTest {
             java.util.Locale.setDefault(before)
         }
     }
+
+    // #281: no network reads "You're offline", not "No place found"; a bad answer from the server is not offline
+    @Test fun noConnectionIsOfflineAndABadAnswerIsNot() {
+        assertEquals(true, PlaceLookup.isOffline(java.net.UnknownHostException("nominatim.openstreetmap.org")))
+        assertEquals(true, PlaceLookup.isOffline(java.net.SocketTimeoutException()))
+        assertEquals(true, PlaceLookup.isOffline(java.net.ConnectException()))
+        assertEquals(false, PlaceLookup.isOffline(java.io.IOException("Server returned HTTP response code: 429")))
+        assertEquals(false, PlaceLookup.isOffline(org.json.JSONException("not JSON")))
+    }
 }

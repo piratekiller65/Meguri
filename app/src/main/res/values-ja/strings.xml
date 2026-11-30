@@ -239,7 +239,14 @@
     <string name="new_use_position">現在地を使う</string>
     <string name="new_find_place">場所を検索</string>
     <string name="new_finding_place">検索中…</string>
-    <string name="new_no_place">見つかりませんでした。日本語の名前で試してください。見つからない場合は現在地を使います。</string>
+    <string name="new_no_place">見つかりませんでした。日本語の名前で試してください。</string>
+    <string name="new_offline">オフラインです。オンラインになってから検索してください。</string>
+    <string name="new_position_found">場所を検索しない場合は現在地を使います。</string>
+    <string name="new_position_finding">現在地を確認中…</string>
+    <string name="new_position_none">現在地がまだわかりません。このまま保存すると場所なしになります。あとで「詳細を編集」で追加できます。</string>
+    <string name="new_already">Meguriにあります：%1$s</string>
+    <string name="new_already_open">開く</string>
+    <string name="new_already_use">これを使う</string>
     <string name="osm_credit">場所 © OpenStreetMap contributors</string>
     <string name="new_cost">支払った金額</string>
     <string name="collection_new_title">新しいカテゴリー</string>
