@@ -679,65 +679,31 @@ fun MoreScreen(
             null -> {
                 // A newer release, when Check for updates is on (#131): first, where people see it
                 UpdateNote()
-                // Each line says what is set now, so nothing needs opening just to check. Order (owner, 2026-11-09):
-                // Appearance, Alerts, Backup and data, Categories, Catalogue, Help and about
-                val themeName = stringResource(
-                    when (AppLook.theme(context)) { AppLook.Theme.PHONE -> R.string.look_theme_phone; AppLook.Theme.LIGHT -> R.string.look_theme_light; AppLook.Theme.DARK -> R.string.look_theme_dark },
-                )
+                // Each line says what is inside the section, like Android's own Settings ("Mobile, Wi-Fi, hotspot"), not
+                // what is set now (owner, 2026-12-01: "the point of those subtitles is to explain what is inside that
+                // category"). Order (owner, 2026-11-09): Appearance, Alerts, Backup and data, Categories, Catalogue, Help
                 SectionLine(
                     titles.getValue(S_LOOK),
-                    listOfNotNull(
-                        themeName,
-                        stringResource(if (AppLook.available() && AppLook.deviceColours(context)) R.string.look_colours_wallpaper else R.string.look_colours_meguri),
-                        stringResource(if (ja) R.string.more_japanese else R.string.more_english),
-                    // Settings subtitles list like stock Android: "Mobile, Wi-Fi, hotspot" (owner, 2026-11-30)
-                    ).joinToString(stringResource(R.string.settings_list_sep)),
+                    stringResource(if (rememberWideLayout() != null) R.string.settings_sub_look_wide else R.string.settings_sub_look),
                     R.drawable.ic_settings_look, selected = highlight == S_LOOK,
                 ) { section = S_LOOK }
-                val alerts: AlertsViewModel = hiltViewModel()
-                val a = alerts.settings
                 SectionLine(
-                    titles.getValue(S_ALERTS),
-                    listOfNotNull(
-                        stringResource(if (a.geofenceOn) R.string.alerts_mode_always else if (a.tripOn) R.string.alerts_line_trip else R.string.alerts_mode_off),
-                        radiusText(a.radiusM),
-                        pluralStringResource(R.plurals.alerts_line_categories, ALERT_TYPES.count { it.first in a.types }, ALERT_TYPES.count { it.first in a.types }),
-                        if (a.quietOn) stringResource(R.string.alerts_line_quiet) else null,
-                    ).joinToString(stringResource(R.string.settings_list_sep)),
+                    titles.getValue(S_ALERTS), stringResource(R.string.settings_sub_alerts),
                     R.drawable.ic_settings_alerts, selected = highlight == S_ALERTS,
                 ) { section = S_ALERTS }
                 // The four kinds of notification, each a switch (#228)
-                val notifyOn = io.github.thisisartman.collectibles.alerts.NotifyCategory.entries.count { io.github.thisisartman.collectibles.alerts.NotifyPrefs.on(context, it) }
                 SectionLine(
-                    titles.getValue(S_NOTIFY),
-                    if (notifyOn == 4) stringResource(R.string.notify_sub_all) else stringResource(R.string.notify_sub_some, notifyOn),
+                    titles.getValue(S_NOTIFY), stringResource(R.string.settings_sub_notify),
                     R.drawable.ic_notification, selected = highlight == S_NOTIFY,
                 ) { section = S_NOTIFY }
-                val findsText = pluralStringResource(R.plurals.data_finds, findCount, findCount)
-                val dataLine = when {
-                    !autoOn -> stringResource(R.string.data_line_off, findsText)
-                    autoFailed -> autoSub
-                    autoLast != null -> stringResource(
-                        R.string.data_line_on,
-                        dateTimeText(autoLast),
-                        findsText,
-                    )
-                    else -> autoSub
-                }
+                // What is inside, unless the weekly backup failed: that still shows here, as it needs doing something
+                val dataLine = if (autoOn && autoFailed) autoSub else stringResource(R.string.settings_sub_data)
                 SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA) { section = S_DATA }
                 SectionLine(
-                    titles.getValue(S_CATALOGUE),
-                    run {
-                        val pics by CardPictures.have.collectAsState()
-                        val sep = stringResource(R.string.settings_list_sep)
-                        listOfNotNull(
-                            catalogue.keys.joinToString(sep) { prefectureName(it, ja) }.ifEmpty { null },
-                            if (pics.isNotEmpty()) pluralStringResource(R.plurals.catalogue_line_pictures, pics.size, pics.size) else null,
-                        ).joinToString(sep).ifEmpty { stringResource(R.string.settings_catalogue_sub) }
-                    },
+                    titles.getValue(S_CATALOGUE), stringResource(R.string.settings_sub_catalogue),
                     R.drawable.ic_settings_catalogue, selected = highlight == S_CATALOGUE,
                 ) { section = S_CATALOGUE }
-                SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_help_sub, BuildConfig.VERSION_NAME), R.drawable.ic_settings_help, last = true, selected = highlight == S_HELP) { section = S_HELP }
+                SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_sub_help), R.drawable.ic_settings_help, last = true, selected = highlight == S_HELP) { section = S_HELP }
             }
             S_COLLECTIONS -> {
                 // Owner, 2026-11-09: "categories you added yourself"; tap one to change it, remove it when empty
@@ -1214,7 +1180,7 @@ private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = f
     Row(
         Modifier.fillMaxWidth()
             // The section shown beside the list on a tablet held sideways (#151)
-            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
+            .then(if (selected) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
             .clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
