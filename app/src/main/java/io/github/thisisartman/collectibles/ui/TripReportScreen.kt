@@ -106,9 +106,12 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
     val finds by remember(chosen) { chosen?.let { vm.findsBetween(it, TripReport.nextDay(it)) } ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val customTypes = LocalCustomTypes.current
     val rows = remember(finds, items, customTypes) {
-        finds.mapNotNull { f -> items[f.find.itemId]?.item?.let { i -> ReportRow(f.find, i, i.customTypeId?.let { customTypes[it]?.name }) } }
+        // Catching up is not a trip (#277, owner 2026-11-30): Collection check, notebook pages and photo files stay out
+        finds.filter { it.find.via != io.github.thisisartman.collectibles.data.Via.BULK }
+            .mapNotNull { f -> items[f.find.itemId]?.item?.let { i -> ReportRow(f.find, i, i.customTypeId?.let { customTypes[it]?.name }) } }
     }
-    val trip = remember { vm.currentTrip() }
+    // The route Trip mode ran with that day, if it ran (#276); planning a route alone doesn't name a day
+    val ran = remember(chosen) { chosen?.let { vm.tripRanOn(it) } }
 
     // Everything the image needs, resolved here so the drawing code needs no Compose
     val scheme = MaterialTheme.colorScheme
@@ -133,9 +136,9 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
         if (chosen == null || rows.isEmpty()) null else {
             val time = Dates.timeFormat()
             val shown = rows.take(MAX_LINES)
-            // Today's planned route names the trip; another day is just its date
-            val routeLine = trip?.takeIf { TripReport.dayStart(it.untilMs) == chosen }?.let { t ->
-                listOfNotNull(items[t.from]?.item?.displayName(ja), items[t.to]?.item?.displayName(ja)).takeIf { it.size == 2 }?.joinToString(" → ")
+            // The route Trip mode ran with that day names the trip; any other day is just its date (#276)
+            val routeLine = ran?.let { (from, to) ->
+                listOfNotNull(items[from]?.item?.displayName(ja), items[to]?.item?.displayName(ja)).takeIf { it.size == 2 }?.joinToString(" → ")
             }
             ReportSpec(
                 title = Dates.day(context, chosen), subtitle = routeLine, countText = countText,

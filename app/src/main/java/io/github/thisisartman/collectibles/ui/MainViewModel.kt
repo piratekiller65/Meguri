@@ -291,6 +291,8 @@ class MainViewModel @Inject constructor(
         trips.clear()
     }
     fun currentTrip() = trips.current()
+    /** The route Trip mode ran with on a day, for the report (#276). */
+    fun tripRanOn(dayStart: Long) = trips.ranOn(dayStart)
 
     /**
      * A pasted link to two stations. Each end is matched by name first, then by position (the nearest station on

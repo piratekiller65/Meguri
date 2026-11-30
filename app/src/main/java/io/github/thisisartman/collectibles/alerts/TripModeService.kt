@@ -94,6 +94,8 @@ class TripModeService : Service() {
             stopSelfAndClear()
             return START_NOT_STICKY
         }
+        // The report names this day's route only because Trip mode ran with it (#276)
+        trips.current()?.let { trips.markRan(it) }
         main.removeCallbacks(stopAtEnd)
         main.postDelayed(stopAtEnd, (settings.tripUntilMs - System.currentTimeMillis()).coerceAtLeast(0))
         mode = settings.locationMode

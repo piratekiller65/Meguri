@@ -109,8 +109,11 @@ interface CollectionDao {
     @Query("SELECT * FROM acquisition WHERE acquired_at >= :from AND acquired_at < :to ORDER BY acquired_at")
     fun observeFindsBetween(from: Long, to: Long): Flow<List<FindWithPhotos>>
 
-    /** When each dated find was made, newest first: the days a report can be made for. */
-    @Query("SELECT acquired_at FROM acquisition WHERE acquired_at IS NOT NULL ORDER BY acquired_at DESC")
+    /**
+     * When each dated find was made, newest first: the days a report can be made for. Catching up (Collection check,
+     * notebook pages, photo files: BULK) is not a trip (#277).
+     */
+    @Query("SELECT acquired_at FROM acquisition WHERE acquired_at IS NOT NULL AND via != 'BULK' ORDER BY acquired_at DESC")
     fun observeFindTimes(): Flow<List<Long>>
 
     @Query("SELECT COUNT(*) FROM acquisition WHERE item_id = :itemId")
