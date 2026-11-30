@@ -90,9 +90,13 @@ data class CatalogRow(
             val coverLat = v("cover_lat")?.toDoubleOrNull()
             val coverLng = v("cover_lng")?.toDoubleOrNull()
             val cover = coverLat != null && coverLng != null && CoverCoords.inJapan(coverLat, coverLng)
+            // The place position too: half of one (a lat with no lng) leaves the row without it (review C6)
+            val lat = v("lat")?.toDouble()
+            val lng = v("lng")?.toDouble()
+            val placed = lat != null && lng != null
             CatalogRow(
                 type, key, code, nameJa, v("name_romaji"), v("series"), v("release_date"), v("prefecture"), v("municipality"),
-                v("place_name"), v("address"), v("place_phone"), v("lat")?.toDouble(), v("lng")?.toDouble(),
+                v("place_name"), v("address"), v("place_phone"), if (placed) lat else null, if (placed) lng else null,
                 v("hours_text"), v("closed_days"), v("notes"), v("source_url"),
                 v("line_id"), v("line_name_ja"), v("line_name_romaji"), v("line_seq")?.toInt(),
                 coverLat = if (cover) coverLat else null, coverLng = if (cover) coverLng else null,

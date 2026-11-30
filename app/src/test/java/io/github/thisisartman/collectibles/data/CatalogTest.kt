@@ -38,7 +38,7 @@ class CatalogTest {
 
     @Test
     fun reimportKeepsIdAndCreationAndDoesNotBlankFields() {
-        val first = CatalogRow.from(mapOf("type" to "MANHOLE_CARD", "name_ja" to "長岡市", "code" to "15-202-A001", "place_phone" to "0258-39-2020", "lat" to "37.44")).getOrThrow()
+        val first = CatalogRow.from(mapOf("type" to "MANHOLE_CARD", "name_ja" to "長岡市", "code" to "15-202-A001", "place_phone" to "0258-39-2020", "lat" to "37.44", "lng" to "138.85")).getOrThrow()
             .toItem(null, "id-1", 1000)
         val again = CatalogRow.from(mapOf("type" to "MANHOLE_CARD", "name_ja" to "長岡市", "code" to "15-202-A001", "name_romaji" to "Nagaoka-shi")).getOrThrow()
             .toItem(first, "id-2", 2000)
@@ -47,6 +47,7 @@ class CatalogTest {
         assertEquals(2000, again.updatedAt)
         assertEquals("0258-39-2020", again.placePhone)
         assertEquals(37.44, again.lat!!, 0.0)
+        assertEquals(138.85, again.lng!!, 0.0)
         assertEquals("Nagaoka-shi", again.nameRomaji)
     }
 
