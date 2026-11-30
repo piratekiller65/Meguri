@@ -5,7 +5,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 ## [Unreleased]
 
 ### Everything in this release
-- Tile size: + makes the tiles bigger and − smaller, and the number shows the size (1 to 4) instead of how many fit in a row (#PRT)
+- Tile size: + makes the tiles bigger and − smaller, and the number shows the size (1 to 4) instead of how many fit in a row (#303)
 
 ## [0.7.4] - 2026-11-29
 
