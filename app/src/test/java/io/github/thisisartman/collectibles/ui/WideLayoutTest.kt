@@ -71,8 +71,8 @@ class WideLayoutTest {
     }
 
     @Test fun `a place takes the sheet to half at least`() {
-        assertEquals(SheetStop.HALF, WideLayout.placeStop(SheetStop.STOWED))
-        assertEquals(SheetStop.HALF, WideLayout.placeStop(SheetStop.HALF))
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.STOWED))
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.HALF))
         assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.FULL))
     }
 

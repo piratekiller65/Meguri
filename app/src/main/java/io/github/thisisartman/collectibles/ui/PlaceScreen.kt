@@ -119,12 +119,12 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                 enabled = place != null,
             ) { title() }
         }
-        // In the tablet's Nearby sheet (#151, option A): a compact row with Back and the place's name, under the
-        // sheet's handle; on the phone the page's own top bar
+        // In the tablet's Nearby sheet (#151, option A): a compact row with Back and the kind, as on the phone's top
+        // bar (the name is the headline below), under the sheet's handle; on the phone the page's own top bar
         if (inSheet) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
             Box(Modifier.weight(1f)) {
-                tipped { Text(place?.let { Places.name(it, ja) } ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                tipped { Text(place?.let { stringResource(it.kind.one()) } ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         } else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),

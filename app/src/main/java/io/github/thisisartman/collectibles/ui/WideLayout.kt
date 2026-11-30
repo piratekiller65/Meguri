@@ -121,7 +121,7 @@ object WideLayout {
     }
 
     /** The sheet's height while a place shows in it (#151, option A): at least half; a full sheet stays full. */
-    fun placeStop(current: SheetStop): SheetStop = if (current == SheetStop.FULL) SheetStop.FULL else SheetStop.HALF
+    fun placeStop(@Suppress("UNUSED_PARAMETER") current: SheetStop): SheetStop = SheetStop.FULL  // owner, #151: a place grows the sheet to full height
 
     /**
      * The camera centre that shows [lat], [lng] at [dxDp], [dyDp] from the map's middle (right and down positive), at
