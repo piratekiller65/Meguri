@@ -215,7 +215,7 @@
     <string name="photo_done">完了</string>
     <string name="a11y_photo_kind">写真：%1$s。タップで変更・削除</string>
     <string name="menu_settings">設定</string>
-    <string name="menu_open">メニュー</string>
+    <string name="menu_open">その他のオプション</string>
     <string name="nav_log">記録</string>
     <string name="nearby_search">スタンプやカードを検索</string>
     <string name="nearby_search_clear">検索を消す</string>
@@ -260,8 +260,8 @@
     <string name="find_edit_title">この記録</string>
     <string name="find_quantity">数</string>
     <string name="find_cost">支払った金額</string>
-    <string name="a11y_less">1つ減らす</string>
-    <string name="a11y_more">1つ増やす</string>
+    <string name="a11y_less">減らす</string>
+    <string name="a11y_more">増やす</string>
     <string name="nearby_tab_mine">その他</string>
     <string name="check_title">コレクションチェック</string>
     <string name="check_hint">持っているものにチェックを付けます。左右にスワイプすると次のグループです。</string>
@@ -277,7 +277,7 @@
     <string name="trip_from">出発</string>
     <string name="trip_to">到着</string>
     <string name="trip_pick_station">駅を選ぶ</string>
-    <string name="trip_station_search">駅名</string>
+    <string name="trip_station_search">駅を検索</string>
     <string name="trip_swap">出発と到着を入れ替え</string>
     <string name="trip_link">Googleマップのリンク</string>
     <string name="trip_link_hint">経路のリンク</string>
@@ -312,7 +312,7 @@
     <string name="trip_share_directions">経路：%1$s</string>
     <string name="trip_route_until">%1$s → %2$s（%3$sまで）</string>
     <string name="trip_get_off_next">次に降りる駅：%1$s・%2$s</string>
-    <string name="trip_clear">計画を消す</string>
+    <string name="trip_clear">クリア</string>
     <string name="trip_report">トリップレポート</string>
     <string name="trip_report_none">まだ集めたものがありません。集めたものはそれぞれ集めた日に残ります。</string>
     <string name="trip_report_share_image">画像を共有</string>
@@ -328,8 +328,8 @@
     <string name="none_here_ask">%1$s？</string>
     <string name="none_here_marked">%1$s・確認日 %2$s</string>
     <string name="none_here_undo">あった</string>
-    <string name="photo_cover_set">表示写真にする</string>
-    <string name="photo_cover_clear">表示写真をやめる</string>
+    <string name="photo_cover_set">カバー写真に設定</string>
+    <string name="photo_cover_clear">カバー写真から外す</string>
     <string name="alert_station_rule">駅スタンプは、今日のトリップで降りる駅でだけ通知します（メニューのトリップ）。通過する駅では通知せず、トリップを計画していなければ駅の通知はありません。</string>
     <string name="settings_alerts">通知</string>
     <string name="settings_data">バックアップとデータ</string>
@@ -409,7 +409,7 @@
     <string name="edit_use_here">現在地を使う</string>
     <string name="edit_link">Googleマップのリンク</string>
     <string name="edit_read">読み取る</string>
-    <string name="edit_search">場所を検索</string>
+    <string name="edit_search">検索</string>
     <string name="edit_find">検索</string>
     <string name="edit_save">保存</string>
     <string name="edit_link_failed">このリンクからは場所を読み取れません（短縮リンクは一度ネット接続が必要です）。</string>
@@ -510,7 +510,7 @@
     <string name="nb_keep">残す</string>
     <string name="nb_change">変更</string>
     <string name="nb_seems">%1$sのようです</string>
-    <string name="nb_search">駅名・場所を入力</string>
+    <string name="nb_search">検索</string>
     <string name="nb_not_in_meguri">Meguriにない？追加する</string>
     <plurals name="nb_save">
         <item quantity="other">%d個を保存</item>
@@ -691,9 +691,8 @@
     <string name="privacy_cards">「ダウンロード」を押したときのカード画像：カード番号</string>
     <string name="privacy_directions">経路はGoogleマップで場所を開きます。旅に貼ったGoogleマップのリンクは、行き先を調べるために一度開きます</string>
     <string name="privacy_play">通知のための現在地とカードスキャンは、スマホのGoogle Playサービスを使います</string>
-    <string name="a11y_plus">スキャン、検索、追加</string>
     <string name="photo_cover_auto">選ぶまでは最新の写真を表示します。</string>
-    <string name="photo_cover_keep">表示画像として固定</string>
+    <string name="photo_cover_keep">カバー写真のままにする</string>
     <string name="check_no_prefecture">都道府県なし</string>
     <plurals name="check_left">
         <item quantity="other">残り%1$d</item>
@@ -748,7 +747,7 @@
     <string name="feedback_no_mail_app">メールアプリを開けませんでした。メールアプリを設定してからもう一度お試しください。</string>
     <string name="regions_builtin">カード・スタンプは以前のバージョンからこの端末にあります。ダウンロードしても記録はそのままで、更新と地図が追加されます。</string>
     <string name="map_credits_title">地図データ</string>
-    <string name="item_picture_open">表示画像を開く</string>
+    <string name="item_picture_open">カバー写真を開く</string>
     <plurals name="no_stamp_count"><item quantity="other">スタンプなし %d</item></plurals>
     <string name="filter_empty_have">まだ何も集めていません</string>
     <string name="filter_empty_to_get">ここはすべて集めました</string>

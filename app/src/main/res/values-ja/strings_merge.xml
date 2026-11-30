@@ -20,7 +20,7 @@
     <string name="merge_this_phone">この端末</string>
     <string name="merge_the_backup">バックアップ</string>
     <string name="merge_kept">残す</string>
-    <string name="merge_field_cover">表示画像</string>
+    <string name="merge_field_cover">カバー写真</string>
     <string name="merge_field_position">マンホールの位置</string>
     <string name="merge_field_notes">メモ</string>
     <string name="merge_field_hours">時間</string>
