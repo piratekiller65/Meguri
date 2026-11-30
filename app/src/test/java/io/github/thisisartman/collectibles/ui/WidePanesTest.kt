@@ -55,6 +55,11 @@ class WidePanesTest {
         assertEquals("data", SettingsPages.topOf("weekly"))
         assertEquals("alerts", SettingsPages.topOf("alert_categories"))
         assertEquals("look", SettingsPages.topOf("look"))
+        // #300: Shortcuts and a tablet's What's new are pages under Help and about, so a sideways tablet shows them
+        assertEquals("help", SettingsPages.topOf("shortcuts"))
+        assertEquals("help", SettingsPages.topOf("whats_new"))
+        assertEquals("whats_new", WideLayout.paneDetail("whats_new", SettingsPages.all, portrait = false))
+        assertEquals("shortcuts", WideLayout.paneDetail("shortcuts", SettingsPages.all, portrait = true))
         assertNull(SettingsPages.topOf(null))
     }
 }

@@ -145,7 +145,7 @@
     <string name="trip_needs_location">Travelling alerts need location access.</string>
     <string name="trip_stopped_no_location">Travelling alerts turned off: Meguri no longer has location access.</string>
     <!-- Location updates (#218) -->
-    <string name="alerts_location_updates">Location updates</string>
+    <string name="alerts_location_updates">Update frequency</string>
     <string name="alerts_location_battery">Low power</string>
     <string name="alerts_location_realtime">High priority</string>
     <string name="alerts_location_battery_sub">Saves battery, but alerts may arrive late. Recommended for every day.</string>
@@ -158,9 +158,9 @@
     <string name="bg_dialog_title">Allow location all the time?</string>
     <string name="bg_dialog_text">Android asks on a separate page. Choose \"Allow all the time\" so alerts can come while the app is closed. Meguri never sends your location anywhere.</string>
     <string name="bg_dialog_go">Continue</string>
-    <string name="quiet_title">Quiet at night</string>
+    <string name="quiet_title">Bedtime mode</string>
     <string name="quiet_sub">No alerts from 22:00 to 07:00</string>
-    <string name="setup_title">Keep alerts working in the background</string>
+    <string name="setup_title">Allow background activity</string>
     <string name="setup_sub">Set battery use for Meguri to Unrestricted, so the phone does not stop alerts.</string>
     <string name="setup_sub_samsung">Set battery use for Meguri to Unrestricted and keep it out of Sleeping apps, so the phone does not stop alerts.</string>
     <string name="notif_off">Notifications are off for Meguri. Alerts need them: tap to turn them on.</string>
@@ -199,7 +199,7 @@
     <string name="welcome_catalogue">A catalogue lists what there is to collect and where. Start with the Niigata one, which comes with the app, or load your own CSV file.</string>
     <string name="welcome_load_bundled">Load the Niigata catalogue</string>
     <string name="welcome_load_file">Load a CSV file</string>
-    <string name="welcome_other_ways">Moving from another phone? Settings › Backup and data › Restore from a backup. Anything not in a catalogue can still be logged with +.</string>
+    <string name="welcome_other_ways">Moving from another phone? Settings › Data &amp; backup › Restore backup. Anything not in a catalogue can still be logged with +.</string>
 
     <!-- Colour setting (#57, Legion) -->
     <string name="look_device_colours_sub">Use your phone\'s wallpaper colours instead of Meguri\'s own. The colours for each category stay the same.</string>
@@ -254,7 +254,7 @@
     <string name="collection_color">Colour</string>
     <string name="collection_icon">Icon</string>
     <string name="collection_has_cost">Note what I paid</string>
-    <string name="collection_new">New category</string>
+    <string name="collection_new">New type</string>
     <string name="more_my_collections">Categories</string>
     <string name="quantity_times">×%1$d</string>
     <string name="find_edit_title">This find</string>
@@ -332,11 +332,10 @@
     <string name="photo_cover_clear">Remove cover photo</string>
     <string name="alert_station_rule">Station stamps alert only at stations you get off at in today\'s trip (menu, Trip). Riding through a station never alerts, and with no trip planned there are no station alerts.</string>
     <string name="settings_alerts">Alerts</string>
-    <string name="settings_data">Backup and data</string>
+    <string name="settings_data">Data &amp; backup</string>
     <string name="settings_look">Appearance</string>
     <string name="settings_catalogue">Catalogue</string>
     <string name="settings_catalogue_sub">Regions · card pictures · load a CSV for more</string>
-    <string name="settings_catalogue_note">Each prefecture is its own download, under Regions: what you can collect there, and an offline map if you want one. Load a CSV to add or update items; your finds are never removed.</string>
     <string name="settings_help">Help and about</string>
     <string name="settings_help_sub">Version %1$s</string>
     <string name="settings_collections_sub">None yet</string>
@@ -490,7 +489,7 @@
     <string name="type_place_plural">Places</string>
     <string name="cards_download">Card pictures</string>
     <string name="cards_none">No manhole cards in your catalogue yet. Download a region under Regions first.</string>
-    <string name="cards_download_sub">%1$d of %2$d on this phone. Tap to download the rest from the card site (Eki kara Manhole), for your own use: they stay on this phone, not in backups. Pictures © GKP and each city.</string>
+    <string name="cards_download_sub">%1$d of %2$d on this phone</string>
     <string name="cards_progress">Downloading %1$d of %2$d…</string>
     <string name="cards_done_ok">Card pictures: %1$d downloaded.</string>
     <plurals name="cards_not_on_site">
@@ -583,7 +582,7 @@
     <string name="help_whats_new">What\'s new</string>
     <string name="help_logs_sub">What the app recorded, to send when something goes wrong</string>
     <string name="help_about_sub">Version, licences and credits</string>
-    <string name="alerts_when">When to alert</string>
+    <string name="alerts_when">Alert type</string>
     <string name="alerts_mode_off">Off</string>
     <string name="alerts_mode_trip">Travelling</string>
     <string name="alerts_mode_always">Always</string>
@@ -626,7 +625,7 @@
         <item quantity="one">It has %1$d item. To remove the category, remove the item first: open it, then More options, Remove item.</item>
         <item quantity="other">It has %1$d items. To remove the category, remove them first: open each, then More options, Remove item.</item>
     </plurals>
-    <string name="cat_empty">No categories yet.</string>
+    <string name="cat_empty">No custom types yet.</string>
     <string name="alerts_target_own">Custom distance. The other categories use the default.</string>
     <string name="alerts_target_same">Uses the default. Move the slider to set a custom distance.</string>
     <string name="alerts_use_main">Revert to default</string>
@@ -634,11 +633,11 @@
     <string name="about_dev_mode">Developer mode</string>
     <string name="about_dev_mode_sub">Logs every tap, page, import, backup and scan, so a problem can be traced. Open them in Help and about, then Logs.</string>
     <string name="about_dev_mode_dev">Always on in the dev build: every tap, page, import, backup and scan is logged.</string>
-    <string name="alerts_distances">Distance by category</string>
+    <string name="alerts_distances">Within distance</string>
     <string name="alerts_distances_hide">Hide distances</string>
     <string name="alerts_distances_show">Show distances</string>
     <string name="alerts_default_mark">Default</string>
-    <string name="cat_yours">Your categories</string>
+    <string name="cat_yours">Custom types</string>
     <string name="alerts_line_trip">Travelling</string>
     <plurals name="alerts_line_categories">
         <item quantity="one">%1$d category</item>
@@ -664,9 +663,9 @@
     <string name="about_art">Fonts and icons</string>
     <string name="about_inspired">Inspired by</string>
     <string name="about_inspired_intro">Apps whose ideas Meguri follows. No code is taken from them.</string>
-    <string name="credit_image_toolbox">Photo editor: inspired by its crop frames</string>
+    <string name="credit_image_toolbox">Photo editor: its crop frames</string>
     <string name="credit_cashew">Changelog style</string>
-    <string name="credit_kashcal">Changelog style</string>
+    <string name="credit_kashcal">Changelog: the full list of each release, as Added, Changed and Fixed</string>
     <string name="about_licences">Third-party licences</string>
     <string name="about_licences_sub">%1$d libraries Meguri is built with</string>
     <string name="about_licences_intro">Tap a name to open the project, or its licence.</string>
@@ -742,9 +741,9 @@
     <string name="regions_update_all">Update all (%1$s)</string>
     <string name="regions_with_map">Offline map (%1$s)</string>
     <string name="regions_download">Download (%1$s)</string>
-    <string name="regions_on_phone">On this phone, with its map</string>
-    <string name="regions_on_phone_no_map">On this phone, without its map</string>
-    <string name="regions_on_phone_plain">On this phone</string>
+    <string name="regions_on_phone">Downloaded</string>
+    <string name="regions_on_phone_no_map">Downloaded, no map</string>
+    <string name="regions_on_phone_plain">Downloaded</string>
     <plurals name="regions_partial">
         <item quantity="one">Part of it is on this phone: %d download is missing</item>
         <item quantity="other">Part of it is on this phone: %d downloads are missing</item>
@@ -811,9 +810,9 @@
     <!-- Settings rows: what is inside each section, like Android's own Settings (owner, 2026-12-01) -->
     <string name="settings_sub_look">Theme, colours, Nearby, language</string>
     <string name="settings_sub_look_wide">Theme, colours, Nearby, handedness, language</string>
-    <string name="settings_sub_alerts">When to alert, distance, categories, quiet at night</string>
+    <string name="settings_sub_alerts">Alert type, distance, update frequency, categories, bedtime mode</string>
     <string name="settings_sub_notify">Alerts, suggestions, backups, updates</string>
-    <string name="settings_sub_data">Backup, restore, categories, photos</string>
+    <string name="settings_sub_data">Custom types, photos, backup, restore</string>
     <string name="settings_sub_catalogue">Regions, card pictures, installed catalogues</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
 </resources>

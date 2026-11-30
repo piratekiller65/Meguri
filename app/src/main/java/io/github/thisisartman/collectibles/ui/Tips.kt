@@ -5,7 +5,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import io.github.thisisartman.collectibles.R
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,9 +90,12 @@ object Tips {
         state.value = after
     }
 
-    /** Every tip shows again, the Nearby bubble too. */
+    /** Scan's walk-through before Type code, shown once; kept in this file, so Show tips again brings it back. */
+    const val CODE_TUTORIAL = "code_tutorial_seen"
+
+    /** Every tip already seen shows again (#300), the Nearby bubble and the code walk-through too. */
     fun reset(context: Context) {
-        prefs(context).edit().remove("seen").apply()
+        prefs(context).edit().remove("seen").remove(CODE_TUTORIAL).apply()
         state.value = TipLog()
         NearbyPrefs.resetHelp(context)
     }
@@ -94,8 +105,8 @@ object Tips {
 class TipLine(val icon: ImageVector, val title: String?, val text: String)
 
 /**
- * The shared tip bubble (#224): the Nearby help bubble's look, a caret pointing at its target, Got it on the last
- * line's row, a tap outside closes. Opens under its anchor (the composable it is placed in), or over it with [above].
+ * The shared tip bubble (#224): the Nearby help bubble's look, a caret pointing at its target, Got it on its own row
+ * under the text, a tap outside closes. Opens under its anchor (the composable it is placed in), or over it with [above].
  */
 @Composable
 fun TipBubble(lines: List<TipLine>, onDismiss: () -> Unit, above: Boolean = false) {
@@ -126,7 +137,7 @@ enum class TipCaret { ABOVE, BELOW, NONE }
 
 /**
  * The tip bubble itself (#224), shared by every first-time tip and the tour (#236): the inverse surface, rounded 16 dp,
- * a caret [caretStart] in from the left, the lines, and Got it on the last line when [onGotIt] is given.
+ * a caret [caretStart] in from the left, the lines, and Got it on its own row under them when [onGotIt] is given.
  */
 @Composable
 fun TipBody(
@@ -145,12 +156,22 @@ fun TipBody(
         }
         if (caret == TipCaret.ABOVE) tip()
         Surface(color = bg, contentColor = ink, shape = RoundedCornerShape(16.dp), shadowElevation = 6.dp) {
-            Column(
-                Modifier.padding(start = 16.dp, end = if (onGotIt != null) 4.dp else 16.dp, top = 12.dp, bottom = if (onGotIt != null) 2.dp else 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                lines.forEachIndexed { i, l -> HelpLine(l.icon, l.title, l.text.oneSentencePerLine(), onGotIt = if (i == lines.lastIndex) onGotIt else null) }
-                footer?.invoke()
+            // Got it sits on a row of its own under the text, on the right (#300, owner 2026-12-01: beside the last
+            // line it looked cramped, worse with long Japanese or large text). Without it the padding is as before:
+            // the tour measures its bubble to place it
+            Column(Modifier.padding(top = 12.dp, bottom = if (onGotIt != null) 4.dp else 12.dp)) {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lines.forEach { l -> HelpLine(l.icon, l.title, l.text.oneSentencePerLine()) }
+                    footer?.invoke()
+                }
+                if (onGotIt != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onGotIt, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(
+                            stringResource(R.string.nearby_help_got_it), color = MaterialTheme.colorScheme.inversePrimary,
+                            fontWeight = FontWeight.Bold, maxLines = 1,
+                        )
+                    }
+                }
             }
         }
         if (caret == TipCaret.BELOW) tip()

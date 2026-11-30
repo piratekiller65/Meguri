@@ -399,7 +399,7 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
                 // to add code")
                 else if (!s.cover) TextButton(onClick = {
                     result = null; typing = s
-                    if (!tips.getBoolean("code_tutorial_seen", false)) tutorial = true
+                    if (!tips.getBoolean(Tips.CODE_TUTORIAL, false)) tutorial = true
                 }) { Text(stringResource(R.string.scan_type_code)) }
                 // Pick by hand: the photo is filed as what it shows on the card picked, the card or its cover (finding 30)
                 else TextButton(onClick = {
@@ -428,7 +428,7 @@ fun ScanCardHost(vm: MainViewModel, nav: NavHostController, trigger: Int) {
         )
     }
     // Typing the code by hand, after the tutorial the first time
-    if (tutorial) CodeTutorial(onDone = { tips.edit().putBoolean("code_tutorial_seen", true).apply(); tutorial = false })
+    if (tutorial) CodeTutorial(onDone = { tips.edit().putBoolean(Tips.CODE_TUTORIAL, true).apply(); tutorial = false })
     else typing?.let { s ->
         val cards = rows.filter { it.item.type == ItemType.MANHOLE_CARD && it.item.code != null }
         TypeCodeDialog(

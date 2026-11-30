@@ -99,12 +99,16 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
 @Composable
 fun whatsNewTitle(): String = if (isJapanese()) "新しくなったこと" else "What's new"
 
-/** This version's notes, section by section; scrolls inside [modifier]'s height (the dialog and the tablet's sheet). */
+/**
+ * This version's notes, section by section; scrolls inside [modifier]'s height (the dialog and the tablet's sheet).
+ * Settings' own page on a tablet (#300) passes [scroll] false: the page already scrolls, and a scroll inside a scroll
+ * with no height of its own would crash.
+ */
 @Composable
-fun WhatsNewNotes(modifier: Modifier = Modifier) {
+fun WhatsNewNotes(modifier: Modifier = Modifier, scroll: Boolean = true) {
     val ja = isJapanese()
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        (if (scroll) modifier.verticalScroll(rememberScrollState()) else modifier).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         WhatsNew.current.forEach { s ->

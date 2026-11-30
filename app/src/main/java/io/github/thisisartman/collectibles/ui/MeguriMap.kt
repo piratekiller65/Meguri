@@ -84,6 +84,11 @@ fun MeguriMap(
     holdOnJapan: Boolean = false,
     // Prefectures shaded on the map (the onboarding's region step, #81); the camera fits them above [bottomInset]
     highlight: List<io.github.thisisartman.collectibles.data.Prefecture> = emptyList(),
+    // How strongly each shaded prefecture is filled, by its code, 0 to 1 (#300: a region downloading fills in as it
+    // goes); a prefecture not named here gets the usual shade
+    highlightLevel: Map<String, Float> = emptyMap(),
+    // False keeps the camera on all of Japan instead of fitting the shaded prefectures (#300, Catalogue's map)
+    frameHighlight: Boolean = true,
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
     // A tablet's side sheet in landscape (#151): how much of the map's left ([sideLeft]) or right side it covers, so
     // fits and centring keep to the rest. None on phones
@@ -215,7 +220,8 @@ fun MeguriMap(
                 s.addLayer(
                     org.maplibre.android.style.layers.FillLayer(LAYER_HIGHLIGHT, SRC_HIGHLIGHT).withProperties(
                         PropertyFactory.fillColor(Expression.color(routeColor)),
-                        PropertyFactory.fillOpacity(Expression.literal(0.28f)),
+                        // Each prefecture's own shade ([highlightLevel]), set on its feature
+                        PropertyFactory.fillOpacity(Expression.get(HIGHLIGHT_OPACITY)),
                         PropertyFactory.fillOutlineColor(Expression.color(routeColor)),
                     ),
                 )
@@ -471,20 +477,23 @@ fun MeguriMap(
         }
     }
     val insetPx = with(androidx.compose.ui.platform.LocalDensity.current) { bottomInset.roundToPx() }
-    LaunchedEffect(style, highlight, insetPx) {
+    LaunchedEffect(style, highlight, highlightLevel) {
         val s = style ?: return@LaunchedEffect
-        val m = map ?: return@LaunchedEffect
         s.publish(SRC_HIGHLIGHT,
             FeatureCollection.fromFeatures(
                 highlight.map { p ->
                     Feature.fromGeometry(
                         org.maplibre.geojson.MultiPolygon.fromLngLats(p.rings.map { ring -> listOf(ring.map { (x, y) -> Point.fromLngLat(x, y) }) }),
-                    )
+                    ).apply { addNumberProperty(HIGHLIGHT_OPACITY, highlightOpacity(highlightLevel[p.code])) }
                 },
             ),
         )
+    }
+    LaunchedEffect(style, highlight, insetPx) {
+        val m = map ?: return@LaunchedEffect
+        if (style == null) return@LaunchedEffect
         // Fit what is chosen (or all of Japan) into the space above the sheet
-        if (startOnJapan && !placed) {
+        if (startOnJapan && !placed && frameHighlight) {
             // Framed by each prefecture's main outline: Tokyo's islands reach 24.7°N and would frame most of Japan
             val pts = highlight.flatMap { it.mainRing() }.map { (x, y) -> LatLng(y, x) }
             val bounds = if (pts.size >= 2) LatLngBounds.Builder().includes(pts).build() else JAPAN
@@ -572,6 +581,14 @@ private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 /** The four main islands and Okinawa's north, for the map-first start (#81). */
 private const val SRC_HIGHLIGHT = "meguri-highlight"
 private const val LAYER_HIGHLIGHT = "meguri-highlight-fill"
+private const val HIGHLIGHT_OPACITY = "opacity"
+
+/**
+ * A shaded prefecture's fill (#300): the usual 0.28 when no level is given; with one, from faint at 0 to the usual
+ * shade at 1, so a region downloading fills in on the map as it goes.
+ */
+internal fun highlightOpacity(level: Float?): Float =
+    if (level == null) 0.28f else 0.06f + 0.22f * level.coerceIn(0f, 1f)
 
 private val JAPAN: LatLngBounds = LatLngBounds.Builder().include(LatLng(30.0, 129.3)).include(LatLng(45.6, 146.0)).build()
 

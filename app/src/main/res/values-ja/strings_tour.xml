@@ -26,5 +26,5 @@
     <string name="tour_trip_title">トリップ</string>
     <string name="tour_trip">ルートを決めると、途中の駅を通知します。省電力と高精度は 設定 › 通知 にあります。</string>
     <string name="tour_backup_title">バックアップ</string>
-    <string name="tour_backup">「今すぐバックアップ」でコピーを保存します。「バックアップから追加」で別のスマホのコレクションを取り込みます。</string>
+    <string name="tour_backup">「今すぐバックアップ」でコピーを保存します。「バックアップを復元」で別のスマホのコレクションを取り込みます。</string>
 </resources>

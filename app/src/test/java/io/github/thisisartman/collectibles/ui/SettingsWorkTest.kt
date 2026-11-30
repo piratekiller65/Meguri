@@ -15,6 +15,13 @@ class SettingsWorkTest {
         assertEquals(R.string.cards_done, SettingsWork.cardsDoneMessage(CardPictures.Result(0, 0, 2)))
     }
 
+    @Test fun cardPictureSizeComesFromTheOnesAlreadyHere() {
+        assertEquals(500_000L, SettingsWork.cardsEstimateBytes(haveCount = 4, haveBytes = 400_000, toFetch = 5))
+        // None here yet: no size, only the count
+        assertEquals(null, SettingsWork.cardsEstimateBytes(0, 0, 5))
+        assertEquals(null, SettingsWork.cardsEstimateBytes(4, 400_000, 0))
+    }
+
     @Test fun cardsNotOnTheSiteAreNotAFailure() {
         assertEquals(R.string.cards_done_ok, SettingsWork.cardsDoneMessage(CardPictures.Result(3, 0, 0)))
         assertEquals(R.string.cards_done_ok, SettingsWork.cardsDoneMessage(CardPictures.Result(0, 13, 0)))

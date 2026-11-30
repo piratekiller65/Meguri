@@ -99,7 +99,7 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 - My book has a "Menu" (icon) at the top right with "Trip", "Collection check", "Settings" and "Logs" (`ui/MenuButton.kt:32-61`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
 - Every other page opens on top, with a "Back" (icon) arrow at the top left. Page changes have no animation (`ui/App.kt:270-276`).
 - Phones in landscape: page content keeps a width of at most 640 dp, centred (`ui/App.kt`).
-- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included, and stay on screen on Nearby, My book and Settings ("Settings" lit while it is open). Nearby's list is a sheet beside the islands (section 2.3, Tablets). My book and Settings are sheets between the islands over a map of where you collected (`ui/WidePages.kt`, `WidePanes`): in landscape the sheet reaches nearly to the top, with the list on the left and the chosen page on the right, the same way round for either hand; in portrait the sheet is only as tall as its content (at most 90 % of the screen) and a chosen page opens in it with a "Back" (icon) arrow (sections 2.12 and 2.21). What's new opens in a sheet where Nearby's sits (section 2.23). Other pages keep the 640 dp column for now.
+- Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included, and stay on screen on Nearby, My book and Settings ("Settings" lit while it is open). Nearby's list is a sheet beside the islands (section 2.3, Tablets). My book and Settings are sheets between the islands over a map of where you collected (`ui/WidePages.kt`, `WidePanes`): in landscape the sheet reaches nearly to the top, with the list on the left and the chosen page on the right, the same way round for either hand; in portrait the sheet is only as tall as its content (at most 90 % of the screen) and a chosen page opens in it with a "Back" (icon) arrow (sections 2.12 and 2.21). What's new after an update opens in a sheet where Nearby's sits (section 2.23); from Settings it is a Settings page (section 2.21.11). Other pages keep the 640 dp column for now.
 
 ---
 
@@ -766,14 +766,14 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 
 | Sub-page | Back goes to |
 |---|---|
-| "Appearance", "Alerts", "Backup and data", "Catalogue", "Help and about" | Settings list |
+| "Appearance", "Alerts", "Notifications", "Data & backup", "Catalogue", "Help and about" | Settings list |
 | "Alert categories" | "Alerts" |
-| "Weekly backup", "Photos kept in Meguri", "Categories" | "Backup and data" |
-| "Installed catalogues" | "Catalogue" |
-| "About" | "Help and about" |
+| "Weekly backup", "Photos kept in Meguri", "Custom types" | "Data & backup" |
+| "Regions", "Installed catalogues" | "Catalogue" |
+| "About", "Shortcuts", "What's new" (tablets only) | "Help and about" |
 | "Map and data sources", "Fonts and icons", "Third-party licences", "Privacy" | "About" |
 
-**On a tablet** (`ui/MoreScreen.kt`, `ui/WidePages.kt`). The corner islands stay on screen, with "Settings" lit, and Settings sits in a sheet over a map of where you collected.
+**On a tablet** (`ui/MoreScreen.kt`, `ui/WidePages.kt`). The corner islands stay on screen, with "Settings" lit, and Settings sits in a sheet over a map of where you collected. Under "Catalogue" and its pages the map shows all of Japan instead, with the prefectures on this phone shaded; a prefecture being downloaded fills in on the map as the download goes (`CatalogueMap`, `ui/RegionsPage.kt`).
 - Landscape: the Settings list on the left (titled "Settings", no "Back" arrow) and a page on the right, side by side, the same way round for either hand. At first the right side shows "Appearance"; tap a row to show its page instead. The row of the page shown is highlighted (for an inner page such as "Regions", its section, "Catalogue"). A section's page has its name at the top and no arrow; an inner page has a "Back" (icon) arrow up to its section.
 - Portrait: the list in the sheet, only as tall as it needs. Tap a row: its page opens in the same sheet, with a "Back" (icon) arrow and its name at the top.
 - Back goes up one level as in the table above, but in landscape a section's page does not go back to the list (the list is already beside it): Back from "Appearance" or "Alerts" leaves Settings.
@@ -781,7 +781,7 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 
 #### 2.21.1 Settings list
 
-Title "Settings". Five rows, each with a round icon badge, a bold name, a grey line saying what is set now, and an arrow (`ui/MoreScreen.kt:334-386`). (Figure 18)
+Title "Settings". Six rows, each with a round icon badge, a bold name, a grey line saying what is inside the section (not what is set now, like Android's own Settings), and an arrow (`ui/MoreScreen.kt`, `SectionLine`). (Figure 18; the figure still shows the older lines)
 
 <p><img src="guide-media/shots/23-settings.png" width="300" alt="Settings"></p>
 
@@ -789,11 +789,12 @@ Title "Settings". Five rows, each with a round icon badge, a bold name, a grey l
 
 | Row | Grey line |
 |---|---|
-| "Appearance" | Theme, colours, language, for example "System, Meguri, English" |
-| "Alerts" | "Always", "While travelling" or "Off", the default distance, "%1$d categories", "quiet 22:00–07:00" when quiet hours are on |
-| "Backup and data" | "Weekly backup off, %1$s" (finds), "Weekly, last %1$s, %2$s" (date and finds), "The last backup failed. Tap to pick the folder again.", or "On. The first backup is on its way." |
-| "Catalogue" | The loaded prefectures, and "%1$d card pictures" when any; with neither, "Niigata, Saitama and Tokyo built in · card pictures · load a CSV for more" |
-| "Help and about" | "What's new, logs, version %1$s" |
+| "Appearance" | "Theme, colours, Nearby, language" ("handedness" too on a tablet) |
+| "Alerts" | "Alert type, distance, update frequency, categories, bedtime mode" |
+| "Notifications" | "Alerts, suggestions, backups, updates" |
+| "Data & backup" | "Custom types, photos, backup, restore"; when the weekly backup failed, the failure instead, as it needs doing something |
+| "Catalogue" | "Regions, card pictures, installed catalogues" |
+| "Help and about" | "Feedback, what's new, tips, updates, about" |
 
 Tap a row to open its page.
 
@@ -819,9 +820,11 @@ Each choice is one tap and is saved at once (section 5.1).
 
 <p><img src="guide-media/shots/26-alerts.png" width="300" alt="Alerts"></p>
 
-*Figure 20. Alerts, top to bottom: "When to alert", then Proximity alert settings with the "All categories" menu, the slider at 500 m and one custom distance (Station stamps, 200 m), then Alert categories, Quiet at night and Keep alerts working in the background.*
+*Figure 20. Alerts, top to bottom: "Alert type", then the distance with the "All categories" menu, the slider at 500 m and one custom distance (Station stamps, 200 m), then Alert categories, Bedtime mode and Allow background activity. The figure still shows the names before #300.*
 
-**"When to alert"**: "Off", "Travelling", "Always". (Figure 20)
+Names since #300 (owner, 2026-12-01; Android's own names where it has them): "When to alert" is "Alert type", "Distance by category" is "Within distance", "Location updates" is "Update frequency", "Quiet at night" is "Bedtime mode", and "Keep alerts working in the background" is "Allow background activity". "Distance" and "Alert categories" stay.
+
+**"Alert type"**: "Off", "Travelling", "Always". (Figure 20)
 - "Off": stops Proximity mode and removes the background alerts.
 - "Travelling": switches background alerts off if they were on, asks for location (and notifications on Android 13 and later), then starts Proximity mode until 23:59 (section 4.1).
 - "Always": needs Google Play services. Without them nothing changes, and the line under says "Not available on this phone (no Google Play services). Use Proximity mode." Without location it asks for location first, then for "Allow all the time". With location but not all the time, it shows the dialog "Allow location all the time?", "Android asks on a separate page. Choose "Allow all the time" so alerts can come while the app is closed. Meguri never sends your location anywhere.", with "Continue" (opens Android's page) and "Cancel". Once allowed, background alerts (geofences) switch on. A running Proximity mode stays on, so a planned trip keeps its "get off next" line.
@@ -859,9 +862,9 @@ When alerts are on but notifications are off: a red line "Notifications are off 
 
 **"Alert categories"** row, with "%1$d of %2$d" and the names switched on. Tap: opens the Alert categories page.
 
-**"Quiet at night"** switch, "No alerts from 22:00 to 07:00". On to start with.
+**"Bedtime mode"** switch, "No alerts from 22:00 to 07:00". On to start with.
 
-**"Keep alerts working in the background"**, with "Set battery use for Meguri to Unrestricted, so the phone does not stop alerts." (on Samsung phones: "Set battery use for Meguri to Unrestricted and keep it out of Sleeping apps, so the phone does not stop alerts."). Tap: opens the app's page in Android settings.
+**"Allow background activity"**, with "Set battery use for Meguri to Unrestricted, so the phone does not stop alerts." (on Samsung phones: "Set battery use for Meguri to Unrestricted and keep it out of Sleeping apps, so the phone does not stop alerts."). Tap: opens the app's page in Android settings.
 
 Each change re-registers the background alerts (section 4.1).
 
@@ -873,26 +876,27 @@ Each change re-registers the background alerts (section 4.1).
 
 Ekitag and your own categories are not listed and never alert (`ui/AlertsSection.kt:274-277`).
 
-#### 2.21.5 Backup and data
+#### 2.21.5 Data & backup
 
-(`ui/MoreScreen.kt:463-499`)
+(`ui/MoreScreen.kt`, `S_DATA`; called "Backup and data" before #300)
 
-<p><img src="guide-media/shots/28-data.png" width="300" alt="Backup and data"></p>
+<p><img src="guide-media/shots/28-data.png" width="300" alt="Data & backup"></p>
 
-*Figure 22. Backup and data: Backup (Back up now, Weekly backup with its switch, Restore from a backup), your categories, and Photos (Suggest new photos, Photos kept in Meguri).*
+*Figure 22. Data & backup as it was before #300 (Backup first, then your categories and Photos); the page now starts with Data.*
+
+**"Data"**
+- "Custom types", with their names, or "None yet". Tap: the Custom types page (section 2.21.8). Called "Categories" › "Your categories" before #300.
+- "Photos kept in Meguri", with "%1$d photos · %2$s" (count and size). Tap: the Photos kept page.
 
 **"Backup"** (Figure 22)
 - "Back up now", with "Saves a file with your finds, with or without photos". Tap: a dialog, "Include your photos? The file is larger with them.", with "Cancel", "Without photos" and "With photos". Either choice opens Android's save dialog, named `meguri-backup-photos-YYYYMMDD-HHMM.zip` or `meguri-backup-YYYYMMDD-HHMM.zip`. Then a snackbar "Saved %1$s: %2$s" (file name and counts, such as "21 finds, 119 items"), "Backup saved: %1$s", or "Couldn't save the backup".
 - "Weekly backup": the words, with the state line, open the Weekly backup page; the switch on the right, behind a thin line, turns it on or off. On opens Android's folder picker, starting in Documents; picking a folder turns it on and starts the first backup. Off stops it at once (`ui/MoreScreen.kt:474-476`, `data/AutoBackup.kt:68-90`).
-- "Restore from a backup", with "Replaces everything here with a backup file. Your current data is saved to Downloads first." Tap: Android's file picker, then the restore dialog (below).
+- "Restore backup", with "Restores a backup file" (#300: one row in place of "Restore from a backup", "Add from a backup" and "Add photos from a file"). While one of the three runs, the row shows how far it is; after, how the last one went, with Try again (icon) on a failure. Tap: a dialog "Restore backup" with three choices and "Cancel":
+  - "Replace everything" ("Replaces everything here with a backup file. Your current data is saved to Downloads first."): Android's file picker, then the restore dialog (below).
+  - "Add only what's missing" ("Adds what a backup has and this phone doesn't. Where the two differ, you pick."): Android's file picker, then Add from a backup's own dialogs (#209).
+  - "Add photos from a photo file" ("Adds the photos in a Meguri photo file to your collection. Nothing here is replaced or removed."): Android's file picker, then the photo file dialog (#188).
 - "Find my photos again", with "Needs access to all photos, to match them to your finds.", shown only while photos from a restore still need finding. Tap: asks for photo access, then matches photos to gallery pictures (section 3.13).
 
-**"Categories"**
-- "Your categories", with their names, or "Categories you added yourself, and adding one". Tap: the Categories page.
-
-**"Photos"**
-- "Suggest new photos" switch, "When you take a photo with the camera near something you have not collected, Meguri offers to add it. Needs access to your photos." Turning it on asks for photo access, photo locations and notifications; it stays off unless photo access and photo locations are both allowed (`ui/AlertsSection.kt:253-271`).
-- "Photos kept in Meguri", with "%1$d photos · %2$s" (count and size). Tap: the Photos kept page.
 
 **Restore dialog** (`ui/MoreScreen.kt:717-744`).
 - Title "Restore this backup?".
@@ -908,7 +912,7 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
 #### 2.21.6 Weekly backup
 
 (`ui/MoreScreen.kt:500-525`)
-- "Weekly backup" switch, "Once a week Meguri saves a backup to a folder you choose, and keeps the last few." Same as the switch on Backup and data.
+- "Weekly backup" switch, "Once a week Meguri saves a backup to a folder you choose, and keeps the last few." Same as the switch on Data & backup.
 - When on:
   - "Folder", with the folder's name ("?" when unknown). Tap: pick another folder.
   - "Include photos" switch, "Bigger files, and the photos come back on a new phone". On to start with.
@@ -926,12 +930,12 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
 
 Nothing on this page can be tapped.
 
-#### 2.21.8 Categories
+#### 2.21.8 Custom types
 
-(`ui/MoreScreen.kt:387-435`, `ui/CustomTypes.kt:164-244`)
-- With none: "Categories you add yourself show here. Add one below, or from + then Add."
-- One row per category of your own: its icon in its colour, its name, "Card", "Stamp" or "Other" and "%d item(s)", and an arrow. Tap: the edit dialog.
-- "New category" (text button). Tap: the new category dialog.
+(`ui/MoreScreen.kt`, `S_COLLECTIONS`; `ui/CustomTypes.kt:164-244`)
+- With none: "No custom types yet."
+- One row per type of your own: its icon in its colour, its name, "Card", "Stamp" or "Other" and "%d item(s)", and an arrow. Tap: the edit dialog.
+- "New type" (text button). Tap: the new category dialog (its own words still say "category").
 
 **Category dialog**, title "New category" or "Edit category":
 - "Name" (up to 40 characters). A name you already use (case ignored) shows "You already have a category with this name." and blocks saving.
@@ -949,15 +953,16 @@ Nothing on this page can be tapped.
 
 *Figure 23. Catalogue: the installed prefectures, card pictures (all 222 on this phone) and "Remove card pictures".*
 
+Three rows, each saying what it holds (#300). The figure still shows the older page.
+- "Regions", with "Download a prefecture's cards, stamps and offline map". Tap: the Regions page, where each prefecture says "Downloaded" (catalogue and map, or a prefecture without a map) or "Downloaded, no map".
 - "Installed catalogues", with "%1$d prefecture(s) · load a CSV for more". Tap: the Installed catalogues page. (Figure 23)
 - "Card pictures", with one of:
   - "Downloading %1$d of %2$d…" while downloading;
-  - "All %1$d on this phone, for your own use (not in backups). Pictures © GKP and each city, via Eki kara Manhole.";
-  - "%1$d of %2$d on this phone. Tap to download the rest from the card site (Eki kara Manhole), for your own use: they stay on this phone, not in backups. Pictures © GKP and each city."
+  - "All %1$d on this phone";
+  - "%1$d of %2$d on this phone";
+  - "No manhole cards in your catalogue yet. Download a region under Regions first."
 
-  Tap: downloads the missing pictures (section 3.14), then the snackbar "Card pictures: %1$d downloaded, %2$d not found". With every picture already there, a tap reports "Card pictures: 0 downloaded, 0 not found". A download keeps going while you move between Settings pages. Not confirmed from code, but likely: closing Settings stops it, since it runs in the Settings page's own scope (`ui/MoreScreen.kt:165-177`).
-- "Remove card pictures", shown when any are on the phone and none are downloading. Tap: deletes them all at once, with no second question.
-- Note: "The app comes with the catalogue and an offline map of Niigata, Saitama and Tokyo: manhole cards, station stamps, Ekitag, dam cards and roadside stations. Load a CSV to add or update items; your finds are never removed."
+  Tap (#300: it used to start the download straight away): a dialog that asks first, as Regions shows a size before downloading. "Download card pictures?", the number to fetch and "about" their size (worked out from the pictures already on the phone; the count only when there are none yet), then "From the card site, Eki kara Manhole, one at a time. They stay on this phone for your own use and never go into backups. Pictures © GKP and each city." Buttons: "Remove" (red, when any are on the phone), "Cancel" and "Download". "Download" fetches the missing pictures (section 3.14); the download itself is unchanged. With every picture already here the dialog is "Card pictures", "All %1$d on this phone, …", with "Remove" and "Close". "Remove" asks "Remove card pictures?" before deleting them. While a download runs, a tap does nothing.
 
 #### 2.21.10 Installed catalogues
 
@@ -971,9 +976,17 @@ Nothing on this page can be tapped.
 
 *Figure 24. Help and about: What's new (with the version), Logs and About.*
 
-- "What's new", with the version. Tap: the What's new dialog; on a tablet, the What's new sheet (section 2.23). (Figure 24)
+Top to bottom (`ui/MoreScreen.kt`, `S_HELP`):
+- "Send feedback", with "A note and screenshots, by email". Tap: the feedback sheet.
+- "What's new", with the version. Tap: on a phone, the What's new dialog. On a tablet (#300), the "What's new" page of Settings: beside the list when the tablet is sideways, in place of the list when upright, with the version and this version's notes; it used to open a separate sheet that hid Settings. (Figure 24)
+- "Shortcuts", with "Bottom bar and the Meguri icon". Tap (#300: the row couldn't be tapped before): the Shortcuts page, "Bottom bar" ("Tap Nearby again": Search; "Hold Nearby": Expand list; "Hold +": Scan; "Hold My book": Settings) and "Hold the Meguri icon" ("Add": Scan, search or add; "My book"; "Trip": Today's trip).
+- "Take the tour again", with "8 short steps".
+- "Show tips again", with "Each tip shows once more when you next open its page." Every tip already seen shows again wherever it appears: each first-time tip, the Nearby help bubble, and the walk-through before Scan's "Type code" (#300 added the last one).
+- "Check for updates" switch.
 - "Logs", with "What the app recorded, to send when something goes wrong". Tap: the Logs page.
 - "About", with "Version, licences and credits". Tap: the About page.
+
+Tips (#300): in every tip bubble "Got it" sits on its own row under the text, on the right, so long Japanese or large text no longer crowds it.
 
 #### 2.21.12 About
 
@@ -984,7 +997,7 @@ Nothing on this page can be tapped.
 *Figure 25. About: the icon, name and version, then Credits, Legal and Developer.*
 
 - The app icon, "Meguri", and "Version %1$s" with the version and code, such as "Version 0.3.0-beta.9 (11)". Tap the version: copies it and shows "Version copied". (Figure 25)
-- "Credits": "Map and data sources" (with the sources' names) and "Fonts and icons" (with their names).
+- "Credits": "Map and data sources" (with the sources' names), "Fonts and icons" (with their names) and "Inspired by": apps whose ideas Meguri follows, no code taken, each with what came from it (#300): Immich (map pins that show your photo, and close pins merged with a count), Organic Maps (the arrow beside the distance, one-line rows for hours, address and phone, the About page), Image Toolbox (the photo editor's crop frames), AFinity (What's new in a box that scrolls), Fossify Gallery and Calendar and Breezy Weather (the About page), Cashew (changelog style), KashCal (the changelog's full list, as Added, Changed and Fixed).
 - "Legal": "Third-party licences" ("%1$d libraries Meguri is built with", 9) and "Privacy" ("Your finds stay on this phone").
 - "Developer": "Developer mode" switch, "Logs every tap, page, import, backup and scan, so a problem can be traced. Open them in Help and about, then Logs." In the dev build the switch is on and cannot be changed, with "Always on in the dev build: every tap, page, import, backup and scan is logged."
 
@@ -1279,7 +1292,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 
 ### 3.15 Categories of your own
 
-- **Making one.** "New category" in Settings, "Backup and data", "Your categories"; or type a new category name on the Add form (section 2.9).
+- **Making one.** "New type" in Settings, "Data & backup", "Custom types"; or type a new category name on the Add form (section 2.9).
 - **Look.** Six colours (#7A5AA8, #2F6F8F, #A8611F, #4F7A2E, #A83A6E, #5A6470) and nine icons (`ui/CustomTypes.kt:53-57`).
 - **Card, stamp or other.** Taken from the icon: card, manhole and dam icons make a card category; stamp, museum, station, goshuin and Ekitag icons a stamp category; the general icon "other" (`ui/CustomTypes.kt:71-75`). Nearby lists card categories under "Cards", stamp categories under "Stamps", and others under "Other".
 - **"Note what I paid".** Adds "What you paid" to the Add form and to each find's dialog. On by default in the category dialog; off for a category made from the Add form.
@@ -1327,7 +1340,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 - Within the item's category distance: the default distance (500 m to start with), or the category's own. Station stamps start with their own 200 m.
 - The choices are 200 m, 500 m and 1 km. A distance saved by an older version reads as the nearest choice (`alerts/AlertSettings.kt:104-120`).
 - Not within 12 hours of the last alert for the same item.
-- Not between 22:00 and 07:00 while "Quiet at night" is on.
+- Not between 22:00 and 07:00 while "Bedtime mode" is on.
 - At most three alerts per check, nearest first (`alerts/AlertHandler.kt:85-88`).
 
 Geofences and Proximity mode both go through the same rules, so they never disagree (`alerts/AlertHandler.kt:15-18`).
@@ -1504,15 +1517,15 @@ Not confirmed from code: map pins have no screen-reader access of their own; the
 | Theme | Appearance | "Phone" | `look`: `theme` (`PHONE`, `LIGHT`, `DARK`) |
 | Colours | Appearance (Android 12+) | "Meguri" | `look`: `device_colours` = false |
 | Language | Appearance | English (Android 13+, first start) | Android per-app language |
-| When to alert: Always | Alerts | Off | `alerts`: `geofence_on` = false |
-| When to alert: Travelling (Proximity mode) | Alerts, Trip, quick settings tile | Off | `alerts`: `trip_until` (end time; 0 = off) |
+| Alert type: Always | Alerts | Off | `alerts`: `geofence_on` = false |
+| Alert type: Travelling (Proximity mode) | Alerts, Trip, quick settings tile | Off | `alerts`: `trip_until` (end time; 0 = off) |
 | Default alert distance | Alerts | 500 m | `alerts`: `radius_m` |
 | A category's own distance | Alerts | Station stamps 200 m; others the default | `alerts`: `radius_<TYPE>` (-1 = use the default) |
 | Alert categories | Alert categories | All six on | `alerts`: `types` (with the marker `_kinds_v2`) |
-| Quiet at night | Alerts | On (22:00 to 07:00, fixed) | `alerts`: `quiet_on` |
+| Bedtime mode | Alerts | On (22:00 to 07:00, fixed) | `alerts`: `quiet_on` |
 | Alert cooldown | Not changeable | 12 hours per item | `alerts`: `cool:<item id>` (time of last alert) |
-| Suggest new photos | Backup and data | Off | `alerts`: `photo_hints`, with `photo_hints_seen` (seconds) |
-| Weekly backup | Backup and data, Weekly backup | Off | `backup`: `auto_folder` (folder address) |
+| Suggest new photos | Data & backup | Off | `alerts`: `photo_hints`, with `photo_hints_seen` (seconds) |
+| Weekly backup | Data & backup, Weekly backup | Off | `backup`: `auto_folder` (folder address) |
 | Include photos | Weekly backup (also used by "Back up now") | On | `backup`: `auto_photos` |
 | Keep | Weekly backup | "Last 4" | `backup`: `auto_keep` (2, 4 or 8) |
 | Developer mode | About | Off (always on in the dev build) | `dev_mode`: `on` |

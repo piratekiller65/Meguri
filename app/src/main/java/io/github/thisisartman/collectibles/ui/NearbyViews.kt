@@ -40,7 +40,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -187,7 +186,8 @@ fun ViewSwitch(view: NearbyView, names: Boolean, places: Int?, collectibles: Int
 @Suppress("UNUSED_PARAMETER")
 fun HelpBubble(anchorHeight: Int, onDismiss: () -> Unit) {
     // The shared tip bubble (#224), so every first-time tip looks the same; the caret sits under the Places icon.
-    // Got it sits on the last line's row, so the bubble ends with the text (S23, 2026-11-28)
+    // Got it on its own row under the text, right-aligned, as in every tip (#300; it sat on the last line's row
+    // from 2026-11-28, which the owner found cramped)
     TipBubble(
         listOf(
             TipLine(Icons.Outlined.LocationOn, stringResource(R.string.nearby_view_places), stringResource(R.string.nearby_help_places)),
@@ -199,9 +199,9 @@ fun HelpBubble(anchorHeight: Int, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun HelpLine(icon: ImageVector, title: String?, text: String, onGotIt: (() -> Unit)? = null) {
-    // With Got it, the text takes what is left of the row and wraps, so the button never leaves the bubble at 200 % text
-    Row(Modifier.fillMaxWidth().padding(end = if (onGotIt == null) 8.dp else 0.dp), verticalAlignment = if (onGotIt == null) Alignment.Top else Alignment.CenterVertically) {
+internal fun HelpLine(icon: ImageVector, title: String?, text: String) {
+    // Got it is on its own row under the lines (#300), so each line has the bubble's full width to wrap in
+    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Top) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).padding(top = 1.dp))
         Spacer(Modifier.width(10.dp))
         Text(
@@ -212,9 +212,6 @@ internal fun HelpLine(icon: ImageVector, title: String?, text: String, onGotIt: 
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
-        if (onGotIt != null) TextButton(onClick = onGotIt, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.nearby_help_got_it), color = MaterialTheme.colorScheme.inversePrimary, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
     }
 }
 
