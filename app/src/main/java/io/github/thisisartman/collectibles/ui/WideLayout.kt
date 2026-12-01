@@ -169,11 +169,14 @@ object WideLayout {
     val PAGE_OPEN_STOP = SheetStop.FULL
 
     /**
-     * What Back does to a page's sheet before the page gets it (#309): a sheet stowed to its handle comes back to half
-     * first, as on Nearby. A half or full sheet leaves Back to the page (it opens at full, so lowering it would cost a
-     * second Back everywhere).
+     * What Back does to a page's sheet before the page gets it (#309): a sheet stowed to its handle comes back first, to
+     * full, where a page lives (owner, 2026-12-01: My book and Settings snap back to full). A half or full sheet leaves
+     * Back to the page (it opens at full, so lowering it would cost a second Back everywhere).
      */
-    fun pageBackStep(stop: SheetStop): SheetStop? = if (stop == SheetStop.STOWED) SheetStop.HALF else null
+    fun pageBackStep(stop: SheetStop): SheetStop? = if (stop == SheetStop.STOWED) PAGE_OPEN_STOP else null
+
+    /** A page's stop when you come back to it from another page (owner, 2026-12-01): a stowed sheet is full again. */
+    fun pageReturnStop(stop: SheetStop): SheetStop = if (stop == SheetStop.STOWED) PAGE_OPEN_STOP else stop
 
     /**
      * What a page's sheet covers of the map behind it, once settled (#309), for framing pins clear of it. Upright: its
