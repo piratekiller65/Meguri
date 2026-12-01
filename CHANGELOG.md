@@ -12,6 +12,7 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- Rapid check: Not yet, Undo and Collect sit on one line under their circles (#324)
 - Settings: Notifications has its own icon (sliders) instead of Meguri's logo (#324)
 - A station's "Not every station has a stamp" tip shows only until you have its stamp (#324)
 - Alerts lists Ekitags in the plural, like every other category (#324)

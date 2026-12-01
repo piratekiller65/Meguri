@@ -393,8 +393,12 @@ private fun DeckButton(label: String, enabled: Boolean, filled: Boolean, small: 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val size = if (small) 48.dp else 68.dp
-        if (filled) FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }) { icon() }
-        else OutlinedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }, colors = IconButtonDefaults.outlinedIconButtonColors()) { icon() }
+        // A small circle sits in the same 68 dp space as the others, so the three words share one line (review R4, #324:
+        // "Undo" sat 10 dp above "Not yet" and "Collect")
+        androidx.compose.foundation.layout.Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+            if (filled) FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }) { icon() }
+            else OutlinedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }, colors = IconButtonDefaults.outlinedIconButtonColors()) { icon() }
+        }
         Spacer(Modifier.height(4.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
