@@ -821,9 +821,12 @@ fun MoreScreen(
                 if (rememberWideLayout() != null) {
                     SectionTitle(stringResource(R.string.look_hand))
                     val hand = Handedness.hand(context)
-                    Choice(listOf(stringResource(R.string.look_hand_left), stringResource(R.string.look_hand_right)), if (hand == Hand.LEFT) 0 else 1) {
-                        Handedness.set(context, if (it == 0) Hand.LEFT else Hand.RIGHT)
-                    }
+                    // As pictures (owner, 2026-12-01): the panel's side with both islands, or the one island when
+                    // one-handed mode is on
+                    HandPicker(
+                        hand, OneHandedMode.on(context),
+                        stringResource(R.string.look_hand_left), stringResource(R.string.look_hand_right),
+                    ) { Handedness.set(context, it) }
                     // One-handed mode (#306), off by default: every control and the sheet on the side chosen above
                     // The tour's last step on a tablet points at it, scrolled into view first
                     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }

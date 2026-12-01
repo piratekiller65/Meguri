@@ -36,12 +36,8 @@ class WideLayoutTest {
     }
 
     @Test fun `my location sits opposite the sheet sideways and on the hand's side upright`() {
-        // Landscape: right-handed, the sheet is on the right, so My location is by Nearby on the left
-        assertTrue(WideLayout.locationOnLeft(Hand.RIGHT, portrait = false))
-        assertFalse(WideLayout.locationOnLeft(Hand.LEFT, portrait = false))
-        // Upright: above the island on the hand's side
-        assertFalse(WideLayout.locationOnLeft(Hand.RIGHT, portrait = true))
-        assertTrue(WideLayout.locationOnLeft(Hand.LEFT, portrait = true))
+        // My location stays on the Settings island's side (the right), whichever side and way up (owner, 2026-12-01)
+        for (h in Hand.values()) for (p in listOf(true, false)) assertFalse(WideLayout.locationOnLeft(h, portrait = p))
     }
 
     @Test fun `the sheet width is the panel sideways and the room between the islands upright`() {

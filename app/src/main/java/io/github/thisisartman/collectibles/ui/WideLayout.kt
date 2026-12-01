@@ -100,10 +100,12 @@ object WideLayout {
     fun sheetOnLeft(hand: Hand): Boolean = hand == Hand.LEFT
 
     /**
-     * My location: in landscape beside the island on the other side from the sheet; upright, above the island on the
-     * hand's side.
+     * My location stays on the Settings island's side, the right, whichever side is picked and either way up (owner,
+     * 2026-12-01: the side setting barely showed in the regular layout; it now only moves the panel). One-handed mode
+     * puts My location in its one island instead.
      */
-    fun locationOnLeft(hand: Hand, portrait: Boolean): Boolean = if (portrait) hand == Hand.LEFT else hand != Hand.LEFT
+    @Suppress("UNUSED_PARAMETER")
+    fun locationOnLeft(hand: Hand, portrait: Boolean): Boolean = false
 
     /** The sheet's width for tile sizes: a fixed panel in landscape, the room between the islands upright. */
     fun sheetWidthDp(screenWidthDp: Int, portrait: Boolean): Int =
