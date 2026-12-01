@@ -186,7 +186,6 @@
     <string name="map_title_stamps">スタンプの地図</string>
     <string name="map_title_cards">カードの地図</string>
     <string name="map_collected">取得済み</string>
-    <string name="map_not_collected">未取得</string>
     <string name="nearby_tab_stamps">スタンプ</string>
     <string name="nearby_tab_cards">カード</string>
     <string name="nearby_sort">並べ替え</string>

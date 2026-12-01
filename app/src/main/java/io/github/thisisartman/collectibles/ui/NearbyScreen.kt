@@ -890,8 +890,10 @@ fun NearbyScreen(
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
-                                        Text(
-                                            sep() + stringResource(if (r.findCount > 0) R.string.map_collected else R.string.map_not_collected),
+                                        // Only "Collected": "Not collected" on most rows cut off the kind and prefecture before
+                                        // it (review S1, #324); not collected is what a search row is unless it says so
+                                        if (r.findCount > 0) Text(
+                                            sep() + stringResource(R.string.map_collected),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                         )
