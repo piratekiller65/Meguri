@@ -108,7 +108,7 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
   Back steps out one page at a time, as on a phone.
 
-  One-handed mode (Settings › Appearance, off by default) gathers the islands into one on your hand's side and puts every sheet beside it (section 2.3, Tablets).
+  One-handed mode (Settings › Appearance, off by default) gathers the islands into one on the side Interface alignment picks and puts every sheet beside it (section 2.3, Tablets).
 
 ---
 
@@ -248,8 +248,8 @@ Top to bottom:
 #### Tablets
 
 On a tablet Nearby's list is a sheet beside the corner islands, not under them (`ui/WideLayout.kt`, `WideNearbySheet`).
-- Landscape: a 420 dp sheet next to the island on your hand's side (Settings › Appearance › Handedness; right by default). "My location" sits next to the other island.
-- Portrait: the sheet spans between the two islands and is only as tall as its content. "My location" sits above the island on your hand's side.
+- Landscape: a 420 dp sheet next to the island on the side Settings › Appearance › Interface alignment picks (right by default). "My location" stays on the Settings island's side.
+- Portrait: the sheet spans between the two islands and is only as tall as its content. "My location" sits above the Settings island.
 - Drag the handle to move the sheet between its handle only, half, and full height. Tap "Nearby" to bring a stowed sheet back; hold "Nearby" to open it full.
 - Back lowers a full sheet to half, after closing a pin's card and clearing the search.
 - The sheet keeps its height when you turn the tablet.
@@ -845,8 +845,8 @@ Tap a row to open its page.
   - Android 13 and later: switches the app's language at once (`ui/AppLanguage.kt:22-26`).
   - Android 10 to 12: opens the phone's language settings, with the note "On this Android version the language is set in your phone's settings. Tapping opens them."
 
-- "Handedness" (tablets only): "Left-handed", "Right-handed" (default). Puts Nearby's sheet on that side; My location moves to the other side in landscape, and above your hand's island in portrait (`ui/WideLayout.kt`).
-- "One-handed mode" (tablets only, under "Interface alignment"): a switch, off by default, with the line "Puts every control and the sheet on your hand's side". The side is the one "Interface alignment" picks; see section 2.3, Tablets (`ui/WideLayout.kt`, `OneHanded`).
+- "Interface alignment" (tablets only): two pictures, "Left" and "Right" (default), under the line "Which side the panel opens on. In one-handed mode, the side of the island and its buttons too." Puts the panel on that side; My location stays on the Settings island's side (`ui/WideLayout.kt`, `HandPicker.kt`).
+- "One-handed mode" (tablets only, under "Interface alignment"): a switch, off by default, with the line "Puts every control and the sheet on one side". The side is the one "Interface alignment" picks; see section 2.3, Tablets (`ui/WideLayout.kt`, `OneHanded`).
 
 Each choice is one tap and is saved at once (section 5.1).
 
