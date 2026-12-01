@@ -316,12 +316,16 @@ fun WhatsNewDialog(onDismiss: () -> Unit, onMore: () -> Unit) {
 @Composable
 fun whatsNewTitle(): String = if (isJapanese()) "新しくなったこと" else "What's new"
 
-/** This version's notes, section by section; scrolls inside [modifier]'s height (the dialog and the tablet's sheet). */
+/**
+ * This version's notes, section by section; scrolls inside [modifier]'s height (the dialog and the tablet's sheet).
+ * Settings' own page on a tablet (#300) passes [scroll] false: the page already scrolls, and a scroll inside a scroll
+ * with no height of its own would crash.
+ */
 @Composable
-fun WhatsNewNotes(modifier: Modifier = Modifier) {
+fun WhatsNewNotes(modifier: Modifier = Modifier, scroll: Boolean = true) {
     val ja = isJapanese()
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        (if (scroll) modifier.verticalScroll(rememberScrollState()) else modifier).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         WhatsNew.current.forEach { s ->
@@ -341,15 +345,16 @@ fun WhatsNewNotes(modifier: Modifier = Modifier) {
 
 /**
  * The tablet sheet's notes: only release [picked] of [WhatsNew.releases] (owner, 2026-12-01: a chip shows that
- * version's notes only); scrolls back to the top when another release is picked.
+ * version's notes only); scrolls back to the top when another release is picked. Settings' own page on a tablet
+ * (#300) passes [scroll] false, as for [WhatsNewNotes]: the page already scrolls.
  */
 @Composable
-fun WhatsNewReleases(picked: Int, modifier: Modifier = Modifier) {
+fun WhatsNewReleases(picked: Int, modifier: Modifier = Modifier, scroll: Boolean = true) {
     val ja = isJapanese()
-    val scroll = rememberScrollState()
-    androidx.compose.runtime.LaunchedEffect(picked) { scroll.scrollTo(0) }
+    val state = rememberScrollState()
+    androidx.compose.runtime.LaunchedEffect(picked) { state.scrollTo(0) }
     Column(
-        modifier.verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
+        (if (scroll) modifier.verticalScroll(state) else modifier).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         WhatsNew.releases.getOrNull(picked)?.sections?.forEach { ReleaseSection(it) }

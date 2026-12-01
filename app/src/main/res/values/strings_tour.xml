@@ -26,7 +26,7 @@
     <string name="tour_trip_title">Trip</string>
     <string name="tour_trip">Plan a route to get alerts for stations on the way. Low power and High priority are in Settings, Alerts.</string>
     <string name="tour_backup_title">Backups</string>
-    <string name="tour_backup">Back up now saves a copy. Add from a backup brings in another phone\'s collection.</string>
+    <string name="tour_backup">Back up now saves a copy. Restore backup brings in another phone\'s collection.</string>
     <!-- Tablets only (#306) -->
     <string name="tour_one_handed_title">One-handed mode</string>
     <string name="tour_one_handed">Turn it on to put every control and the sheet in one corner. Interface alignment picks the side.</string>

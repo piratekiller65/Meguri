@@ -32,6 +32,18 @@ data class DataResult(
 object DataJobText {
     enum class Day { TODAY, YESTERDAY, EARLIER }
 
+    /** The three ways in through Restore backup (#300): replace everything, add only what's missing, add a photo file. */
+    val RESTORE_JOBS = setOf(DataJob.RESTORE, DataJob.MERGE, DataJob.PHOTO_FILE)
+
+    /**
+     * Which of [RESTORE_JOBS] the one Restore backup row speaks for (#300): the one running, else the one that ran
+     * last, else Restore (nothing has run yet, so the row shows its own line).
+     */
+    fun restoreRowJob(running: DataRun?, results: Map<DataJob, DataResult>): DataJob =
+        running?.job?.takeIf { it in RESTORE_JOBS }
+            ?: results.values.filter { it.job in RESTORE_JOBS }.maxByOrNull { it.atMs }?.job
+            ?: DataJob.RESTORE
+
     /** The step's words and, when it counts photos, how many of how many. */
     data class Progress(val step: Int, val done: Int?, val total: Int?)
 

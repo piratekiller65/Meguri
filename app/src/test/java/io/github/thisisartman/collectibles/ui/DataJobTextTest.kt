@@ -19,6 +19,23 @@ class DataJobTextTest {
         clear(); set(y, m - 1, d, h, min)
     }.timeInMillis
 
+    @Test fun restoreRowFollowsTheRunningJobThenTheLastOne() {
+        // Nothing yet: the row is Restore's own
+        assertEquals(DataJob.RESTORE, DataJobText.restoreRowJob(null, emptyMap()))
+        val results = mapOf(
+            DataJob.RESTORE to DataResult(DataJob.RESTORE, true, 100),
+            DataJob.MERGE to DataResult(DataJob.MERGE, false, 300),
+            DataJob.PHOTO_FILE to DataResult(DataJob.PHOTO_FILE, true, 200),
+            // A backup is newer still, but it has its own row
+            DataJob.BACKUP to DataResult(DataJob.BACKUP, true, 900),
+        )
+        assertEquals(DataJob.MERGE, DataJobText.restoreRowJob(null, results))
+        // One of the three running wins over any result
+        assertEquals(DataJob.PHOTO_FILE, DataJobText.restoreRowJob(DataRun(DataJob.PHOTO_FILE, DataStep.READING), results))
+        // A backup running is not this row's
+        assertEquals(DataJob.MERGE, DataJobText.restoreRowJob(DataRun(DataJob.BACKUP, DataStep.WORKING), results))
+    }
+
     @Test fun eachJobSaysWhatItIsDoing() {
         assertEquals(R.string.job_backing_up, DataJobText.progress(DataRun(DataJob.BACKUP, DataStep.WORKING)).step)
         assertEquals(R.string.job_restoring, DataJobText.progress(DataRun(DataJob.RESTORE, DataStep.WORKING)).step)

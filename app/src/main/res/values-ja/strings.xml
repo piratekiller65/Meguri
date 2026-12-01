@@ -145,7 +145,7 @@
     <string name="trip_needs_location">移動中の通知には位置情報の許可が必要です。</string>
     <string name="trip_stopped_no_location">位置情報の許可がないため、移動中の通知をオフにしました。</string>
     <!-- Location updates (#218) -->
-    <string name="alerts_location_updates">位置の更新</string>
+    <string name="alerts_location_updates">更新頻度</string>
     <string name="alerts_location_battery">省電力</string>
     <string name="alerts_location_realtime">高精度</string>
     <string name="alerts_location_battery_sub">電池を節約しますが、通知が遅れることがあります。普段はこちらがおすすめです。</string>
@@ -158,9 +158,9 @@
     <string name="bg_dialog_title">位置情報を常に許可しますか?</string>
     <string name="bg_dialog_text">別の画面で設定します。「常に許可」を選ぶと、アプリを閉じていても通知が届きます。位置情報が外部に送られることはありません。</string>
     <string name="bg_dialog_go">続ける</string>
-    <string name="quiet_title">夜は通知しない</string>
+    <string name="quiet_title">おやすみ時間モード</string>
     <string name="quiet_sub">22:00〜7:00は通知しません</string>
-    <string name="setup_title">バックグラウンドでも通知を届ける</string>
+    <string name="setup_title">バックグラウンドでのアクティビティを許可</string>
     <string name="setup_sub">Meguriの電池の使用を「制限なし」にしてください。</string>
     <string name="setup_sub_samsung">Meguriの電池の使用を「制限なし」にし、「スリープ中のアプリ」に入れないでください。</string>
     <string name="notif_off">Meguriの通知がオフです。タップしてオンにしてください。</string>
@@ -199,7 +199,7 @@
     <string name="welcome_catalogue">カタログには、集められるものとその場所が入っています。アプリに付いている新潟のカタログから始めるか、自分のCSVファイルを読み込んでください。</string>
     <string name="welcome_load_bundled">新潟のカタログを読み込む</string>
     <string name="welcome_load_file">CSVファイルを読み込む</string>
-    <string name="welcome_other_ways">別の端末から移る場合は、設定 › バックアップとデータ › バックアップから復元。カタログにないものも + で記録できます。</string>
+    <string name="welcome_other_ways">別の端末から移る場合は、設定 › データとバックアップ › バックアップを復元。カタログにないものも + で記録できます。</string>
 
     <!-- Colour setting (#57, Legion) -->
     <string name="look_device_colours_sub">Meguriの色の代わりに、壁紙に合わせた端末の色を使います。種類ごとの色は変わりません。</string>
@@ -332,11 +332,10 @@
     <string name="photo_cover_clear">カバー写真から外す</string>
     <string name="alert_station_rule">駅スタンプは、今日のトリップで降りる駅でだけ通知します（メニューのトリップ）。通過する駅では通知せず、トリップを計画していなければ駅の通知はありません。</string>
     <string name="settings_alerts">通知</string>
-    <string name="settings_data">バックアップとデータ</string>
+    <string name="settings_data">データとバックアップ</string>
     <string name="settings_look">表示</string>
     <string name="settings_catalogue">カタログ</string>
     <string name="settings_catalogue_sub">地域・カードの画像・CSVで追加</string>
-    <string name="settings_catalogue_note">都道府県ごとに「地域」からダウンロードします。集められるものと、必要ならオフライン地図です。CSVを読み込むと項目を追加・更新します。記録は削除されません。</string>
     <string name="settings_help">ヘルプと情報</string>
     <string name="settings_help_sub">バージョン %1$s</string>
     <string name="settings_collections_sub">まだありません</string>
@@ -485,7 +484,7 @@
     <string name="type_place_plural">スポット</string>
     <string name="cards_download">カードの画像</string>
     <string name="cards_none">カタログにマンホールカードがまだありません。先に「地域」からダウンロードしてください。</string>
-    <string name="cards_download_sub">%2$d枚中%1$d枚がこの端末に。タップでカードのサイト（駅からマンホール）から残りを自分用にダウンロード。端末内だけに保存し、バックアップには含めません。画像の権利はGKPと各自治体にあります。</string>
+    <string name="cards_download_sub">%2$d枚中%1$d枚がこの端末に</string>
     <string name="cards_progress">ダウンロード中 %1$d / %2$d…</string>
     <string name="cards_done_ok">カードの画像：%1$d枚ダウンロードしました。</string>
     <plurals name="cards_not_on_site">
@@ -573,7 +572,7 @@
     <string name="help_whats_new">新機能</string>
     <string name="help_logs_sub">アプリの記録。不具合のときに送ってください</string>
     <string name="help_about_sub">バージョン、ライセンス、クレジット</string>
-    <string name="alerts_when">通知するとき</string>
+    <string name="alerts_when">通知モード</string>
     <string name="alerts_mode_off">オフ</string>
     <string name="alerts_mode_trip">移動中</string>
     <string name="alerts_mode_always">常に</string>
@@ -612,7 +611,7 @@
     <plurals name="cat_remove_blocked">
         <item quantity="other">%1$d件のアイテムがあります。カテゴリーを削除するには、各アイテムを開き、その他のオプションから削除してください。</item>
     </plurals>
-    <string name="cat_empty">まだカテゴリーがありません。</string>
+    <string name="cat_empty">まだ自分のカテゴリーがありません。</string>
     <string name="alerts_target_own">カスタムの距離です。ほかのカテゴリーはデフォルトを使います。</string>
     <string name="alerts_target_same">デフォルトを使っています。スライダーを動かすとカスタムの距離になります。</string>
     <string name="alerts_use_main">デフォルトに戻す</string>
@@ -620,7 +619,7 @@
     <string name="about_dev_mode">開発者モード</string>
     <string name="about_dev_mode_sub">タップ、画面、読み込み、バックアップ、スキャンをすべて記録し、不具合を追えるようにします。「ヘルプと情報」の「ログ」で見られます。</string>
     <string name="about_dev_mode_dev">開発版では常にオン：タップ、画面、読み込み、バックアップ、スキャンをすべて記録します。</string>
-    <string name="alerts_distances">カテゴリー別の距離</string>
+    <string name="alerts_distances">通知する距離</string>
     <string name="alerts_distances_hide">距離を隠す</string>
     <string name="alerts_distances_show">距離を表示</string>
     <string name="alerts_default_mark">デフォルト</string>
@@ -646,9 +645,9 @@
     <string name="about_art">フォントとアイコン</string>
     <string name="about_inspired">参考にしたアプリ</string>
     <string name="about_inspired_intro">Meguri が考え方を参考にしたアプリです。コードは使っていません。</string>
-    <string name="credit_image_toolbox">写真編集：切り抜き枠の参考</string>
+    <string name="credit_image_toolbox">写真編集：切り抜き枠</string>
     <string name="credit_cashew">更新履歴のスタイル</string>
-    <string name="credit_kashcal">更新履歴のスタイル</string>
+    <string name="credit_kashcal">更新履歴：リリースごとの変更の一覧（追加・変更・修正）</string>
     <string name="about_licences">サードパーティのライセンス</string>
     <string name="about_licences_sub">Meguriが使っている%1$d個のライブラリ</string>
     <string name="about_licences_intro">名前をタップするとプロジェクトが、横のボタンでライセンスが開きます。</string>
@@ -723,9 +722,9 @@
     <string name="regions_update_all">すべて更新 (%1$s)</string>
     <string name="regions_with_map">オフライン地図 (%1$s)</string>
     <string name="regions_download">ダウンロード (%1$s)</string>
-    <string name="regions_on_phone">この端末にあり（地図あり）</string>
-    <string name="regions_on_phone_no_map">この端末にあり（地図なし）</string>
-    <string name="regions_on_phone_plain">この端末にあり</string>
+    <string name="regions_on_phone">ダウンロード済み</string>
+    <string name="regions_on_phone_no_map">ダウンロード済み（地図なし）</string>
+    <string name="regions_on_phone_plain">ダウンロード済み</string>
     <plurals name="regions_partial">
         <item quantity="other">一部のみこの端末にあり：%d件が未取得</item>
     </plurals>
@@ -794,9 +793,9 @@
     <string name="wide_check_pick">カテゴリーを選んでから、都道府県を選んでください</string>
     <string name="settings_sub_look">テーマ、色、近く、言語</string>
     <string name="settings_sub_look_wide">テーマ、色、近く、配置、言語</string>
-    <string name="settings_sub_alerts">通知するとき、距離、カテゴリー、夜は通知しない</string>
+    <string name="settings_sub_alerts">通知モード、距離、更新頻度、カテゴリー、おやすみ時間モード</string>
     <string name="settings_sub_notify">近くの通知、提案、バックアップ、アップデート</string>
-    <string name="settings_sub_data">バックアップ、復元、カテゴリー、写真</string>
+    <string name="settings_sub_data">自分のカテゴリー、写真、バックアップ、復元</string>
     <string name="settings_sub_catalogue">地域、カードの画像、入っているカタログ</string>
     <string name="settings_sub_help">フィードバック、新機能、ヒント、アップデート、このアプリについて</string>
 </resources>

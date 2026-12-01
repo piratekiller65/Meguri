@@ -66,5 +66,13 @@ class SettingsWork @Inject constructor() {
             // Cards the site has no picture of yet are not a failure to try again (#160)
             else -> R.string.cards_done_ok
         }
+
+        /**
+         * About how much [toFetch] more card pictures take (#300, asked before a download as Regions does): the
+         * pictures already here, [haveCount] of them in [haveBytes], give the average. Null with none here yet, so the
+         * question gives only the count rather than a made-up size.
+         */
+        fun cardsEstimateBytes(haveCount: Int, haveBytes: Long, toFetch: Int): Long? =
+            if (haveCount <= 0 || haveBytes <= 0 || toFetch <= 0) null else haveBytes / haveCount * toFetch
     }
 }

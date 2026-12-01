@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings pass (#300): one Restore backup row, the Shortcuts page, the card pictures question -->
+<resources>
+    <string name="data_section">Data</string>
+    <string name="restore_backup">Restore backup</string>
+    <string name="restore_backup_sub">Restores a backup file</string>
+    <string name="restore_replace">Replace everything</string>
+    <string name="restore_add_missing">Add only what\'s missing</string>
+    <string name="restore_add_photos">Add photos from a photo file</string>
+
+    <string name="shortcuts_bar">Bottom bar</string>
+    <string name="shortcuts_icon">Hold the Meguri icon</string>
+    <string name="shortcut_tap_nearby">Tap Nearby again</string>
+    <string name="shortcut_hold_nearby">Hold Nearby</string>
+    <string name="shortcut_hold_plus">Hold +</string>
+    <string name="shortcut_hold_book">Hold My book</string>
+
+    <string name="cards_ask_title">Download card pictures?</string>
+    <plurals name="cards_ask_count">
+        <item quantity="one">%1$d picture</item>
+        <item quantity="other">%1$d pictures</item>
+    </plurals>
+    <string name="cards_ask_size">about %1$s</string>
+    <string name="cards_ask_body">From the card site, Eki kara Manhole, one at a time. They stay on this phone for your own use and never go into backups. Pictures © GKP and each city.</string>
+    <string name="cards_ask_download">Download</string>
+    <string name="cards_row_all">All %1$d on this phone</string>
+
+    <string name="credit_immich">Map: pins that show your photo, and pins close together merged into one with a count</string>
+    <string name="credit_organic_maps">Place page: the arrow beside the distance, and one-line rows for hours, address and phone. The About page</string>
+    <string name="credit_afinity">What\'s new: the notes in a box that scrolls</string>
+    <string name="credit_about_layout">The About page</string>
+</resources>

@@ -7,5 +7,5 @@
     <string name="bar_action_settings">設定</string>
     <string name="a11y_plus_card">スキャン、追加</string>
     <string name="help_shortcuts">ショートカット</string>
-    <string name="help_shortcuts_sub">「近く」をもう一度タップすると検索します。「近く」の長押しで一覧を広げ、＋の長押しでスキャン、「コレクション」の長押しで設定を開きます。</string>
+    <string name="help_shortcuts_sub">下のバーとMeguriのアイコン</string>
 </resources>

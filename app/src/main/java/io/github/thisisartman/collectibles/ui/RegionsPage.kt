@@ -4,6 +4,7 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.thisisartman.collectibles.R
+
+/**
+ * The map behind Catalogue on a tablet (#300, owner 2026-12-01): all of Japan, not a zoomed-out world, with the
+ * prefectures on this phone shaded. A prefecture downloading fills in as it goes, beside the progress on its card.
+ */
+@Composable
+fun CatalogueMap(vm: MoreViewModel) {
+    val context = LocalContext.current
+    val prefectures = remember { PrefectureAsset.all(context) }
+    val catalogue by vm.catalogue.collectAsState()
+    val progress by vm.packProgress.collectAsState()
+    // "" is Update all, which is not one prefecture
+    val downloading = progress?.first?.takeIf { it.isNotEmpty() }
+    // When a download ends, read what is on the phone again so its prefecture stays shaded
+    LaunchedEffect(downloading) { if (downloading == null) vm.refresh() }
+    val shown = remember(prefectures, catalogue, downloading) { prefectures.filter { it.ja in catalogue || it.ja == downloading } }
+    // Only a prefecture that is new to the phone fills in; one already here (adding its map) stays as it is
+    val level = prefectures.firstOrNull { it.ja == downloading && it.ja !in catalogue }?.let { mapOf(it.code to (progress?.second ?: 0f)) }.orEmpty()
+    MeguriMap(
+        emptyList(), null, Modifier.fillMaxSize(), interactive = false,
+        startOnJapan = true, holdOnJapan = true, highlight = shown, highlightLevel = level, frameHighlight = false,
+    )
+}
 
 /**
  * Settings, Catalogue, Regions (0.5): each prefecture Meguri has data for, with what is in it, its sizes, and
