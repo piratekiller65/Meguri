@@ -114,8 +114,10 @@ fun MeguriMap(
     val mapsVersion by OfflineMap.version.collectAsState()
     val at = here ?: pins.firstOrNull()?.let { it.lat to it.lng }
     val spot = MapStyleRules.rough(at)
-    val offline = remember(mapsVersion, spot) {
-        MapStyleRules.offline(OfflineMap.available(context), at) { lat, lng -> OfflineMap.covers(context, lat, lng) }
+    // Online whenever there is a connection (the offline style ends at the downloaded prefectures' edges)
+    val online = rememberOnline()
+    val offline = remember(mapsVersion, spot, online) {
+        MapStyleRules.offline(OfflineMap.available(context), at, online) { lat, lng -> OfflineMap.covers(context, lat, lng) }
     }
     val types = LocalTypeColors.current
     val hollow = androidx.compose.material3.MaterialTheme.colorScheme.surface.toArgb()
@@ -677,6 +679,10 @@ private fun flatten(s: Style, land: Int, water: Int, roads: Pair<Int, Int>? = nu
                 "casing" !in id && "tunnel" !in id && "rail" !in id && "path" !in id ->
                 l.setProperties(PropertyFactory.lineColor(if (major.containsMatchIn(id)) roads.second else roads.first))
             hide.containsMatchIn(id) && (l is org.maplibre.android.style.layers.FillLayer || l is org.maplibre.android.style.layers.FillExtrusionLayer || l is org.maplibre.android.style.layers.LineLayer) ->
+                l.setProperties(PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
+            // Shops, restaurants and other points of interest, and house numbers (owner, 2026-12-01: "KFC, McDonalds
+            // etc." aren't needed). Towns, roads and water keep their names; Meguri's own pins mark what you collect
+            l is org.maplibre.android.style.layers.SymbolLayer && ("poi" in id || "address" in id || "housenum" in id) && !Regex("transit|station|rail").containsMatchIn(id) ->
                 l.setProperties(PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
         }
     }
