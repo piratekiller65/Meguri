@@ -187,6 +187,12 @@ object WideLayout {
         else -> SheetCover(bottom = 0.dp, side = 0.dp, sideLeft = sideLeft)
     }
 
+    /**
+     * The large-screen layout (corner islands, sheets, one-handed mode). Off in 0.8.0, which finishes the phone app:
+     * tablets and foldables get the phone layout. On again in 0.8.1, the large-screen release (owner, 2026-12-01).
+     */
+    const val LARGE_SCREENS = false
+
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
     /** A sheet pulled down to its handle; its half and full heights upright, as parts of the window's height. */
@@ -343,7 +349,7 @@ fun rememberWideLayout(): Wide? {
     val oneHanded = OneHandedMode.on(ctx)
     val hand = Handedness.hand(ctx)
     return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp, oneHanded, hand) {
-        if (WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand) else null
+        if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand) else null
     }
 }
 
