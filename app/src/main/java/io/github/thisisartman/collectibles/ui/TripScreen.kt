@@ -196,7 +196,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             },
         )
         // From and To, with a swap; the tour's Trip step points here (#236), and the first Trip's tip (#315)
-        Row(Modifier.fillMaxWidth().tourTarget(TourStep.TRIP).tipAnchor(TipId.TRIP).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().tourTarget(TourStep.TRIP).tipAnchor(TipId.TRIP).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             // The first Trip (#224), pointing at this row (#315: it pointed at the title)
             TipHost(TipId.TRIP, lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip))))
             Icon(painterResource(R.drawable.ic_route), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
@@ -209,7 +209,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             }
         }
         if (both) {
-            Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !localOnly, onClick = { localOnly = false }, label = { Text(stringResource(R.string.trip_shinkansen)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(18.dp)) })
                 FilterChip(selected = localOnly, onClick = { localOnly = true }, label = { Text(stringResource(R.string.trip_local)) },
@@ -252,7 +252,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                         else if (!startTrip(context, alerts, askFirst = true)) tripPerms.launch(foregroundAlertPermissions())
                         tick++
                     },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
                 ) {
                     Icon(painterResource(if (tripOn) R.drawable.ic_stop else R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -608,7 +608,7 @@ private fun StopWhileOn(tripOn: Boolean, until: String, onStop: () -> Unit) {
         HorizontalDivider()
         Text(stringResource(R.string.trip_on_note, until), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = onStop, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp)) {
+        Button(onClick = onStop, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp)) {
             Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.trip_stop_trip))

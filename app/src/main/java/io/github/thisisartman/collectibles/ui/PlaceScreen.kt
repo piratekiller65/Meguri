@@ -330,7 +330,7 @@ private fun ThingsAndCard(
     val quickCollect = rememberQuickCollect(vm)
     val ja = isJapanese()
     Column {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             things.forEach { t ->
                 val selected = open == t.item.id
                 val ring = remember { RingBounds() }
@@ -370,7 +370,7 @@ private fun ThingsAndCard(
         val t = things.firstOrNull { it.item.id == open } ?: return@Column
         val caret = MaterialTheme.colorScheme.surfaceContainerHigh
         val density = LocalDensity.current
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).onGloballyPositioned { cardLeft = it.boundsInRoot().left }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onGloballyPositioned { cardLeft = it.boundsInRoot().left }) {
             // The caret points up at the open tile
             val x = with(density) { ((centres[t.item.id] ?: cardLeft) - cardLeft).toDp() - 9.dp }
             Canvas(Modifier.padding(start = x.coerceAtLeast(12.dp)).size(18.dp, 9.dp)) {

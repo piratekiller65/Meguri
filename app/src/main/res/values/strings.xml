@@ -515,7 +515,7 @@
     <string name="nb_page_gone">This page is no longer open. Scan it again.</string>
     <string name="nb_photo_failed">Couldn\'t open the photo.</string>
     <string name="nb_scan_again">Scan again</string>
-    <string name="nb_match_title">Which station?</string>
+    <string name="nb_match_title">Which stamp is this?</string>
     <string name="nb_reading">Reading the stamps…</string>
     <string name="nb_stamp_n">Stamp %1$d</string>
     <string name="nb_show_original">Show original</string>

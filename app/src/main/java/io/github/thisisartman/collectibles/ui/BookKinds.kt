@@ -284,7 +284,7 @@ fun KindScreen(
             }
             if (recent.isNotEmpty()) item(key = "recent") {
                 SectionTitle(stringResource(R.string.profile_recent))
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp)) {
                     items(recent, key = { it.item.id }) { r ->
                         Column(Modifier.width(80.dp).tapShape { open(BookPage.Item(r.item.id)) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Mark(r, 52.dp)
@@ -339,7 +339,7 @@ fun GroupScreen(
         // One choice of two, Collected or All, Collected first (owner, #301): this is My book, so what you have shows
         // first and All adds what is still to get. Two filters that could both be on (2026-11-08) defeated the point
         var collectedOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-        CollectedFilter(collectedOnly, { collectedOnly = it }, Modifier.padding(horizontal = 12.dp))
+        CollectedFilter(collectedOnly, { collectedOnly = it }, Modifier.padding(horizontal = 16.dp))
         val quickCollect = rememberQuickCollect(vm)
         val pictures = remember(rows) { Places.pictures(rows) }
         val list = group?.rows.orEmpty()

@@ -507,7 +507,7 @@
     <string name="nb_page_gone">このページはもう開いていません。もう一度スキャンしてください。</string>
     <string name="nb_photo_failed">写真を開けませんでした。</string>
     <string name="nb_scan_again">もう一度スキャン</string>
-    <string name="nb_match_title">どの駅？</string>
+    <string name="nb_match_title">どのスタンプ？</string>
     <string name="nb_reading">スタンプを読み取り中…</string>
     <string name="nb_stamp_n">スタンプ%1$d</string>
     <string name="nb_show_original">元の写真</string>

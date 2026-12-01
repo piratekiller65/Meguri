@@ -99,7 +99,8 @@ class CollectionRepository @Inject constructor(
 
     /** Undo: removes the find (and its photo links; the photos stay in the gallery). */
     suspend fun undoFind(findId: String) {
-        dao.deleteFind(findId)
+        // Its photos go with it; a display picture that was one of them is cleared too (#269 D4), as removeFinds does
+        db.withTransaction { dao.deleteFind(findId); dao.clearMissingCovers() }
         log.i("Log", "Undo find $findId")
         nudge.undone(findId)
     }
@@ -477,9 +478,17 @@ class CollectionRepository @Inject constructor(
         dao.insertFind(Acquisition(id = f, itemId = itemId, acquiredAt = acquiredAt ?: now(), via = Via.BULK, createdAt = now()))
     }
 
+    /**
+     * Edit details' Save: only the fields that page edits ([EditedFields]) go onto the item as it is now, so a display
+     * picture or "No stamp here" set while the page was open is kept (#269 D5: the whole item as it was when the page
+     * opened used to be written back).
+     */
     suspend fun editItem(item: Item) {
         val now = now()
-        dao.upsertItem(item.copy(editedAt = now, updatedAt = now))
+        db.withTransaction {
+            val current = dao.item(item.id) ?: item
+            dao.upsertItem(EditedFields.onto(current, item).copy(editedAt = now, updatedAt = now))
+        }
         log.i("Item", "Edited ${item.id}: name, place or position")
     }
 
@@ -608,3 +617,12 @@ data class PhotoInfo(
     val sizeBytes: Long?,
     val takenAt: Long?,
 )
+
+/** What Edit details changes on an item (#269 D5); everything else stays as the database has it. Pure, for tests. */
+internal object EditedFields {
+    fun onto(current: Item, edited: Item): Item = current.copy(
+        type = edited.type, nameJa = edited.nameJa, nameRomaji = edited.nameRomaji, placeName = edited.placeName,
+        address = edited.address, hoursText = edited.hoursText, notes = edited.notes, lat = edited.lat, lng = edited.lng,
+        coverLat = edited.coverLat, coverLng = edited.coverLng,
+    )
+}
