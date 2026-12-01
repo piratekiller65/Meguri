@@ -58,7 +58,9 @@ class TripModeService : Service() {
     private var prev: Fix? = null
     /** Stops on today's route already given a "Get off at …" alert, and the route they belong to. */
     private var getOffRoute: SavedTrip? = null
-    private val getOffDone = mutableSetOf<String>()
+    private val getOffDone = GetOffClaims()
+    /** Set in [onDestroy]: an update posted before a Stop must not post the notification or ask for positions again (#265). */
+    @Volatile private var destroyed = false
     private val stopAtEnd = Runnable { log.i("Trip", "End of the trip time"); stopSelfAndClear() }
 
     private val listener = LocationListenerCompat { loc -> onLocation(loc) }
@@ -89,9 +91,15 @@ class TripModeService : Service() {
         try {
             ServiceCompat.startForeground(this, AlertNotifier.TRIP_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: Exception) {
-            // Android refuses a location service started from the background; the switch in More says so
             log.e("Trip", "Could not start in the foreground", e)
-            stopSelfAndClear()
+            if (TripRestart.keepsTripOn(e.javaClass.name)) {
+                // Restarted from the background after Android stopped the app mid-ride (#265, review C9): Trip stays
+                // on, so opening Meguri starts it again instead of finding it off with no reason
+                stopUpdates()
+                stopSelf()
+            } else {
+                stopSelfAndClear()
+            }
             return START_NOT_STICKY
         }
         // The report names this day's route only because Trip mode ran with it (#276)
@@ -150,6 +158,15 @@ class TripModeService : Service() {
         val speed = AlertRules.speedMps(if (loc.hasSpeed()) loc.speed else null, p?.lat, p?.lng, p?.timeMs, fix.lat, fix.lng, fix.timeMs)
         prev = fix
         scope.launch {
+            // A database error during a trip is logged, never a crash (#265, review C10)
+            try { onPosition(fix, speed) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                log.e("Trip", "Working on a position failed", e)
+            }
+        }
+    }
+
+    private suspend fun onPosition(fix: Fix, speed: Float?) {
+        run {
             val nearest = handler.onPosition(fix, "trip")
             val edge = nearest?.let { it.second - settings.radiusFor(it.first.type) }
             val next = AlertRules.nextIntervalMs(edge, speed, mode)
@@ -172,14 +189,16 @@ class TripModeService : Service() {
             nearestText = listOfNotNull(off?.let { notifier.getOffText(it.first, it.second) }, near).joinToString("\n").ifEmpty { null }
             // A sounding "Get off at …" once per stop, as it comes near (ergonomics review, finding 3); not for where you got on
             if (route != null && off != null && off.first.id != route.from) {
-                if (getOffRoute != route) { getOffRoute = route; getOffDone.clear() }
-                if (GetOffAlert.due(off.first.id, off.second, getOffDone)) {
-                    getOffDone += off.first.id
+                synchronized(getOffDone) { if (getOffRoute != route) { getOffRoute = route; getOffDone.reset() } }
+                // Checked and marked in one step: two fixes worked on at once sound it once (#265, review C10)
+                if (getOffDone.claim(off.first.id, off.second)) {
                     notifier.notifyGetOff(off.first, off.second)
                     log.i("Trip", "Get off alert for a stop ${off.second.toInt()} m away")
                 }
             }
             main.post {
+                // A Stop that came first (#265, review C11): no ongoing notification and no GPS after it
+                if (destroyed) return@post
                 updateNotification()
                 // Re-ask only on a real change, so GPS is not restarted on every fix
                 if (next < intervalMs / 2 || next > intervalMs * 2) request(next)
@@ -204,11 +223,15 @@ class TripModeService : Service() {
 
     override fun onDestroy() {
         running = false
+        destroyed = true
+        // Updates posted before the Stop are dropped, and the trip notification goes with the service (#265, C11)
+        main.removeCallbacksAndMessages(null)
         stopUpdates()
         prefsListener?.let { settings.stopListening(it) }
         prefsListener = null
         main.removeCallbacks(stopAtEnd)
         scope.cancel()
+        NotificationManagerCompat.from(this).cancel(AlertNotifier.TRIP_ID)
         super.onDestroy()
     }
 
