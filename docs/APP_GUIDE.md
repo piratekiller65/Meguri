@@ -407,7 +407,7 @@ Not confirmed from code: after "Not in Meguri? Add it" and saving, Back from the
 - A grid of items: up to 12 suggestions within 2 km, or up to 24 search results, best match first and then nearest to the group. Empty: "Nothing here. Try a search."
 - Tap an item: chooses it for the group. "Leave these out": removes the group's choice, so its photos are not added.
 
-**What "Add all" does.** Each group's photos go on the chosen item's newest find. An item with no find gets a new find dated when its earliest photo was taken and placed at the group's centre, so the item becomes collected on that day. Every photo is copied into Meguri with the kind "Other photo" (`data/CollectionRepository.kt:264-277`). A picture already on that item, or on another thing at the same place (the same file name and size), is not added again; "Add from a backup" and photo files skip it the same way (`data/SamePhoto.kt`, #296).
+**What "Add all" does.** Each group's photos go on the chosen item's newest find. An item with no find gets a new find dated when its earliest photo was taken and placed at the group's centre, so the item becomes collected on that day. Every photo is copied into Meguri with the kind "Other photo" (`data/CollectionRepository.kt:264-277`). A picture already on that item, or on another thing at the same place (the same file name and size), is not added again; "Add from a backup" and photo files skip it the same way (`data/SamePhoto.kt`, #296). A group put on your own Place stays "Other photo" even when a stamp is on it, since a Place has no Stamp square; for the stamp itself, "Change" picks the stamp at that place.
 
 ### 2.9 Add ("New item")
 
@@ -516,8 +516,11 @@ Photo kinds by category (`ui/FindPhotos.kt:68-95`):
 | Dam card | "Card", "Where you got it" |
 | Museum stamp, roadside station | "Stamp", "Where you got it" |
 | Your own | "The item", "Where you got it" |
+| Place | "Location" |
 
 Every category also has "Other photo".
+
+A Place has no "Stamp" or "Goshuin" square (#296, owner 2026-12-01): a stamp or goshuin handed out there is a thing of its own at the place, with its own squares. Photos a Place already kept as "Stamp" or "Goshuin" (from before 0.8.0, or from an older backup) are not moved or changed: they show after the "Location" square under their old name, and "Type" offers "Location" and "Other photo" for them; "Done" without picking one keeps their kind. A photo given no kind on a Place is never sorted as a stamp by what is on it (`photo/PhotoSort.kt`).
 
 **"Collected"** (shown when the item has finds). One row per find, newest first (`ui/ItemScreen.kt:336-436`):
 - The date and time of the find; for a find marked without a place (`BULK`: Already went, ticked off, a notebook page), the day only. Then "×%1$d" when more than one, and the price as "¥500" when noted.
@@ -952,7 +955,10 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
 - "Restore backup", with "Restores a backup file" (#300: one row in place of "Restore from a backup", "Add from a backup" and "Add photos from a file"). While one of the three runs, the row shows how far it is; after, how the last one went, with Try again (icon) on a failure. Tap: a dialog "Restore backup" with three choices and "Cancel":
   - "Replace everything" ("Replaces everything here with a backup file. Your current data is saved to Downloads first."): Android's file picker, then the restore dialog (below).
   - "Add only what's missing" ("Adds what a backup has and this phone doesn't. Where the two differ, you pick."): Android's file picker, then Add from a backup's own dialogs (#209).
-  - "Add photos from a photo file" ("Adds the photos in a Meguri photo file to your collection. Nothing here is replaced or removed."): Android's file picker, then the photo file dialog (#188).
+  - "Add photos from a photo file" ("Adds the photos in a Meguri photo file to your collection. Nothing here is replaced or removed."): Android's file picker, then the photo file dialog (#188). In that dialog, photos the file files as a stamp or goshuin of one of your own Places get one line each (#296, `data/StampRoute.kt`):
+    - When a thing at the place collects it (a station, museum or roadside stamp for a stamp, a goshuin for a goshuin; the first on the place page when there are several): "Stamp → Mt. Hakkai Ropeway stamp" ("スタンプ → …"). The photo goes to that thing as its main photo, and the thing is collected on the photo's day if it wasn't.
+    - When nothing there collects it: "Stamp → Mt. Hakkai Ropeway" (the Place), with a tick box "Add as your own stamp here" ("自分のスタンプとしてここに追加"; for a goshuin "Add as your own goshuin here", "自分の御朱印としてここに追加"), off to start with. Ticked, the line names the new item ("Mt. Hakkai Ropeway stamp", "八海山ロープウェーのスタンプ"), and "Add" makes it at the Place's position, a museum stamp (or a goshuin) of your own, with the photo on it. Not ticked, the photo goes on the Place as an "Other photo".
+    - A Place the file adds itself has nothing beside it yet, so its photos stay on it as filed.
 - "Find my photos again", with "Needs access to all photos, to match them to your finds.", shown only while photos from a restore still need finding. Tap: asks for photo access, then matches photos to gallery pictures (section 3.13).
 
 

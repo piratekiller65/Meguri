@@ -106,6 +106,9 @@
     <string name="photo_file_sub">Meguriの写真ファイルの写真をコレクションに追加します。今あるデータは置き換えも削除もされません。</string>
     <string name="photo_file_title">この写真を追加しますか？</string>
     <string name="photo_file_body">写真%1$d枚：持っている項目%2$d件に写真を付け、自分の項目を%3$d件新しく作ります。現在のデータのコピーを先に「ダウンロード」へ保存します。</string>
+    <string name="import_route_line">%1$s → %2$s</string>
+    <string name="import_own_stamp">自分のスタンプとしてここに追加</string>
+    <string name="import_own_goshuin">自分の御朱印としてここに追加</string>
     <string name="photo_file_missing">この端末にない項目が%1$d件あるため、その写真は追加しません。地域をダウンロードしてから、もう一度追加してください。</string>
     <string name="photo_file_problems">読めない行が%1$d行あり、除外しました。</string>
     <string name="photo_file_add">追加</string>

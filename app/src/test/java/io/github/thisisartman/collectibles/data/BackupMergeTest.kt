@@ -259,6 +259,18 @@ class BackupMergeTest {
         assertEquals(listOf("bfar"), ops.newPhotos.map { it.id })
     }
 
+    @Test fun anOldBackupsPlaceStampAndGoshuinPhotosAreAddedAsTheyWere() {
+        // #296: a Place no longer has Stamp or Goshuin squares, but a backup from before keeps such photos; they are
+        // added with their kind, never left out, and the item page shows them after the Place's own square
+        val place = own("pl", "八海山ロープウェー", ItemType.PLACE).copy(lat = 37.0989, lng = 138.9335)
+        val backup = rows(
+            items = listOf(place), finds = listOf(find("bf", "pl", day1)),
+            photos = listOf(photo("bs", "bf", "IMG_S.jpg", 10), photo("bg", "bf", "IMG_G.jpg", 20).copy(role = PhotoKind.GOSHUIN)),
+        )
+        val ops = plan(rows(), backup).resolve(emptyMap(), 10)
+        assertEquals(mapOf("bs" to PhotoKind.STAMP, "bg" to PhotoKind.GOSHUIN), ops.newPhotos.associate { it.id to it.role })
+    }
+
     @Test fun emptyHereIsFilledFromTheBackup() {
         val phone = rows(
             items = listOf(card("p1", "15-202-A001"), card("p2", "15-202-B001")),

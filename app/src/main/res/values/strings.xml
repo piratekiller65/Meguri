@@ -106,6 +106,10 @@
     <string name="photo_file_sub">Adds the photos in a Meguri photo file to your collection. Nothing here is replaced or removed.</string>
     <string name="photo_file_title">Add these photos?</string>
     <string name="photo_file_body">%1$d photos: %2$d items you have get their photos, and %3$d new items of your own are added. A copy of the current data is saved to Downloads first.</string>
+    <!-- #296: where a Place's stamp or goshuin photo goes, on the review before adding -->
+    <string name="import_route_line">%1$s → %2$s</string>
+    <string name="import_own_stamp">Add as your own stamp here</string>
+    <string name="import_own_goshuin">Add as your own goshuin here</string>
     <string name="photo_file_missing">%1$d items aren\'t on this phone, so their photos are left out. Download their region, then add the file again.</string>
     <string name="photo_file_problems">%1$d lines couldn\'t be read and are left out.</string>
     <string name="photo_file_add">Add</string>

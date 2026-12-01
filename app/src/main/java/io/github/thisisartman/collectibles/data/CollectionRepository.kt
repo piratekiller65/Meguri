@@ -156,6 +156,24 @@ class CollectionRepository @Inject constructor(
         return itemId
     }
 
+    /**
+     * Your own stamp or goshuin made at the place of [at] (#296, "Add as your own stamp here" on an import review):
+     * its position and place copied, so it groups with [at] on Nearby. No find yet: the photo added next gives it one.
+     */
+    suspend fun addItemAt(type: ItemType, nameJa: String, nameRomaji: String?, at: Item): String {
+        val itemId = newId()
+        dao.insertItem(
+            Item(
+                id = itemId, type = type, nameJa = nameJa.trim(), nameRomaji = nameRomaji?.trim()?.ifEmpty { null },
+                lat = at.lat, lng = at.lng, placeName = at.placeName ?: at.nameJa, address = at.address,
+                prefecture = at.prefecture, municipality = at.municipality,
+                origin = Origin.USER, createdAt = now(), updatedAt = now(),
+            ),
+        )
+        log.i("Log", "New item $itemId ($type) at the place of ${at.id}, from an import")
+        return itemId
+    }
+
     /** Gives items you added their prefecture from their position ([Prefectures.missing]); only where still empty. */
     suspend fun fillPrefectures(found: List<Pair<String, String>>) {
         if (found.isEmpty()) return

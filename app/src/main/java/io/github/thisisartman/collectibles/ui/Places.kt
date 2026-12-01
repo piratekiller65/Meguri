@@ -3,7 +3,6 @@ package io.github.thisisartman.collectibles.ui
 import io.github.thisisartman.collectibles.data.AutoCover
 import io.github.thisisartman.collectibles.data.ItemRow
 import io.github.thisisartman.collectibles.data.ItemType
-import io.github.thisisartman.collectibles.data.PhotoKind
 import io.github.thisisartman.collectibles.location.distanceM
 
 /** What a place is, for its icon and its heading under Group by kind (#192). In heading order. */
@@ -78,16 +77,6 @@ object Places {
     }
 
     fun placeOf(rows: List<ItemRow>, id: String): Place? = placeOf(rows, listOf(id))
-
-    /**
-     * The empty photo squares a thing of [type] leaves out on a place page, because another thing at the place
-     * ([types]) is that collectible (#296): your own Place beside a goshuin shows no empty Goshuin square, and beside
-     * a station, museum or roadside stamp no empty Stamp square. A photo already of that kind still shows.
-     */
-    fun slotsElsewhere(type: ItemType, types: List<ItemType>): Set<String> = if (type != ItemType.PLACE) emptySet() else buildSet {
-        if (ItemType.GOSHUIN in types) add(PhotoKind.GOSHUIN)
-        if (types.any { it == ItemType.EKI_STAMP || it == ItemType.MUSEUM_STAMP || it == ItemType.ROADSIDE_STATION }) add(PhotoKind.STAMP)
-    }
 
     /** Each thing's place mates by id, itself included ([group]): where a photo already at the place is looked for (#296). */
     fun mates(rows: List<ItemRow>): Map<String, List<String>> =

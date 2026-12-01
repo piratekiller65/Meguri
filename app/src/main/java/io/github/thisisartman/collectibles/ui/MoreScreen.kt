@@ -508,16 +508,21 @@ fun MoreScreen(
     }
     pendingPhotoFile?.let { info ->
         val p = info.plan
+        // "Add as your own stamp here" ticked, by route (#296); off until you tick it
+        val accepted = remember(info) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+        val ja = isJapanese()
         AlertDialog(
             onDismissRequest = { pendingPhotoFile = null; vm.photoFile.discard(info) },
             title = { Text(stringResource(R.string.photo_file_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (info.rows.isNotEmpty()) Text(stringResource(R.string.photo_file_body, p.photos, p.toItems, p.newItems))
+                    if (info.rows.isNotEmpty()) Text(stringResource(R.string.photo_file_body, p.photos, p.toItems, p.newItems + accepted.count { it.value }))
                     if (p.missing.isNotEmpty()) Text(stringResource(R.string.photo_file_missing, p.missing.size))
                     if (info.problems.isNotEmpty()) Text(stringResource(R.string.photo_file_problems, info.problems.size))
                     // Photos the list doesn't name (#206): read on the phone next, on the same page as photos shared at once
                     if (info.unlisted.isNotEmpty()) Text(pluralStringResource(R.plurals.photo_file_unlisted, info.unlisted.size, info.unlisted.size))
+                    // Where a Place's stamp or goshuin goes (#296): the thing there, or your own one made there on a tick
+                    info.routes.forEach { r -> PlaceRouteLine(r, ja, accepted[r.key] == true) { accepted[r.key] = it } }
                 }
             },
             confirmButton = {
@@ -528,7 +533,7 @@ fun MoreScreen(
                     if (info.rows.isEmpty()) { vm.photoFile.discard(info); onReview(later); return@TextButton }
                     if (!vm.jobs.start(DataJob.PHOTO_FILE, DataStep.COPY)) { vm.photoFile.discard(info); vm.work.say(busyText); return@TextButton }
                     vm.run {
-                        runCatching { vm.photoFile.add(info, vm.jobs::report) }
+                        runCatching { vm.photoFile.add(info, vm.jobs::report, accepted.filterValues { it }.keys, ja) }
                             .onSuccess { r ->
                                 vm.jobs.finish(DataResult(DataJob.PHOTO_FILE, true, System.currentTimeMillis(), photos = r.added, file = name))
                                 vm.work.say(photoFileDone.format(r.added, r.newItems, r.alreadyThere) + if (r.failed > 0) " " + photoFileSomeFailed.format(r.failed) else "")

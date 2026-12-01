@@ -23,7 +23,8 @@ import io.github.thisisartman.collectibles.data.PhotoKind
  *    stamp is never one), unless it was filed as the place. Elsewhere a screenshot keeps its kind.
  *  - Cut to the stamp by its shape ([StampCrop], #221) every stamp photo of a stamp type (station, Ekitag photo,
  *    roadside station, museum, place, your own types), on every way in (owner, 2026-11-28). A photo given no kind
- *    on such an item that shows a clear stamp on paper ([Facts.stamp]) is the stamp too. A goshuin is cut to its
+ *    on such an item that shows a clear stamp on paper ([Facts.stamp]) is the stamp too, except on your own Place
+ *    (#296: its stamp is a thing of its own at the place, [io.github.thisisartman.collectibles.data.StampRoute]). A goshuin is cut to its
  *    page ([Crop.PAGE]). Place and other photos (scenery) stay whole. Only a caller that has cut already (a
  *    notebook stamp) says not to ([decide]'s cutStamps).
  */
@@ -55,7 +56,13 @@ object PhotoSort {
      */
     /** Whether a photo of [type] given no kind ([requested]) is looked at for a stamp ([Facts.stamp]). */
     fun checksStamp(type: ItemType?, requested: String?): Boolean =
-        type != null && norm(requested) == null && PhotoBundle.cropsStamp(type, PhotoKind.STAMP)
+        type != null && norm(requested) == null && sortsToStamp(type)
+
+    /**
+     * A stamp type whose photo given no kind becomes its stamp when one is seen. Not your own Place (#296, owner
+     * 2026-12-01): it has no Stamp square any more, since the stamp is a thing of its own at the place.
+     */
+    private fun sortsToStamp(type: ItemType) = type != ItemType.PLACE && PhotoBundle.cropsStamp(type, PhotoKind.STAMP)
 
     fun decide(type: ItemType?, requested: String?, facts: Facts, cutStamps: Boolean = true): Decision {
         val req = norm(requested)
@@ -70,7 +77,7 @@ object PhotoSort {
                 else -> req
             }
             isStationType(type) && facts.screenshot && req != PhotoKind.PLACE -> PhotoKind.EKITAG
-            req == null && facts.stamp && type != null && PhotoBundle.cropsStamp(type, PhotoKind.STAMP) -> PhotoKind.STAMP
+            req == null && facts.stamp && type != null && sortsToStamp(type) -> PhotoKind.STAMP
             // A card only has its own slot on a card item
             req == PhotoBundle.CARD -> PhotoKind.OTHER
             else -> req ?: PhotoKind.OTHER
