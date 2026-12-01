@@ -58,3 +58,45 @@ fun rememberGuardedSheetState(changed: () -> Boolean, onAsk: () -> Unit): SheetS
 fun rememberSaveableUris(): SnapshotStateList<Uri> = rememberSaveable(
     saver = listSaver(save = { it.map(Uri::toString) }, restore = { mutableStateListOf<Uri>().apply { addAll(it.map(Uri::parse)) } }),
 ) { mutableStateListOf() }
+
+/**
+ * Pages with unsaved work, which a tablet's corner islands ask before leaving (#302): a tap on Nearby, My book,
+ * Settings or + while New item, Share or notebook stamps has changes asks the page's own "Discard changes?" first.
+ * The newest page with changes asks; with none, the island goes straight on.
+ */
+class LeaveGuards {
+    private val asks = ArrayList<Pair<Any, (go: () -> Unit) -> Unit>>()
+
+    fun register(owner: Any, ask: (go: () -> Unit) -> Unit) {
+        unregister(owner)
+        asks += owner to ask
+    }
+
+    fun unregister(owner: Any) {
+        asks.removeAll { it.first === owner }
+    }
+
+    /** Runs [go] now, or hands it to the page with changes, which runs it only once the person discards them. */
+    fun leave(go: () -> Unit): Boolean {
+        val ask = asks.lastOrNull()?.second
+        if (ask == null) go() else ask(go)
+        return ask != null
+    }
+}
+
+/** The app's one set of leave guards. */
+val LeaveGuard = LeaveGuards()
+
+/**
+ * While [changed], an island tap calls [onAsk] with where it was going, so the page can ask its discard question and
+ * go there on Discard; Keep editing stays on the page.
+ */
+@Composable
+fun GuardLeaving(changed: Boolean, onAsk: (go: () -> Unit) -> Unit) {
+    val ask by rememberUpdatedState(onAsk)
+    val owner = androidx.compose.runtime.remember { Any() }
+    androidx.compose.runtime.DisposableEffect(changed) {
+        if (changed) LeaveGuard.register(owner) { go -> ask(go) }
+        onDispose { LeaveGuard.unregister(owner) }
+    }
+}

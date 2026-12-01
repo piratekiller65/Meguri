@@ -50,7 +50,7 @@ class BackupMergeTest {
     @Before fun open() {
         sql = DriverManager.getConnection("jdbc:sqlite::memory:")
         sql.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
-        val db = JSONObject(File("schemas/io.github.thisisartman.collectibles.data.CollectiblesDb/7.json").readText()).getJSONObject("database")
+        val db = JSONObject(File("schemas/io.github.thisisartman.collectibles.data.CollectiblesDb/${CollectiblesDb.VERSION}.json").readText()).getJSONObject("database")
         val entities = db.getJSONArray("entities")
         for (i in 0 until entities.length()) {
             val e = entities.getJSONObject(i)
@@ -97,7 +97,7 @@ class BackupMergeTest {
     private fun Photo.cols() = mapOf(
         "id" to id, "acquisition_id" to acquisitionId, "content_uri" to contentUri, "role" to role, "taken_at" to takenAt,
         "exif_lat" to exifLat, "exif_lng" to exifLng, "missing" to missing, "mediastore_id" to mediastoreId, "display_name" to displayName,
-        "relative_path" to relativePath, "size_bytes" to sizeBytes, "created_at" to createdAt, "original_uri" to originalUri,
+        "relative_path" to relativePath, "size_bytes" to sizeBytes, "created_at" to createdAt, "original_uri" to originalUri, "cleaned" to cleaned,
     )
     private fun CollectionType.cols() = mapOf("id" to id, "name" to name, "name_ja" to nameJa, "color" to color, "icon" to icon, "has_cost" to hasCost, "created_at" to createdAt)
 
@@ -189,6 +189,40 @@ class BackupMergeTest {
         assertEquals(listOf("b3"), ops.newItems.map { it.id })
     }
 
+    @Test fun yourOwnItemRenamedHereIsStillTheSameItem() {
+        // #262: backed up as "Hakkaisan stamp", then renamed on the phone in Edit details
+        val phone = rows(
+            items = listOf(own("x1", "八海山神社 スタンプ", ItemType.EKI_STAMP)),
+            finds = listOf(find("f1", "x1", day1)), photos = listOf(photo("ph1", "f1")),
+        )
+        val backup = rows(
+            items = listOf(own("x1", "八海山 スタンプ", ItemType.EKI_STAMP)),
+            finds = listOf(find("f1", "x1", day1)), photos = listOf(photo("ph1", "f1")),
+        )
+        load(phone)
+        val p = plan(phone, backup)
+        val ops = p.resolve(emptyMap(), 10)
+        write(ops)
+        assertTrue(ops.newItems.isEmpty())
+        assertTrue(ops.newFinds.isEmpty())
+        assertTrue(ops.newPhotos.isEmpty())
+        assertEquals(1, count("item"))
+        assertEquals(1, count("acquisition"))
+        assertEquals(1, count("photo"))
+        // Same backup again: still nothing to add
+        assertTrue(plan(after(phone, ops), backup).nothingNew)
+    }
+
+    @Test fun anOwnItemWithTheSameIdButAnotherTypeIsNotTheSameItem() {
+        val phone = rows(items = listOf(own("x1", "彌彦神社", ItemType.GOSHUIN)))
+        val backup = rows(items = listOf(own("x1", "彌彦神社", ItemType.MUSEUM_STAMP)), finds = listOf(find("f1", "x1", day1)))
+        load(phone)
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        write(ops)
+        assertEquals(ItemType.MUSEUM_STAMP, ops.newItems.single().type)
+        assertEquals(2, count("item"))
+    }
+
     @Test fun yourOwnTypesMatchByNameAndAreNotAddedTwice() {
         val pins = CollectionType("c-phone", "Pins", color = 1, icon = "pin", createdAt = 1)
         val phone = rows(items = listOf(own("p1", "Tokyo pin", ItemType.CUSTOM, "c-phone")), cats = listOf(pins))
@@ -224,6 +258,33 @@ class BackupMergeTest {
         assertEquals("pf1", ops.newPhotos.single().acquisitionId)
     }
 
+    @Test fun twoFindsOnOneDayInTheBackupStayTwo() {
+        // #263 (review D2): the same-day rule is for the same find on two phones, not two finds in one backup
+        val phone = rows()
+        val backup = rows(
+            items = listOf(card("b1", "15-202-A001")),
+            finds = listOf(find("bf1", "b1", day1), find("bf2", "b1", day1 + 2 * hour)),
+        )
+        load(phone)
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        write(ops)
+        assertEquals(listOf("bf1", "bf2"), ops.newFinds.map { it.id })
+        assertEquals(2, count("acquisition"))
+    }
+
+    @Test fun oneFindHereTakesOnlyOneOfTheBackupsFindsThatDay() {
+        val phone = rows(items = listOf(card("p1", "15-202-A001")), finds = listOf(find("pf1", "p1", day1)))
+        val backup = rows(
+            items = listOf(card("b1", "15-202-A001")),
+            finds = listOf(find("bf1", "b1", day1 + hour), find("bf2", "b1", day1 + 2 * hour)),
+        )
+        load(phone)
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        write(ops)
+        assertEquals(listOf("bf2"), ops.newFinds.map { it.id })
+        assertEquals(2, count("acquisition"))
+    }
+
     @Test fun aPhotoWithTheSameNameAndSizeIsAlreadyHere() {
         val phone = rows(items = listOf(card("p1", "15-202-A001")), finds = listOf(find("pf1", "p1", day1)), photos = listOf(photo("pp1", "pf1", "IMG_1.jpg", 4000)))
         val backup = rows(
@@ -233,6 +294,42 @@ class BackupMergeTest {
         val p = plan(phone, backup)
         assertEquals(2, p.photosAlreadyHere)
         assertEquals(listOf("bp2"), p.resolve(emptyMap(), 10).newPhotos.map { it.id })
+    }
+
+    @Test fun aPhotoOnAnotherThingAtThePlaceIsAlreadyHere() {
+        // #296, the Hakkaisan Ropeway page: your own Place holds the goshuin photo; the backup has the same picture on
+        // the catalogue goshuin 20 m away. The goshuin is still collected, but its picture is not stored a second time
+        val lat = 37.0989; val lng = 138.9335; val m = 1.0 / 111_195.0
+        val place = own("pl", "八海山ロープウェー", ItemType.PLACE).copy(lat = lat, lng = lng)
+        val goshuin = Item(
+            id = "g", type = ItemType.GOSHUIN, catalogKey = "GOSHUIN:hakkai", nameJa = "八海神社", origin = Origin.CSV_IMPORT,
+            lat = lat + 20 * m, lng = lng, createdAt = 1, updatedAt = 1,
+        )
+        val far = goshuin.copy(id = "far", catalogKey = "GOSHUIN:far", nameJa = "遠い神社", lat = lat + 500 * m)
+        val phone = rows(
+            items = listOf(place, goshuin, far), finds = listOf(find("pf", "pl", day1)),
+            photos = listOf(photo("pg", "pf", "IMG_G.jpg", 5000).copy(role = PhotoKind.GOSHUIN)),
+        )
+        val backup = rows(
+            items = listOf(goshuin, far), finds = listOf(find("bf", "g", day1 + 13 * day), find("bf2", "far", day1)),
+            photos = listOf(photo("bg", "bf", "IMG_G.jpg", 5000), photo("bfar", "bf2", "IMG_G.jpg", 5000)),
+        )
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        assertEquals(setOf("bf", "bf2"), ops.newFinds.map { it.id }.toSet())
+        // Only the far shrine, a place of its own, gets the picture
+        assertEquals(listOf("bfar"), ops.newPhotos.map { it.id })
+    }
+
+    @Test fun anOldBackupsPlaceStampAndGoshuinPhotosAreAddedAsTheyWere() {
+        // #296: a Place no longer has Stamp or Goshuin squares, but a backup from before keeps such photos; they are
+        // added with their kind, never left out, and the item page shows them after the Place's own square
+        val place = own("pl", "八海山ロープウェー", ItemType.PLACE).copy(lat = 37.0989, lng = 138.9335)
+        val backup = rows(
+            items = listOf(place), finds = listOf(find("bf", "pl", day1)),
+            photos = listOf(photo("bs", "bf", "IMG_S.jpg", 10), photo("bg", "bf", "IMG_G.jpg", 20).copy(role = PhotoKind.GOSHUIN)),
+        )
+        val ops = plan(rows(), backup).resolve(emptyMap(), 10)
+        assertEquals(mapOf("bs" to PhotoKind.STAMP, "bg" to PhotoKind.GOSHUIN), ops.newPhotos.associate { it.id to it.role })
     }
 
     @Test fun emptyHereIsFilledFromTheBackup() {

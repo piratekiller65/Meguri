@@ -31,7 +31,7 @@ class PhotoText private constructor(private val reader: TextRecognizer) : AutoCl
         val s = min(1f, CLEAN_SIDE.toFloat() / max(bmp.width, bmp.height))
         val small = if (s < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt().coerceAtLeast(1), (bmp.height * s).toInt().coerceAtLeast(1), true) else bmp
         val px = IntArray(small.width * small.height).also { small.getPixels(it, 0, small.width, 0, 0, small.width, small.height) }
-        val cleaned = runCatching { Bitmap.createBitmap(StampFind.clean(px, small.width, small.height), small.width, small.height, Bitmap.Config.ARGB_8888) }.getOrNull()
+        val cleaned = runCatching { Bitmap.createBitmap(StampFind.cleanForReading(px, small.width, small.height), small.width, small.height, Bitmap.Config.ARGB_8888) }.getOrNull()
         val more = cleaned?.let { text(it) }.orEmpty()
         Read(listOf(plain, more).filter { it.isNotBlank() }.joinToString("\n"), bmp.width, bmp.height).also {
             if (small !== bmp) small.recycle()

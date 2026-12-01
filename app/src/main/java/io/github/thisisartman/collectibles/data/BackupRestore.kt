@@ -22,7 +22,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import java.util.zip.ZipInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,6 +30,22 @@ sealed class BackupError(message: String) : Exception(message) {
     class NotABackup : BackupError("not a backup file")
     class NewerVersion(val schema: Int) : BackupError("made by a newer version of the app (schema $schema)")
     class Damaged(reason: String) : BackupError("damaged: $reason")
+    /** #260: something was collected, added or changed on the phone while the safety copy was saved; nothing was replaced. */
+    class ChangedMeanwhile : BackupError("changed on the phone while restoring")
+    /** #263: the phone hasn't the free space to check or unzip the file; the file may be fine. */
+    class NoSpace : BackupError("not enough free space")
+}
+
+/**
+ * #260: whether the phone changed between the start of a restore's safety copy and the moment its rows are replaced.
+ * A find, an item, a photo or a custom type added, taken off or edited meanwhile is in neither the safety copy nor the
+ * backup, so the restore stops instead. Photos count by id only: Meguri moves a photo to its own copy by itself.
+ */
+internal object RestoreGuard {
+    fun changed(before: AllRows, now: AllRows): Boolean =
+        before.items.toSet() != now.items.toSet() || before.finds.toSet() != now.finds.toSet() ||
+            before.photos.map { it.id }.toSet() != now.photos.map { it.id }.toSet() ||
+            before.collectionTypes.toSet() != now.collectionTypes.toSet()
 }
 
 /** A checked backup, ready to restore. [dir] holds its extracted database until [BackupRestore.discard]. */
@@ -82,38 +97,26 @@ class BackupRestore @Inject constructor(
     private val dao = db.dao()
     private val prefs = context.getSharedPreferences("backup", Context.MODE_PRIVATE)
 
-    /** Reads and checks a backup file without changing anything. Throws [BackupError]. */
-    suspend fun inspect(uri: Uri): BackupInfo = withContext(Dispatchers.IO) {
+    /**
+     * Reads and checks a backup file without changing anything. Throws [BackupError]. Without [photos] (a backup
+     * Meguri has just written, #263) its pictures are checked and sized but not unzipped, so the check needs room for
+     * the database only; a restore or Add from a backup unzips them.
+     */
+    suspend fun inspect(uri: Uri, photos: Boolean = true): BackupInfo = withContext(Dispatchers.IO) {
         val t0 = System.currentTimeMillis()
-        log.d("Restore", "Checking a backup file: start")
+        log.d("Restore", "Checking a backup file: start${if (photos) "" else ", photos sized only"}")
         val dir = File(context.noBackupFilesDir, "restore-${UUID.randomUUID()}").apply { mkdirs() }
         try {
             val dbFile = File(dir, CollectiblesDb.NAME)
-            var createdMs: Long? = null
             // So many files and bytes in all, never more than the phone has free less a margin (A6)
-            val budget = SafeFiles.Budget(minOf(MAX_TOTAL_BYTES, dir.usableSpace - FREE_MARGIN), MAX_ENTRIES)
-            try {
-                context.contentResolver.openInputStream(uri)!!.use { input ->
-                    ZipInputStream(input).use { zip ->
-                        var entry = zip.nextEntry
-                        while (entry != null) {
-                            budget.entry()
-                            when {
-                                entry.name == CollectiblesDb.NAME -> dbFile.outputStream().use { budget.copy(zip, it, MAX_DB_BYTES) }
-                                // Pictures carried by a "with photos" backup (#66), and their originals (#208); the name is a photo id only
-                                io.github.thisisartman.collectibles.photo.PhotoNames.parseBackup(entry.name) != null -> {
-                                    val (id, original) = io.github.thisisartman.collectibles.photo.PhotoNames.parseBackup(entry.name)!!
-                                    val dirP = File(dir, if (original) "originals" else "photos").apply { mkdirs() }
-                                    File(dirP, id).outputStream().use { budget.copy(zip, it, MAX_PHOTO_BYTES) }
-                                }
-                                entry.name == "backup.json" -> createdMs = CREATED_MS.find(SafeFiles.readCapped(zip, MAX_JSON_BYTES).toString(Charsets.UTF_8))?.groupValues?.get(1)?.toLongOrNull()
-                            }
-                            entry = zip.nextEntry
-                        }
-                    }
-                }
+            val budget = BackupZip.budget(dir)
+            val createdMs = try {
+                context.contentResolver.openInputStream(uri)!!.use { input -> BackupZip.unpack(input, dir, budget, photos) }
             } catch (e: BackupError) {
                 throw e
+            } catch (e: SafeFiles.NoSpace) {
+                // Short of free space on the phone (#263): not a damaged file
+                throw BackupError.NoSpace()
             } catch (e: SafeFiles.TooBig) {
                 throw BackupError.Damaged("too large: ${e.message}")
             } catch (e: Exception) {
@@ -172,6 +175,12 @@ class BackupRestore @Inject constructor(
         info.dir.deleteRecursively()
     }
 
+    /** At start (#263): unzipped backups whose confirm dialog went with a screen that was left, over an hour old. */
+    fun clearStale() {
+        val n = StaleRestores.clear(context.noBackupFilesDir, System.currentTimeMillis())
+        if (n > 0) log.i("Restore", "Deleted $n unzipped backups left behind")
+    }
+
     suspend fun currentCounts(): CurrentCounts = CurrentCounts(dao.itemCount(), dao.findTotal(), dao.photoTotal())
 
     /**
@@ -186,9 +195,12 @@ class BackupRestore @Inject constructor(
             val rows = readBackup(info)
             val safety = backup.lock.withLock {
                 onProgress(DataStep.COPY, 0, 0)
+                // A find logged while the copy is saved doesn't wait for the lock (#260): what is here now is checked
+                // again in the transaction that replaces it
+                val before = phoneRows()
                 val copy = saveSafetyCopy { done, total -> onProgress(DataStep.COPY, done, total) }
                 onProgress(DataStep.WORKING, 0, 0)
-                replaceAll(rows)
+                replaceAll(rows, before)
                 prefs.edit().putBoolean(KEY_RELINK, rows.photos.isNotEmpty()).commit()
                 // Regions whose items the backup didn't carry no longer show as installed, so they can be downloaded again
                 runCatching { packs.forgetEmpty(dao.catalogueRegions()) }.onFailure { log.w("Restore", "Could not check the installed regions: $it") }
@@ -234,9 +246,13 @@ class BackupRestore @Inject constructor(
         }
     }
 
-    /** One transaction: on any failure, including a failed check here, the old rows stay. */
-    internal suspend fun replaceAll(rows: AllRows) {
+    /**
+     * One transaction: on any failure, including a failed check here, the old rows stay. With [before], the rows the
+     * safety copy was saved from, it stops with [BackupError.ChangedMeanwhile] when the phone has changed since (#260).
+     */
+    internal suspend fun replaceAll(rows: AllRows, before: AllRows? = null) {
         db.withTransaction {
+            if (before != null && RestoreGuard.changed(before, phoneRows())) throw BackupError.ChangedMeanwhile()
             dao.deleteAllPhotos()
             dao.deleteAllFinds()
             dao.deleteAllLineStations()
@@ -380,7 +396,8 @@ class BackupRestore @Inject constructor(
         try {
             // With photos: a restore replaces the photo rows, and their old copies are cleared once nothing points at them
             resolver.openOutputStream(uri, "wt")!!.use { backup.writeBackup(it, withPhotos = true, onPhoto = onPhoto) }
-            discard(inspect(uri))
+            // Checked without unzipping its photos (#263): a phone short of space can still protect what it has
+            discard(inspect(uri, photos = false))
         } catch (e: Exception) {
             runCatching { resolver.delete(uri, null, null) }
             throw e
@@ -508,14 +525,8 @@ class BackupRestore @Inject constructor(
 
     companion object {
         private const val KEY_RELINK = "relink_pending"
-        private const val MAX_DB_BYTES = 256L * 1024 * 1024
-        private const val MAX_PHOTO_BYTES = 64L * 1024 * 1024
-        /** A6: a whole backup unzipped, its number of files, and backup.json (a few hundred bytes today). */
-        private const val MAX_TOTAL_BYTES = 8L * 1024 * 1024 * 1024
-        private const val MAX_ENTRIES = 50_000
-        private const val MAX_JSON_BYTES = 64L * 1024
-        private const val FREE_MARGIN = 200L * 1024 * 1024
-        private val CREATED_MS = Regex("\"created_ms\":(\\d+)")
+        /** A6: the most a server backup download may be (#263), as much as a backup may hold unzipped. */
+        const val MAX_DOWNLOAD_BYTES = BackupZip.MAX_TOTAL_BYTES
 
         fun photoPermission(): String =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE

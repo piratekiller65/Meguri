@@ -84,11 +84,19 @@ val LIBRARIES = listOf(
 )
 
 /**
- * Apps whose ideas Meguri follows; no code is taken from any of them (owner, 2026-11-28). Image Toolbox is
- * Apache 2.0; Cashew is GPL 3.0 and KashCal has no standard licence, so from those two only the idea, never code.
+ * Apps whose ideas Meguri follows; no code is taken from any of them (owner, 2026-11-28). Each says what came from it,
+ * as the code and its history record it (#300): Immich's map (MapMarkers, MeguriMap), Organic Maps' distance arrow,
+ * detail rows and About (Compass, ThingDetails, AboutPages), Image Toolbox's crop frames (PhotoEdit), AFinity's What's
+ * new box (WhatsNew), Fossify's and Breezy Weather's About (AboutPages), KashCal's changelog list. Several are GPL or
+ * have no standard licence, so from them only the idea, never code.
  */
 val INSPIRATION = listOf(
+    Credit("Immich", R.string.credit_immich, "AGPL 3.0", "https://github.com/immich-app/immich", "https://www.gnu.org/licenses/agpl-3.0.html"),
+    Credit("Organic Maps", R.string.credit_organic_maps, "Apache 2.0", "https://github.com/organicmaps/organicmaps", APACHE),
     Credit("Image Toolbox", R.string.credit_image_toolbox, "Apache 2.0", "https://github.com/T8RIN/ImageToolbox", APACHE),
+    Credit("AFinity", R.string.credit_afinity, "GPL 3.0", "https://github.com/MakD/AFinity", "https://www.gnu.org/licenses/gpl-3.0.html"),
+    Credit("Fossify Gallery and Calendar", R.string.credit_about_layout, "GPL 3.0", "https://github.com/FossifyOrg", "https://www.gnu.org/licenses/gpl-3.0.html"),
+    Credit("Breezy Weather", R.string.credit_about_layout, "LGPL 3.0", "https://github.com/breezy-weather/breezy-weather", "https://www.gnu.org/licenses/lgpl-3.0.html"),
     Credit("Cashew", R.string.credit_cashew, "GPL 3.0", "https://github.com/jameskokoska/Cashew", "https://www.gnu.org/licenses/gpl-3.0.html"),
     Credit("KashCal", R.string.credit_kashcal, null, "https://github.com/KashCal/KashCal", null),
 )
@@ -127,7 +135,7 @@ fun AboutHeader() {
 fun CreditRow(c: Credit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().then(if (c.url != null) Modifier.clickable { openLink(context, c.url) } else Modifier).heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().then(if (c.url != null) Modifier.tapShape { openLink(context, c.url) } else Modifier).heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

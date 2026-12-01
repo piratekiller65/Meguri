@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -52,9 +53,9 @@ private val RETYPE = listOf(
     io.github.thisisartman.collectibles.data.ItemType.ROADSIDE_STATION,
 )
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
+fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest: MissingName? = null) {
     val ja = isJapanese()
     val scope = rememberCoroutineScope()
     var nameJa by rememberSaveable { mutableStateOf(item.nameJa) }
@@ -74,9 +75,14 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
     }
     var coverBad by remember { mutableStateOf(false) }
     var link by rememberSaveable { mutableStateOf("") }
-    var query by rememberSaveable { mutableStateOf("") }
+    // Opened from "Add the Japanese name" (#297): the search starts filled with the name it has, and runs once
+    var query by rememberSaveable { mutableStateOf(if (suggest != null) NameGap.query(item) else "") }
     var hits by remember { mutableStateOf<List<PlaceHit>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    val offlineText = stringResource(R.string.new_offline)
+    val noName = suggest?.let { stringResource(if (it == MissingName.JAPANESE) R.string.edit_suggest_none_ja else R.string.edit_suggest_none_en) }
+    val searchAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     // Things you added yourself can change type: a stamp added as a station stamp can become a Place, which also takes
     // a goshuin (owner, 2026-11-15, Hakkaisan). Catalogue items keep theirs.
     var type by rememberSaveable { mutableStateOf(item.type) }
@@ -84,6 +90,25 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
     val noLink = stringResource(R.string.edit_link_failed)
     val noHere = stringResource(R.string.edit_no_position)
     val nothing = stringResource(R.string.edit_search_none)
+    // One request per search (Nominatim's policy); offline says so instead of "Nothing found" (#281)
+    fun runSearch() {
+        if (query.isBlank() || searching) return
+        searching = true
+        scope.launch {
+            val r = runCatching { vm.findPlace(query, ja) }.getOrDefault(io.github.thisisartman.collectibles.data.PlaceLookup.Result(emptyList()))
+            hits = r.hits
+            message = when { r.offline -> offlineText; r.hits.isEmpty() -> nothing; else -> null }
+            searching = false
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (suggest != null) {
+            runSearch()
+            // The search sits low in the sheet: bring it into view once the sheet has opened
+            kotlinx.coroutines.delay(350)
+            searchAt.bringIntoView()
+        }
+    }
 
     // Typed work is not dropped without asking (ergonomics review, finding 5): a swipe, a tap outside or Back asks first
     val changed = nameJa != item.nameJa || nameEn != item.nameRomaji.orEmpty() || place != item.placeName.orEmpty() ||
@@ -132,7 +157,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
                 stringResource(R.string.edit_position_none),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            if (suggest == null) message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = { vm.here.value.fix?.let { lat = it.lat; lng = it.lng; message = null } ?: run { message = noHere } },
@@ -147,18 +172,39 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.edit_read)) }
             }
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            // Adding a missing name (#297): a result fills in only that name, which can still be changed before Save
+            if (suggest != null) Text(
+                stringResource(if (suggest == MissingName.JAPANESE) R.string.edit_suggest_ja else R.string.edit_suggest_en),
+                Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(
+                Modifier.bringIntoViewRequester(searchAt),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
                 OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true, label = { Text(stringResource(R.string.edit_search)) })
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.material3.FilledTonalButton(
-                    enabled = query.isNotBlank(),
-                    onClick = { scope.launch { hits = runCatching { vm.lookUpPlace(query, ja) }.getOrDefault(emptyList()); message = if (hits.isEmpty()) nothing else null } },
+                    enabled = query.isNotBlank() && !searching,
+                    onClick = { runSearch() },
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.edit_find)) }
             }
+            // Adding a name, the search's answer shows under the search, where you are looking
+            if (suggest != null) message?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             hits.take(5).forEach { h ->
-                Column(Modifier.fillMaxWidth().clickable { lat = h.lat; lng = h.lng; if (place.isBlank()) place = h.name; hits = emptyList() }.padding(vertical = 8.dp)) {
-                    Text(h.name, style = MaterialTheme.typography.bodyMedium)
+                // Adding a name: the result's name in that language, so you see what goes in
+                val shown = suggest?.let { NameGap.nameFrom(h, it) } ?: h.name
+                Column(
+                    Modifier.fillMaxWidth().tapShape {
+                        if (suggest != null) {
+                            NameGap.fill(suggest, nameJa, nameEn, h)?.let { (j, e) -> nameJa = j; nameEn = e; hits = emptyList(); message = null }
+                                ?: run { message = noName }
+                        } else {
+                            lat = h.lat; lng = h.lng; if (place.isBlank()) place = h.name; hits = emptyList()
+                        }
+                    }.padding(vertical = 8.dp),
+                ) {
+                    Text(shown, style = MaterialTheme.typography.bodyMedium)
                     h.address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

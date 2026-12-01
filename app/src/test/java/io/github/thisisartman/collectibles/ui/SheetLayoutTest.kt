@@ -28,6 +28,17 @@ class SheetLayoutTest {
         assertEquals(3, SheetLayout.sectionCap(total = 50, columns = 4, rowPx = 900, budgetPx = 600))
     }
 
+    @Test fun `columns share the width equally after padding and gaps`() {
+        // 412 dp phone, 8 dp each side, 10 dp gaps: four columns of 91.5 dp
+        assertEquals(91.5f, SheetLayout.cellWidth(412f, 4, gap = 10f, padding = 16f), 0.001f)
+        // The 640 dp sheet on a tablet, five columns
+        assertEquals(116.8f, SheetLayout.cellWidth(640f, 5, gap = 10f, padding = 16f), 0.001f)
+        // One column takes everything but the padding; never below zero
+        assertEquals(396f, SheetLayout.cellWidth(412f, 1, gap = 10f, padding = 16f), 0.001f)
+        assertEquals(0f, SheetLayout.cellWidth(20f, 4, gap = 10f, padding = 16f), 0.001f)
+        assertEquals(396f, SheetLayout.cellWidth(412f, 0, gap = 10f, padding = 16f), 0.001f)
+    }
+
     @Test fun `before the first measure three rows show`() {
         assertEquals(11, SheetLayout.sectionCap(total = 50, columns = 4, rowPx = 0, budgetPx = 1200))
         assertEquals(0, SheetLayout.sectionCap(total = 0, columns = 4, rowPx = 300, budgetPx = 1200))

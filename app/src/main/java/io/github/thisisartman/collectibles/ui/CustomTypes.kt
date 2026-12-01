@@ -194,7 +194,7 @@ fun NewCollectionDialog(
                         val label = stringResource(R.string.a11y_color, i + 1)
                         // 48 dp to tap, the 40 dp swatch inside; read out as "Colour 1, selected"
                         Box(
-                            Modifier.size(48.dp).selectable(selected = c == color, role = Role.RadioButton) { color = c }
+                            Modifier.size(48.dp).tapShape(CircleShape).selectable(selected = c == color, role = Role.RadioButton) { color = c }
                                 .semantics { contentDescription = label },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -218,7 +218,7 @@ fun NewCollectionDialog(
                 }
                 // One switch for the whole row, read with its words
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = hasCost, role = Role.Switch) { hasCost = it },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).tapShape().toggleable(value = hasCost, role = Role.Switch) { hasCost = it },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.collection_has_cost), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

@@ -85,8 +85,10 @@ fun BookSummary(vm: MainViewModel, nav: NavHostController) {
             ) {
                 Box(Modifier.fillMaxSize()) {
                     MeguriMap(pins, null, Modifier.fillMaxSize(), interactive = false, onPinTap = { nav.openItem(it) }, onMapTap = { nav.openMap(MapSection.COLLECTED) }, memoryKey = null, inCard = true)
+                    // Surface's own onClick: the press stays inside its pill (#316)
                     Surface(
-                        Modifier.align(Alignment.BottomEnd).padding(10.dp).heightIn(min = 40.dp).clickable { nav.openMap(MapSection.COLLECTED) },
+                        onClick = { nav.openMap(MapSection.COLLECTED) },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).heightIn(min = 40.dp),
                         shape = RoundedCornerShape(20.dp), shadowElevation = 2.dp,
                     ) {
                         Text(stringResource(R.string.profile_open_map), Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge)

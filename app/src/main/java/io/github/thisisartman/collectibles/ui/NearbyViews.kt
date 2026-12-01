@@ -40,7 +40,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -184,24 +183,26 @@ fun ViewSwitch(view: NearbyView, names: Boolean, places: Int?, collectibles: Int
  * whenever ? is tapped; Got it or a tap outside closes it.
  */
 @Composable
-@Suppress("UNUSED_PARAMETER")
-fun HelpBubble(anchorHeight: Int, onDismiss: () -> Unit) {
-    // The shared tip bubble (#224), so every first-time tip looks the same; the caret sits under the Places icon.
-    // Got it sits on the last line's row, so the bubble ends with the text (S23, 2026-11-28)
-    TipBubble(
+fun HelpBubble(show: Boolean, onDismiss: () -> Unit) {
+    // The shared tip bubble (#224), so every first-time tip looks the same. It points at the switch, measured where it
+    // is, and grows out of it (#315). Got it on its own row under the text, right-aligned, as in every tip (#300; it
+    // sat on the last line's row from 2026-11-28, which the owner found cramped)
+    AnchoredTip(
+        TipId.NEARBY_HELP,
         listOf(
             TipLine(Icons.Outlined.LocationOn, stringResource(R.string.nearby_view_places), stringResource(R.string.nearby_help_places)),
             TipLine(Icons.Outlined.GridView, stringResource(R.string.nearby_view_collectibles), stringResource(R.string.nearby_help_collectibles)),
             TipLine(Icons.AutoMirrored.Outlined.HelpOutline, null, stringResource(R.string.nearby_help_again)),
         ),
+        show = show,
         onDismiss = onDismiss,
     )
 }
 
 @Composable
-internal fun HelpLine(icon: ImageVector, title: String?, text: String, onGotIt: (() -> Unit)? = null) {
-    // With Got it, the text takes what is left of the row and wraps, so the button never leaves the bubble at 200 % text
-    Row(Modifier.fillMaxWidth().padding(end = if (onGotIt == null) 8.dp else 0.dp), verticalAlignment = if (onGotIt == null) Alignment.Top else Alignment.CenterVertically) {
+internal fun HelpLine(icon: ImageVector, title: String?, text: String) {
+    // Got it is on its own row under the lines (#300), so each line has the bubble's full width to wrap in
+    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Top) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).padding(top = 1.dp))
         Spacer(Modifier.width(10.dp))
         Text(
@@ -212,9 +213,6 @@ internal fun HelpLine(icon: ImageVector, title: String?, text: String, onGotIt: 
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
-        if (onGotIt != null) TextButton(onClick = onGotIt, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.nearby_help_got_it), color = MaterialTheme.colorScheme.inversePrimary, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
     }
 }
 
@@ -228,7 +226,7 @@ fun KindHeading(kind: PlaceKind, count: Int, folded: Boolean, onToggle: () -> Un
     val action = stringResource(if (folded) R.string.nearby_section_unfold else R.string.nearby_section_fold)
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .clickable(onClickLabel = action, onClick = onToggle)
+            .tapShape(onClickLabel = action, onClick = onToggle)
             .padding(start = 8.dp, end = 8.dp, top = 4.dp)
             .semantics(mergeDescendants = true) { heading(); stateDescription = state },
         verticalAlignment = Alignment.CenterVertically,
@@ -256,7 +254,8 @@ fun KindHeading(kind: PlaceKind, count: Int, folded: Boolean, onToggle: () -> Un
 fun MoreTile(size: Dp, hidden: Int, onOpen: () -> Unit) {
     val label = stringResource(R.string.nearby_more_tile, hidden)
     Column(
-        Modifier.clickable(onClickLabel = stringResource(R.string.nearby_more_tile_action), onClick = onOpen)
+        // The whole cell wide, centred like the tiles beside it (#298)
+        Modifier.fillMaxWidth().tapShape(onClickLabel = stringResource(R.string.nearby_more_tile_action), onClick = onOpen)
             .padding(vertical = 6.dp, horizontal = 2.dp)
             .semantics(mergeDescendants = true) { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,5 +276,5 @@ fun PlaceTile(place: Place, size: Dp, name: String, distance: String?, onOpen: (
     val ja = isJapanese()
     // Press and hold (#227): the place's things, a station's Stamp and Ekitag, else Collect
     val quick = if (onCollect == null) emptyList() else quickItems(place.things) { it.item.displayName(ja) }
-    TileFrame(size, name, distance, faded = place.noneHere, onOpen = onOpen, quick = quick, onCollect = onCollect) { SectorRing(place.things, size) }
+    TileFrame(size, name, distance, faded = place.noneHere, onOpen = onOpen, quick = quick, onCollect = onCollect) { SectorRing(place.things, size, asPlace = true) }
 }

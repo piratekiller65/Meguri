@@ -1,0 +1,112 @@
+package io.github.thisisartman.collectibles.ui
+
+import org.junit.Assert.assertEquals
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The tablet layout's pure rules (#151): when it applies, and which side the sheet and My location take. */
+class WideLayoutTest {
+    @Test fun `phones keep the phone layout in any orientation`() {
+        // Galaxy S23 and a large phone, upright and sideways: sideways is over 840 dp wide, still a phone
+        assertFalse(WideLayout.isWide(widthDp = 360, smallestWidthDp = 360))
+        assertFalse(WideLayout.isWide(widthDp = 780, smallestWidthDp = 360))
+        assertFalse(WideLayout.isWide(widthDp = 412, smallestWidthDp = 412))
+        assertFalse(WideLayout.isWide(widthDp = 892, smallestWidthDp = 412))
+        assertFalse(WideLayout.isWide(widthDp = 915, smallestWidthDp = 599))
+    }
+
+    @Test fun `tablets take the wide layout sideways and upright`() {
+        // Galaxy Tab S9: 1280 by 800 dp
+        assertTrue(WideLayout.isWide(widthDp = 1280, smallestWidthDp = 800))
+        assertTrue(WideLayout.isWide(widthDp = 800, smallestWidthDp = 800))
+        // A small tablet upright, exactly 600 dp
+        assertTrue(WideLayout.isWide(widthDp = 600, smallestWidthDp = 600))
+    }
+
+    @Test fun `a tablet window narrower than 600 dp keeps the phone layout`() {
+        assertFalse(WideLayout.isWide(widthDp = 599, smallestWidthDp = 600))
+    }
+
+    @Test fun `the sheet follows the hand`() {
+        assertFalse(WideLayout.sheetOnLeft(Hand.RIGHT))
+        assertTrue(WideLayout.sheetOnLeft(Hand.LEFT))
+    }
+
+    @Test fun `my location sits opposite the sheet sideways and on the hand's side upright`() {
+        // My location stays on the Settings island's side (the right), whichever side and way up (owner, 2026-12-01)
+        for (h in Hand.values()) for (p in listOf(true, false)) assertFalse(WideLayout.locationOnLeft(h, portrait = p))
+    }
+
+    @Test fun `the sheet width is the panel sideways and the room between the islands upright`() {
+        assertEquals(420, WideLayout.sheetWidthDp(1280, portrait = false))
+        assertEquals(800 - 2 * 104, WideLayout.sheetWidthDp(800, portrait = true))
+    }
+
+    @Test fun `a let-go sheet settles at the nearest stop`() {
+        assertEquals(SheetStop.STOWED, WideLayout.nearestStop(50f, peekPx = 36f, halfPx = 400f, fullPx = 800f))
+        assertEquals(SheetStop.HALF, WideLayout.nearestStop(500f, peekPx = 36f, halfPx = 400f, fullPx = 800f))
+        assertEquals(SheetStop.FULL, WideLayout.nearestStop(700f, peekPx = 36f, halfPx = 400f, fullPx = 800f))
+        // During the onboarding it cannot be put away
+        assertEquals(SheetStop.HALF, WideLayout.nearestStop(50f, peekPx = 36f, halfPx = 400f, fullPx = 800f, canStow = false))
+    }
+
+    @Test fun `back steps out one level at a time`() {
+        fun step(pin: Boolean = false, place: Boolean = false, search: Boolean = false, full: Boolean = false, onb: Boolean = false) =
+            WideLayout.backStep(pin, place, search, full, onb)
+        assertEquals(WideBack.PIN, step(pin = true, place = true, search = true, full = true))
+        assertEquals(WideBack.PLACE, step(place = true, search = true, full = true))
+        assertEquals(WideBack.SEARCH, step(search = true, full = true))
+        assertEquals(WideBack.LOWER, step(full = true))
+        // Nothing left to undo: Back leaves it to the app
+        assertNull(step())
+        // The onboarding has its own Back
+        assertNull(step(pin = true, place = true, onb = true))
+    }
+
+    @Test fun `a place takes the sheet to half at least`() {
+        // Sideways: full height
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.STOWED, portrait = false))
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.HALF, portrait = false))
+        // Upright: halfway, so the map keeps the rest; a full sheet stays full
+        assertEquals(SheetStop.HALF, WideLayout.placeStop(SheetStop.STOWED, portrait = true))
+        assertEquals(SheetStop.HALF, WideLayout.placeStop(SheetStop.HALF, portrait = true))
+        assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.FULL, portrait = true))
+    }
+
+    @Test fun `the sheet's side of the map is covered sideways only`() {
+        assertEquals(PANEL_W + CORNER_W, wideMapSideInset(Wide(portrait = false), SheetStop.HALF))
+        assertEquals(0.dp, wideMapSideInset(Wide(portrait = true), SheetStop.FULL))
+        assertEquals(0.dp, wideMapSideInset(Wide(portrait = false), SheetStop.STOWED))
+    }
+
+    @Test fun `a page's sheet opens at full, which upright is only as tall as the page`() {
+        assertEquals(SheetStop.FULL, WideLayout.PAGE_OPEN_STOP)
+    }
+
+    @Test fun `back on a page's sheet brings a stowed sheet back first, and leaves the rest to the page`() {
+        assertEquals(SheetStop.HALF, WideLayout.pageBackStep(SheetStop.STOWED))
+        // Half and full: the page's own Back (inside My book or Settings, Discard changes?, leave)
+        assertNull(WideLayout.pageBackStep(SheetStop.HALF))
+        assertNull(WideLayout.pageBackStep(SheetStop.FULL))
+    }
+
+    @Test fun `a page's sheet covers the map below it upright and beside it sideways`() {
+        // Upright: its drawn height, whatever the stop (a short page at full is only as tall as the page)
+        assertEquals(SheetCover(300.dp, 0.dp, false), WideLayout.pageCover(portrait = true, side = false, SheetStop.FULL, 300.dp, sideLeft = false))
+        assertEquals(SheetCover(PEEK, 0.dp, true), WideLayout.pageCover(portrait = true, side = true, SheetStop.STOWED, PEEK, sideLeft = true))
+        // Sideways on the hand's side: that side, as Nearby's; nothing once stowed
+        assertEquals(SheetCover(0.dp, CORNER_W + PANEL_W, true), WideLayout.pageCover(portrait = false, side = true, SheetStop.HALF, 400.dp, sideLeft = true))
+        assertEquals(SheetCover(0.dp, 0.dp, false), WideLayout.pageCover(portrait = false, side = true, SheetStop.STOWED, PEEK, sideLeft = false))
+        // Sideways between the islands (My book, Settings): it covers nearly all of the map, so no framing room asked
+        assertEquals(SheetCover(0.dp, 0.dp, false), WideLayout.pageCover(portrait = false, side = false, SheetStop.FULL, 700.dp, sideLeft = false))
+    }
+
+    @Test fun `upright, the map leaves room for the sheet at its height`() {
+        assertEquals(0.dp, wideMapInset(Wide(portrait = false), SheetStop.FULL, 1000))
+        assertEquals(450.dp, wideMapInset(Wide(portrait = true), SheetStop.HALF, 1000))
+        assertEquals(900.dp, wideMapInset(Wide(portrait = true), SheetStop.FULL, 1000))
+    }
+}

@@ -48,7 +48,7 @@ const val RING_PARTS = 3
  * drawing, which is 64 units across.
  */
 @Composable
-fun SectorRing(things: List<ItemRow>, size: Dp, modifier: Modifier = Modifier) {
+fun SectorRing(things: List<ItemRow>, size: Dp, modifier: Modifier = Modifier, asPlace: Boolean = false) {
     if (things.isEmpty()) return
     val shown = things.take(RING_PARTS)
     val n = shown.size
@@ -86,7 +86,7 @@ fun SectorRing(things: List<ItemRow>, size: Dp, modifier: Modifier = Modifier) {
                 }
             }
         }
-        RingMiddle(things, size * 0.5f, anyCollected = things.any { it.collected })
+        RingMiddle(things, size * 0.5f, anyCollected = things.any { it.collected }, asPlace = asPlace)
         // Each thing's icon on its own part (not on a one-thing ring)
         if (n > 1) shown.forEachIndexed { i, t ->
             val a = Math.toRadians(-90.0 + (i + 0.5) * 360.0 / n)
@@ -117,17 +117,20 @@ fun Tick(modifier: Modifier, size: Dp) {
     ) { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(size * 0.7f)) }
 }
 
-/** The middle of a ring: the first photo at the place, else the card's own picture, else the type icon. */
+/**
+ * The middle of a ring: on a place's own ring the place's picture ([Places.picture], #293), elsewhere the first photo
+ * among its things; then the card's own picture, else the type icon.
+ */
 @Composable
-private fun RingMiddle(things: List<ItemRow>, size: Dp, anyCollected: Boolean) {
+private fun RingMiddle(things: List<ItemRow>, size: Dp, anyCollected: Boolean, asPlace: Boolean) {
     val first = things.first()
     val cards by io.github.thisisartman.collectibles.photo.CardPictures.have.collectAsState()
-    val photo = things.firstOrNull { it.photoUri != null }
+    val photo = if (asPlace) Places.picture(things) else things.firstOrNull { it.photoUri != null }?.photoUri
     val card = things.firstOrNull { it.item.type == ItemType.MANHOLE_CARD && it.item.code != null && it.item.code in cards }
     val tint = if (anyCollected) colorOf(first.item) else LocalTypeColors.current.dash
     @Composable fun icon() = Icon(painterResource(iconOf(first.item)), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.84f))
     when {
-        photo?.photoUri != null -> PhotoThumb(photo.photoUri, size, Modifier.clip(CircleShape), fallback = { icon() })
+        photo != null -> PhotoThumb(photo, size, Modifier.clip(CircleShape), fallback = { icon() })
         card != null -> CardPictureThumb(card.item.code!!, card.collected, size, Modifier.clip(CircleShape)) { icon() }
         else -> icon()
     }

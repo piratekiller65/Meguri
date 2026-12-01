@@ -2,7 +2,7 @@
 <!-- はじめての使い方ガイド（#236）：設定のあとに1回だけ。「ヘルプと情報」からもう一度見られます -->
 <resources>
     <string name="tour_offer_title">使い方を見ますか？</string>
-    <string name="tour_offer_text">自分の画面で8つの短い手順を見ます。コレクションは変わりません。</string>
+    <string name="tour_offer_text">自分の画面で%1$dつの短い手順を見ます。コレクションは変わりません。</string>
     <string name="tour_start">使い方を見る</string>
     <string name="tour_skip">スキップ</string>
     <string name="tour_next">次へ</string>
@@ -10,8 +10,8 @@
     <string name="tour_done">完了</string>
     <string name="tour_step">%2$d中%1$d</string>
     <string name="tour_again">使い方をもう一度見る</string>
-    <string name="tour_again_sub">8つの短い手順</string>
-    <string name="tour_nearby_title">場所とコレクション</string>
+    <string name="tour_again_sub">%1$dつの短い手順</string>
+    <string name="tour_nearby_title">場所とスタンプ・カード</string>
     <string name="tour_nearby">「場所」は近くの場所を表示します。集めるほどリングが埋まります。</string>
     <string name="tour_place_title">場所のページ</string>
     <string name="tour_place">タイルをタップすると開きます。ページに「集める」と「経路」があります。</string>
@@ -22,9 +22,12 @@
     <string name="tour_photo_title">写真</string>
     <string name="tour_photo">「写真を追加」で記録に写真を付けます。「編集」で円・四角・自由に切り抜きます。</string>
     <string name="tour_book_title">コレクション</string>
-    <string name="tour_book">コレクションごとにリングがあります。「コレクション」を長押しすると設定が開きます。</string>
+    <string name="tour_book">カテゴリーごとにリングがあります。「コレクション」を長押しすると設定が開きます。</string>
     <string name="tour_trip_title">トリップ</string>
     <string name="tour_trip">ルートを決めると、途中の駅を通知します。省電力と高精度は 設定 › 通知 にあります。</string>
     <string name="tour_backup_title">バックアップ</string>
-    <string name="tour_backup">「今すぐバックアップ」でコピーを保存します。「バックアップから追加」で別のスマホのコレクションを取り込みます。</string>
+    <string name="tour_backup">「今すぐバックアップ」でコピーを保存します。「バックアップを復元」で別のスマホのコレクションを取り込みます。</string>
+    <!-- タブレットのみ（#306） -->
+    <string name="tour_one_handed_title">片手モード</string>
+    <string name="tour_one_handed">オンにすると、すべてのボタンとシートが片側の角にまとまります。どちら側かは「画面の配置」で選びます。</string>
 </resources>

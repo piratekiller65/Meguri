@@ -152,14 +152,17 @@ val LocalQuickFan = staticCompositionLocalOf<QuickFanState?> { null }
 fun QuickFanHost(content: @Composable () -> Unit) {
     val fan = remember { QuickFanState() }
     val density = LocalDensity.current
+    // Bigger on a tablet (owner, 2026-12-01: the hold pop-ups can be larger on larger screens)
+    val big = rememberWideLayout() != null
+    val button = if (big) 64.dp else 48.dp
     Box(Modifier.fillMaxSize().onGloballyPositioned { fan.origin = it.positionInRoot(); fan.size = it.size }) {
         CompositionLocalProvider(LocalQuickFan provides fan) { content() }
         val o = fan.open ?: return@Box
         with(density) {
             // One radius for every button, a true circle round the ring: the ring's own radius, 20 dp clear, the button
-            fan.buttonPx = 48.dp.toPx()
-            fan.radius = o.ring.width / 2 + 20.dp.toPx() + fan.buttonPx / 2
-            fan.band = 44.dp.toPx()
+            fan.buttonPx = button.toPx()
+            fan.radius = o.ring.width / 2 + (if (big) 28.dp else 20.dp).toPx() + fan.buttonPx / 2
+            fan.band = (if (big) 60.dp else 44.dp).toPx()
         }
         val c = fan.centre(o)
         val angles = fan.angles(o)
@@ -176,7 +179,7 @@ fun QuickFanHost(content: @Composable () -> Unit) {
             val above = with(density) { o.ring.height / 2 + 22.dp.toPx() }
             Box(Modifier.placedAt(c.x, c.y - above, Offset.Zero).graphicsLayer { alpha = dim }) {
                 Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
-                    Text(stringResource(R.string.state_collected), Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    Text(stringResource(R.string.state_collected), Modifier.padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 6.dp else 4.dp), style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge, maxLines = 1)
                 }
             }
             return@Box
@@ -186,14 +189,15 @@ fun QuickFanHost(content: @Composable () -> Unit) {
             val (tx, ty) = spots[i]
             val p = fan.progress[i].value
             val others = spots.filterIndexed { j, _ -> j != i }.map { (x, y) -> Offset(x, y) }
-            FanButton(q, c.x + (tx - c.x) * p, c.y + (ty - c.y) * p, angles[i], others, Size(w, h), p, hovered = fan.hovered == i)
+            FanButton(q, c.x + (tx - c.x) * p, c.y + (ty - c.y) * p, angles[i], others, Size(w, h), p, hovered = fan.hovered == i, button = button)
         }
     }
 }
 
 /** A round icon button centred on ([x], [y]); under the finger it grows and shows its name in a pill outside the arc. */
 @Composable
-private fun FanButton(q: QuickItem, x: Float, y: Float, deg: Double, others: List<Offset>, screen: Size, progress: Float, hovered: Boolean) {
+private fun FanButton(q: QuickItem, x: Float, y: Float, deg: Double, others: List<Offset>, screen: Size, progress: Float, hovered: Boolean, button: androidx.compose.ui.unit.Dp = 48.dp) {
+    val big = button > 48.dp
     val done = q.row.collected
     val scale by animateFloatAsState(if (hovered) 1.25f else 1f, spring(stiffness = Spring.StiffnessMedium), label = "hover")
     val bg = when {
@@ -210,18 +214,18 @@ private fun FanButton(q: QuickItem, x: Float, y: Float, deg: Double, others: Lis
     Box(Modifier.placedAt(x, y, Offset.Zero)) {
         Surface(
             shape = CircleShape, color = bg, contentColor = ink, shadowElevation = 4.dp,
-            modifier = Modifier.size(48.dp).graphicsLayer {
+            modifier = Modifier.size(button).graphicsLayer {
                 val s = scale * (0.4f + 0.6f * progress.coerceIn(0f, 1.2f)); scaleX = s; scaleY = s; alpha = progress.coerceIn(0f, 1f)
             },
         ) {
             Box(contentAlignment = Alignment.Center) {
                 // Already collected: a tick, and it cannot be chosen
-                if (done || q.icon == null) Icon(Icons.Filled.Check, contentDescription = label, modifier = Modifier.size(24.dp))
-                else Icon(painterResource(q.icon), contentDescription = label, modifier = Modifier.size(24.dp))
+                if (done || q.icon == null) Icon(Icons.Filled.Check, contentDescription = label, modifier = Modifier.size(button / 2))
+                else Icon(painterResource(q.icon), contentDescription = label, modifier = Modifier.size(button / 2))
             }
         }
     }
-    val buttonR = with(LocalDensity.current) { (24.dp * scale).toPx() }
+    val buttonR = with(LocalDensity.current) { (button / 2 * scale).toPx() }
     val gap = with(LocalDensity.current) { 6.dp.toPx() }
     // Outward along the button's radius, else across it away from the neighbours; on screen, never over a button
     Box(Modifier.labelAt(Offset(x, y), buttonR, deg, gap, others, screen)) {
@@ -229,7 +233,8 @@ private fun FanButton(q: QuickItem, x: Float, y: Float, deg: Double, others: Lis
             Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
                 Text(
                     if (done) stringResource(R.string.state_collected) else label,
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    Modifier.padding(horizontal = if (big) 14.dp else 10.dp, vertical = if (big) 6.dp else 4.dp),
+                    style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge, maxLines = 1,
                 )
             }
         }
@@ -284,6 +289,8 @@ fun Modifier.tileGestures(onTap: () -> Unit, items: List<QuickItem>, onCollect: 
 
     return this
         .onGloballyPositioned { tileOrigin[0] = it.positionInRoot() }
+        // The press shows as a rounded square, as everywhere (#316)
+        .tapShape()
         .indication(source, ripple())
         .pointerInput(canHold) {
             awaitEachGesture {

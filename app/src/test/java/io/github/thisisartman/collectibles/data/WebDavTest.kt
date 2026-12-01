@@ -67,6 +67,25 @@ class WebDavTest {
         assertEquals("MKCOL", server.takeRequest().method)
     }
 
+    @Test fun aDownloadOverTheLimitStopsAndLeavesNoFile() {
+        // #263 (review D6): a wrong server path serving something huge must not fill the phone
+        server.enqueue(MockResponse().setResponseCode(200).setBody(okio.Buffer().write(ByteArray(5_000))))
+        val target = File.createTempFile("server-restore", ".zip").apply { delete() }
+        try {
+            WebDav(url(), "me", "pw", trusted = sha).download("meguri-auto-20261120-101500.zip", target, limit = 1_000)
+            fail()
+        } catch (e: SafeFiles.TooBig) {
+        }
+        assertTrue(!target.exists())
+    }
+
+    @Test fun aDownloadUnderTheLimitIsWhole() {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(okio.Buffer().write(ByteArray(500) { 7 })))
+        val target = File.createTempFile("server-restore", ".zip").apply { deleteOnExit() }
+        WebDav(url(), "me", "pw", trusted = sha).download("meguri-auto-20261120-101500.zip", target, limit = 1_000)
+        assertEquals(500L, target.length())
+    }
+
     @Test fun uploadSendsTheFileWithBasicAuth() {
         val f = File.createTempFile("backup", ".zip").apply { writeBytes(ByteArray(300) { it.toByte() }); deleteOnExit() }
         server.enqueue(MockResponse().setResponseCode(201))

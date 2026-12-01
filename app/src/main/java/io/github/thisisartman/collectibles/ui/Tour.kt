@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.AlertDialog
@@ -80,7 +81,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The screen a tour step stands on (#236). */
-enum class TourScreen { NEARBY, PLACE, BOOK, TRIP, BACKUP }
+enum class TourScreen { NEARBY, PLACE, BOOK, TRIP, BACKUP, LOOK }
 
 /** The first-run tour's steps (#236), in order, each on a real screen and pointing at a real control. */
 enum class TourStep(val screen: TourScreen, val title: Int, val text: Int) {
@@ -92,6 +93,8 @@ enum class TourStep(val screen: TourScreen, val title: Int, val text: Int) {
     BOOK(TourScreen.BOOK, R.string.tour_book_title, R.string.tour_book),
     TRIP(TourScreen.TRIP, R.string.tour_trip_title, R.string.tour_trip),
     BACKUP(TourScreen.BACKUP, R.string.tour_backup_title, R.string.tour_backup),
+    /** Tablets only (#306): the One-handed mode switch in Settings › Appearance. */
+    ONE_HANDED(TourScreen.LOOK, R.string.tour_one_handed_title, R.string.tour_one_handed),
 }
 
 private fun TourStep.icon(): ImageVector = when (this) {
@@ -103,11 +106,18 @@ private fun TourStep.icon(): ImageVector = when (this) {
     TourStep.BOOK -> Icons.Outlined.CollectionsBookmark
     TourStep.TRIP -> Icons.Outlined.Route
     TourStep.BACKUP -> Icons.Outlined.Backup
+    TourStep.ONE_HANDED -> Icons.Outlined.PanTool
 }
 
 /** The tour's moves (#236). Pure, so it is unit tested. -1 is "not running". */
 object TourFlow {
-    val steps = TourStep.entries
+    /** Set by the app: a tablet's tour has one more step, One-handed mode (#306). */
+    var tablet = false
+
+    /** The steps on a phone, or on a tablet with the One-handed mode step last (after Backups, also in Settings). */
+    fun stepsFor(tablet: Boolean): List<TourStep> = if (tablet) TourStep.entries else TourStep.entries - TourStep.ONE_HANDED
+
+    val steps: List<TourStep> get() = stepsFor(tablet)
 
     /** Next from the last step ends the tour. */
     fun next(index: Int): Int = if (index + 1 >= steps.size) -1 else index + 1
@@ -196,11 +206,9 @@ object TourLayout {
      * x is the target's centre, from the bubble's left.
      */
     fun place(target: Rect?, bubble: Size, screenW: Float, bottom: Float, margin: Float, gap: Float): Triple<Offset, TipCaret, Float> {
-        if (target == null) return Triple(Offset((screenW - bubble.width) / 2, (bottom - bubble.height) / 2), TipCaret.NONE, 0f)
-        val x = (target.center.x - bubble.width / 2).coerceIn(margin, (screenW - bubble.width - margin).coerceAtLeast(margin))
-        val below = target.bottom + gap + bubble.height <= bottom
-        val y = if (below) target.bottom + gap else (target.top - gap - bubble.height).coerceAtLeast(0f)
-        return Triple(Offset(x, y), if (below) TipCaret.ABOVE else TipCaret.BELOW, target.center.x - x)
+        // The tips' own placement (#315), over the whole screen
+        val p = TipLayout.place(target, bubble, Rect(0f, 0f, screenW, bottom), margin, gap)
+        return Triple(p.at, p.caret, p.caretX)
     }
 }
 
@@ -213,7 +221,7 @@ fun TourOffer() {
         onDismissRequest = { Tour.skip(c) },
         icon = { Icon(Icons.Filled.TouchApp, contentDescription = null) },
         title = { Text(stringResource(R.string.tour_offer_title)) },
-        text = { Text(stringResource(R.string.tour_offer_text)) },
+        text = { Text(stringResource(R.string.tour_offer_text, TourFlow.steps.size)) },
         confirmButton = { Button(onClick = { Tour.start() }) { Text(stringResource(R.string.tour_start)) } },
         dismissButton = { TextButton(onClick = { Tour.skip(c) }) { Text(stringResource(R.string.tour_skip)) } },
     )
@@ -238,9 +246,19 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
     LaunchedEffect(Tour.index) { onScreen(step.screen) }
     var ready by remember(Tour.index) { mutableStateOf(false) }
     LaunchedEffect(Tour.index) {
-        kotlinx.coroutines.withTimeoutOrNull(1500) {
+        kotlinx.coroutines.withTimeoutOrNull(2500) {
             androidx.compose.runtime.snapshotFlow { if (step == TourStep.HOLD) true else Tour.target(step) != null }.first { it }
             if (step == TourStep.HOLD) delay(900)
+            else {
+                // Its control has stayed put for a moment: the page or sheet under it has stopped moving (#315)
+                var last: Rect? = null
+                var still = 0L
+                while (still < TipLayout.SETTLE_MS) {
+                    val r = Tour.target(step)
+                    if (r == last) still += 50L else { last = r; still = 0L }
+                    delay(50L)
+                }
+            }
         }
         ready = true
     }
@@ -299,6 +317,13 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
         val (at, caret0, caretX) = TourLayout.place(avoid, bubble, size.width.toFloat(), size.height.toFloat(), margin, gap)
         // On the hold step the bubble stands off the fan, so it has no caret
         val caret = if (step == TourStep.HOLD) TipCaret.NONE else caret0
+        // It grows out of the control, from its caret's tip, once measured (#315)
+        val grow = remember(step) { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(step, ready, bubble != Size.Zero) {
+            if (ready && bubble != Size.Zero) grow.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+        val pivotX = if (caret == TipCaret.NONE || bubble.width <= 0f) 0.5f else (caretX / bubble.width).coerceIn(0f, 1f)
+        val pivotY = when (caret) { TipCaret.ABOVE -> 0f; TipCaret.BELOW -> 1f; TipCaret.NONE -> 0.5f }
         // In a window of its own over the app (not focusable, so Back still goes to the page): its buttons take taps
         // on every screen. On the place page they got none when the bubble was drawn inside the app's own layout
         // (Poco, 2026-11-29: Next and Back dead on step 2, while step 1's worked)
@@ -318,7 +343,14 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
                 TipBody(
                     listOf(TipLine(step.icon(), title, text)), caret,
                     caretStart = with(density) { (caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(12.dp.toPx()).toDp() },
-                    modifier = Modifier.onSizeChanged { bubble = Size(it.width.toFloat(), it.height.toFloat()) },
+                    modifier = Modifier.onSizeChanged { bubble = Size(it.width.toFloat(), it.height.toFloat()) }
+                        .graphicsLayer {
+                            val g = grow.value
+                            alpha = g
+                            scaleX = 0.4f + 0.6f * g
+                            scaleY = 0.4f + 0.6f * g
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(pivotX, pivotY)
+                        },
                     footer = { TourControls(stepText, onScreen) },
                 )
             }

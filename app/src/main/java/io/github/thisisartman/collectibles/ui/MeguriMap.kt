@@ -41,6 +41,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import kotlinx.coroutines.ensureActive
 
 /** One item on a map. */
 data class MapPin(
@@ -84,7 +85,23 @@ fun MeguriMap(
     holdOnJapan: Boolean = false,
     // Prefectures shaded on the map (the onboarding's region step, #81); the camera fits them above [bottomInset]
     highlight: List<io.github.thisisartman.collectibles.data.Prefecture> = emptyList(),
+    // How strongly each shaded prefecture is filled, by its code, 0 to 1 (#300: a region downloading fills in as it
+    // goes); a prefecture not named here gets the usual shade
+    highlightLevel: Map<String, Float> = emptyMap(),
+    // False keeps the camera on all of Japan instead of fitting the shaded prefectures (#300, Catalogue's map)
+    frameHighlight: Boolean = true,
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    // A tablet's side sheet in landscape (#151): how much of the map's left ([sideLeft]) or right side it covers, so
+    // fits and centring keep to the rest. None on phones
+    sideInset: androidx.compose.ui.unit.Dp = 0.dp,
+    sideLeft: Boolean = false,
+    // A place opened in the tablet's sheet (#151): the camera moves to it, in the middle of the map left uncovered
+    focusOn: Pair<Double, Double>? = null,
+    // A tablet's one map for every page (#309): the page it shows now. A change keeps the last page's camera and puts
+    // back this one's, or frames its pins the first time. Null on phones, where each page has a map of its own
+    viewKey: String? = null,
+    // One-handed mode (#306): My location and a lone pin also centre above [bottomInset], not only beside the sheet
+    padMoves: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -92,11 +109,15 @@ fun MeguriMap(
     val dark = LocalAppDark.current
     val japanese = isJapanese()
     // Offline inside the trip area, online elsewhere; decided from where you are or the first pin, again when the
-    // maps on this phone change
+    // maps on this phone change, and again once a position or pin comes (#266: a cold start had none, so any
+    // downloaded map was picked wherever you were, until you left Nearby)
     val mapsVersion by OfflineMap.version.collectAsState()
-    val offline = remember(mapsVersion) {
-        val c = here ?: pins.firstOrNull()?.let { it.lat to it.lng }
-        OfflineMap.available(context) && (c == null || OfflineMap.covers(context, c.first, c.second))
+    val at = here ?: pins.firstOrNull()?.let { it.lat to it.lng }
+    val spot = MapStyleRules.rough(at)
+    // Online whenever there is a connection (the offline style ends at the downloaded prefectures' edges)
+    val online = rememberOnline()
+    val offline = remember(mapsVersion, spot, online) {
+        MapStyleRules.offline(OfflineMap.available(context), at, online) { lat, lng -> OfflineMap.covers(context, lat, lng) }
     }
     val types = LocalTypeColors.current
     val hollow = androidx.compose.material3.MaterialTheme.colorScheme.surface.toArgb()
@@ -122,6 +143,7 @@ fun MeguriMap(
     val roads = if (dark) androidx.compose.ui.graphics.lerp(land, ink, 0.18f).toArgb() to androidx.compose.ui.graphics.lerp(land, ink, 0.32f).toArgb() else null
     val tapPin by rememberUpdatedState(onPinTap)
     val tapMap by rememberUpdatedState(onMapTap)
+    val interactiveNow by rememberUpdatedState(interactive)
     val anchorNow by rememberUpdatedState(anchor)
     val reportAnchor by rememberUpdatedState(onAnchorScreen)
     fun emitAnchor(m: MapLibreMap) {
@@ -153,10 +175,12 @@ fun MeguriMap(
     }
     // The listeners added below, so a change of theme, language or maps replaces them instead of adding more (#173)
     val listeners = remember { MapListeners() }
-    LaunchedEffect(mapView, dark, japanese, mapsVersion) {
+    LaunchedEffect(mapView, dark, japanese, mapsVersion, offline) {
         val offlineStyle = if (offline) {
-            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OfflineMap.styleJson(context, dark, japanese) } }.getOrNull()
+            MapStyleRules.loadOrNull { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OfflineMap.styleJson(context, dark, japanese) } }
         } else null
+        // Cancelled meanwhile (#266: scrolled past, or the theme changed): the newer style is the one to set
+        ensureActive()
         mapView.getMapAsync { m ->
             map = m
             listeners.removeFrom(m)
@@ -209,7 +233,8 @@ fun MeguriMap(
                 s.addLayer(
                     org.maplibre.android.style.layers.FillLayer(LAYER_HIGHLIGHT, SRC_HIGHLIGHT).withProperties(
                         PropertyFactory.fillColor(Expression.color(routeColor)),
-                        PropertyFactory.fillOpacity(Expression.literal(0.28f)),
+                        // Each prefecture's own shade ([highlightLevel]), set on its feature
+                        PropertyFactory.fillOpacity(Expression.get(HIGHLIGHT_OPACITY)),
                         PropertyFactory.fillOutlineColor(Expression.color(routeColor)),
                     ),
                 )
@@ -289,7 +314,7 @@ fun MeguriMap(
                         val zoom = runCatching { m.style?.getSourceAs<GeoJsonSource>(SRC)?.getClusterExpansionZoom(hit) }.getOrNull()
                             ?: (m.cameraPosition.zoom + 2).toInt()
                         // An even glide in, a little slower, so the group opening reads as one movement
-                        if (interactive) m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(g.latitude(), g.longitude()), zoom.toDouble()), 650)
+                        if (interactiveNow) m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(g.latitude(), g.longitude()), zoom.toDouble()), 650)
                         else tapMap()
                     }
                     else -> tapPin(hit.getStringProperty("id"))
@@ -299,6 +324,10 @@ fun MeguriMap(
         }
     }
     LaunchedEffect(map, anchor) { map?.let { emitAnchor(it) } }
+    // Gestures follow [interactive] as it changes: a tablet's one map stays still behind Settings and moves behind My book
+    LaunchedEffect(map, interactive) {
+        map?.uiSettings?.apply { isScrollGesturesEnabled = interactive; isZoomGesturesEnabled = interactive }
+    }
     val cardsHave by io.github.thisisartman.collectibles.photo.CardPictures.have.collectAsState()
     val looks = remember(pins, customTypes, cardsHave, types, markerPx) {
         pins.map { p ->
@@ -373,6 +402,34 @@ fun MeguriMap(
     }
     val hasHere = here != null
     val fitInsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { bottomInset.roundToPx() }
+    // The side sheet's cover on each side, added to every fit's padding (0 on phones)
+    val sidePx = with(androidx.compose.ui.platform.LocalDensity.current) { sideInset.roundToPx() }
+    val leftPx = if (sideLeft) sidePx else 0
+    val rightPx = if (sideLeft) 0 else sidePx
+    // A move to one point [t]. On a tablet the camera gets padding for what the sheet covers (beside it in landscape,
+    // [bottomPx] below upright), so [t] lands mid-way across the uncovered map. Padding stays on MapLibre's camera after
+    // a fit with padding, so once a tablet has used it every move sets it again, zeros included; on a phone (no sheet,
+    // never padded) the move is the plain one it always was.
+    var padded by remember { mutableStateOf(false) }
+    fun to(t: LatLng, zoom: Double, bottomPx: Int = 0): org.maplibre.android.camera.CameraUpdate {
+        if (sidePx == 0 && bottomPx == 0 && !padded) return CameraUpdateFactory.newLatLngZoom(t, zoom)
+        padded = true
+        return CameraUpdateFactory.newCameraPosition(
+            CameraPosition.Builder().target(t).zoom(zoom).padding(leftPx.toDouble(), 0.0, rightPx.toDouble(), bottomPx.toDouble()).build(),
+        )
+    }
+    // A trip's whole line, framed clear of a tablet's sheet (#151); on a phone (no insets) the plain fit it always was
+    fun routeFit(r: List<Pair<Double, Double>>): org.maplibre.android.camera.CameraUpdate {
+        val b = LatLngBounds.Builder().includes(r.map { LatLng(it.first, it.second) }).build()
+        return if (leftPx == 0 && rightPx == 0 && fitInsetPx == 0) CameraUpdateFactory.newLatLngBounds(b, 60)
+        else CameraUpdateFactory.newLatLngBounds(b, 60 + leftPx, 60, 60 + rightPx, 60 + fitInsetPx)
+    }
+    // Upright on a tablet the plan's sheet covers the map's lower part (#151): the line is framed again above it when
+    // the sheet's height changes. Never on a phone, which has no inset
+    LaunchedEffect(fitInsetPx) {
+        val m = map ?: return@LaunchedEffect
+        if (fitInsetPx > 0 && route.size >= 2) m.moveCamera(routeFit(route))
+    }
     // Framed on you alone because the pins had not loaded yet: frame again once they arrive, unless you moved the map
     var framedWithoutPins by remember { mutableStateOf(false) }
     var userMoved by remember { mutableStateOf(false) }
@@ -383,14 +440,44 @@ fun MeguriMap(
     // When the onboarding lets go of the map, place it afresh: what it remembered then was the onboarding's view of
     // Japan or the world, and Nearby stayed on it after the first region loaded (#136, seen on a fresh 0.7.0 install)
     var wasHeld by remember { mutableStateOf(holdOnJapan) }
-    LaunchedEffect(holdOnJapan) {
-        if (holdOnJapan) { wasHeld = true; return@LaunchedEffect }
-        if (!wasHeld) return@LaunchedEffect
+    // On a tablet's one map, only the page that held it (Nearby) lets go of it; another page simply never holds it
+    var heldIn by remember { mutableStateOf(viewKey) }
+    LaunchedEffect(holdOnJapan, viewKey) {
+        if (holdOnJapan) { wasHeld = true; heldIn = viewKey; return@LaunchedEffect }
+        if (!wasHeld || heldIn != viewKey) return@LaunchedEffect
         wasHeld = false
         memoryKey?.let { CameraMemory.saved.remove(it); CameraMemory.placedAt.remove(it) }
         placed = false; placedAt = null; framedWithoutPins = false; userMoved = false
     }
 
+    // A tablet's one map going to another page (#309): the last page's camera is kept, this page's comes back as it
+    // was; the first time, its line or its pins are framed clear of its sheet. Never on a phone (no [viewKey])
+    val viewCams = remember { HashMap<String, CameraPosition>() }
+    var shownView by remember { mutableStateOf(viewKey) }
+    LaunchedEffect(map, viewKey) {
+        val m = map ?: return@LaunchedEffect
+        val was = shownView
+        if (was == viewKey) return@LaunchedEffect
+        shownView = viewKey
+        if (was != null) viewCams[was] = m.cameraPosition
+        val key = viewKey ?: return@LaunchedEffect
+        // The line as it is now counts as framed, so a camera put back is not fitted to it again
+        fittedRoute = route
+        val saved = viewCams[key]
+        if (saved != null) { m.cameraPosition = saved; placed = true; return@LaunchedEffect }
+        val d = context.resources.displayMetrics.density
+        val focus = framing(pins, here, fitAllPins)
+        when {
+            route.size >= 2 -> m.moveCamera(routeFit(route))
+            focus.size >= 2 -> m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(),
+                leftPx + (40 * d).toInt(), (80 * d).toInt(), rightPx + (40 * d).toInt(), fitInsetPx + (40 * d).toInt()))
+            focus.size == 1 -> m.moveCamera(to(focus.first(), 13.0))
+            // Nothing to frame yet: placed as usual once there is
+            else -> { placed = false; fittedRoute = emptyList(); return@LaunchedEffect }
+        }
+        placed = true
+        placedAt = here
+    }
     LaunchedEffect(style, hasHere, holdOnJapan, hasPins) {
         if (!startOnJapan || holdOnJapan || style == null || !hasHere) return@LaunchedEffect
         if (placed && !(framedWithoutPins && hasPins && !userMoved)) return@LaunchedEffect
@@ -406,8 +493,8 @@ fun MeguriMap(
         // lower part, so the frame sits above it (Poco 2026-11-08: opened at street level with nothing in view)
         val d = context.resources.displayMetrics.density
         val update = if (focus.size >= 2) CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(),
-            (40 * d).toInt(), (140 * d).toInt(), (40 * d).toInt(), fitInsetPx + (40 * d).toInt())
-        else CameraUpdateFactory.newLatLngZoom(LatLng(h.first, h.second), 14.0)
+            leftPx + (40 * d).toInt(), (140 * d).toInt(), rightPx + (40 * d).toInt(), fitInsetPx + (40 * d).toInt())
+        else to(LatLng(h.first, h.second), 14.0)
         m.animateCamera(update, 1400)
     }
     LaunchedEffect(style, pins, here, route) {
@@ -430,7 +517,7 @@ fun MeguriMap(
         if (route.size >= 2 && route != fittedRoute) {
             placed = true
             fittedRoute = route
-            m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(route.map { LatLng(it.first, it.second) }).build(), 60))
+            m.moveCamera(routeFit(route))
             return@LaunchedEffect
         }
         // Place once, and again when you have moved far (over about 5 km) from where it was placed
@@ -440,31 +527,36 @@ fun MeguriMap(
             placedAt = here
             val focus = framing(pins, here, fitAllPins)
             if (focus.size >= 2) {
-                m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(), 80))
+                val b = LatLngBounds.Builder().includes(focus).build()
+                m.moveCamera(if (sidePx == 0) CameraUpdateFactory.newLatLngBounds(b, 80) else CameraUpdateFactory.newLatLngBounds(b, 80 + leftPx, 80, 80 + rightPx, 80))
             } else {
-                m.cameraPosition = CameraPosition.Builder().target(focus.first()).zoom(13.0).build()
+                if (sidePx == 0 && !padded) m.cameraPosition = CameraPosition.Builder().target(focus.first()).zoom(13.0).build()
+                else m.moveCamera(to(focus.first(), 13.0))
             }
         }
     }
     val insetPx = with(androidx.compose.ui.platform.LocalDensity.current) { bottomInset.roundToPx() }
-    LaunchedEffect(style, highlight, insetPx) {
+    LaunchedEffect(style, highlight, highlightLevel) {
         val s = style ?: return@LaunchedEffect
-        val m = map ?: return@LaunchedEffect
         s.publish(SRC_HIGHLIGHT,
             FeatureCollection.fromFeatures(
                 highlight.map { p ->
                     Feature.fromGeometry(
                         org.maplibre.geojson.MultiPolygon.fromLngLats(p.rings.map { ring -> listOf(ring.map { (x, y) -> Point.fromLngLat(x, y) }) }),
-                    )
+                    ).apply { addNumberProperty(HIGHLIGHT_OPACITY, highlightOpacity(highlightLevel[p.code])) }
                 },
             ),
         )
+    }
+    LaunchedEffect(style, highlight, insetPx) {
+        val m = map ?: return@LaunchedEffect
+        if (style == null) return@LaunchedEffect
         // Fit what is chosen (or all of Japan) into the space above the sheet
-        if (startOnJapan && !placed) {
+        if (startOnJapan && !placed && frameHighlight) {
             // Framed by each prefecture's main outline: Tokyo's islands reach 24.7°N and would frame most of Japan
             val pts = highlight.flatMap { it.mainRing() }.map { (x, y) -> LatLng(y, x) }
             val bounds = if (pts.size >= 2) LatLngBounds.Builder().includes(pts).build() else JAPAN
-            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, 40, 140, 40, insetPx + 40), 600)
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, leftPx + 40, 140, rightPx + 40, insetPx + 40), 600)
         }
     }
     LaunchedEffect(fitTick) {
@@ -477,16 +569,28 @@ fun MeguriMap(
                 val d = context.resources.displayMetrics.density
                 // Above whatever covers the map's lower part (the onboarding picker's sheet, #81)
                 m.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pts).build(),
-                    (40 * d).toInt(), (130 * d).toInt(), (40 * d).toInt(), maxOf((60 * d).toInt(), insetPx + (40 * d).toInt())), 700)
+                    leftPx + (40 * d).toInt(), (130 * d).toInt(), rightPx + (40 * d).toInt(), maxOf((60 * d).toInt(), insetPx + (40 * d).toInt())), 700)
             }
-            pts.size == 1 -> m.animateCamera(CameraUpdateFactory.newLatLngZoom(pts.first(), 15.0), 700)
+            pts.size == 1 -> m.animateCamera(to(pts.first(), 15.0, bottomPx = if (padMoves) insetPx else 0), 700)
         }
     }
     LaunchedEffect(recenter) {
         if (recenter == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val h = here ?: return@LaunchedEffect
-        m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(h.first, h.second), 15.0), 600)
+        // In the middle of the map you can see: above the sheet, beside it sideways (owner, 2026-12-01)
+        m.animateCamera(to(LatLng(h.first, h.second), 15.0, fitInsetPx), 600)
+    }
+    // A place opened in the tablet's sheet: to it, at street level or closer, mid-way across the uncovered map (above
+    // the sheet upright). Waits for the style, so a place open across a turn of the tablet is shown again
+    LaunchedEffect(focusOn, style) {
+        val f = focusOn ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        if (style == null) return@LaunchedEffect
+        val zoom = maxOf(m.cameraPosition.zoom, 15.0)
+        // A visible pan to the place, quick but not a jump (owner, 2026-12-01: "panning to that place really fast, but
+        // pan"): ease, which slides the map across, rather than the 600 ms fly that read as a cut
+        m.easeCamera(to(LatLng(f.first, f.second), zoom, bottomPx = fitInsetPx), 900)
     }
     androidx.compose.foundation.layout.Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
@@ -539,6 +643,14 @@ private const val STYLE_DARK = "https://tiles.openfreemap.org/styles/dark"
 /** The four main islands and Okinawa's north, for the map-first start (#81). */
 private const val SRC_HIGHLIGHT = "meguri-highlight"
 private const val LAYER_HIGHLIGHT = "meguri-highlight-fill"
+private const val HIGHLIGHT_OPACITY = "opacity"
+
+/**
+ * A shaded prefecture's fill (#300): the usual 0.28 when no level is given; with one, from faint at 0 to the usual
+ * shade at 1, so a region downloading fills in on the map as it goes.
+ */
+internal fun highlightOpacity(level: Float?): Float =
+    if (level == null) 0.28f else 0.06f + 0.22f * level.coerceIn(0f, 1f)
 
 private val JAPAN: LatLngBounds = LatLngBounds.Builder().include(LatLng(30.0, 129.3)).include(LatLng(45.6, 146.0)).build()
 
@@ -565,6 +677,10 @@ private fun flatten(s: Style, land: Int, water: Int, roads: Pair<Int, Int>? = nu
                 "casing" !in id && "tunnel" !in id && "rail" !in id && "path" !in id ->
                 l.setProperties(PropertyFactory.lineColor(if (major.containsMatchIn(id)) roads.second else roads.first))
             hide.containsMatchIn(id) && (l is org.maplibre.android.style.layers.FillLayer || l is org.maplibre.android.style.layers.FillExtrusionLayer || l is org.maplibre.android.style.layers.LineLayer) ->
+                l.setProperties(PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
+            // Shops, restaurants and other points of interest, and house numbers (owner, 2026-12-01: "KFC, McDonalds
+            // etc." aren't needed). Towns, roads and water keep their names; Meguri's own pins mark what you collect
+            l is org.maplibre.android.style.layers.SymbolLayer && ("poi" in id || "address" in id || "housenum" in id) && !Regex("transit|station|rail").containsMatchIn(id) ->
                 l.setProperties(PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
         }
     }

@@ -127,6 +127,8 @@ class AutoBackup @Inject constructor(
     }
 
     private fun releaseAll(except: Uri?) {
+        // A backup kept for the one file (#263) belongs to that file only
+        if (except == null || except != file) runCatching { keptFile().delete() }
         listOfNotNull(folder, file).filter { it != except }.forEach { old ->
             runCatching { context.contentResolver.releasePersistableUriPermission(old, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         }
@@ -194,8 +196,11 @@ class AutoBackup @Inject constructor(
         val tmp = File(context.cacheDir, "weekly-backup-${java.util.UUID.randomUUID()}.zip")
         var stamp: String? = null
         try {
+            // Last run's checked backup that never read back from the one file (#263): written again first
+            if (target == Where.FILE) file?.let { retryKept(it) }
             tmp.outputStream().use { backup.writeBackupLocked(it, withPhotos = includePhotos) }
-            val info = restore.inspect(Uri.fromFile(tmp))
+            // Photos checked and sized, not unzipped (#263): the check needs room for the database only
+            val info = restore.inspect(Uri.fromFile(tmp), photos = false)
             restore.discard(info)
             when (target) {
                 Where.FILE -> {
@@ -208,7 +213,11 @@ class AutoBackup @Inject constructor(
                         prefs.edit().putBoolean(KEY_FAILED, true).putString(KEY_PROBLEM, "fewer").apply()
                         return Outcome.Kept
                     }
-                    writeChecked(doc, tmp, info.finds)?.let { return it }
+                    when (writeChecked(doc, tmp, info.finds)) {
+                        OneFileWrite.Result.GOOD -> Unit
+                        OneFileWrite.Result.NO_ACCESS -> return lost("No access to the backup file any more")
+                        OneFileWrite.Result.BAD -> throw java.io.IOException("The backup file didn't read back right; the checked backup is kept for the next run")
+                    }
                 }
                 Where.SERVER -> {
                     val dav = server.login?.client() ?: return lost("No server saved")
@@ -243,6 +252,8 @@ class AutoBackup @Inject constructor(
             }
             prefs.edit().putBoolean(KEY_FAILED, true).putString(KEY_PROBLEM, problem).apply()
             return if (e is ServerError.Offline) Outcome.Failed else Outcome.LostAccess
+        } catch (e: BackupError.NoSpace) {
+            return noSpace()
         } catch (e: Exception) {
             log.e("AutoBackup", "Backup failed after ${System.currentTimeMillis() - t0} ms", e)
             prefs.edit().putBoolean(KEY_FAILED, true).remove(KEY_PROBLEM).apply()
@@ -253,20 +264,50 @@ class AutoBackup @Inject constructor(
     }
 
     /**
-     * Writes [tmp] over the one backup file [doc] and reads it back (A2). Android's file picker gives no way to
+     * Writes [checked] over the one backup file [doc] and reads it back (A2). Android's file picker gives no way to
      * write a new file and swap it in, so the copy is checked instead and, if it doesn't read back with the same
-     * finds, written once more. Null when it is good; an outcome to return when it isn't.
+     * finds, written once more. Until it reads back right the checked backup stays in [keptFile] (#263), as the file
+     * may now be broken: the next run writes it again.
      */
-    private suspend fun writeChecked(doc: Uri, tmp: File, finds: Int): Outcome? {
-        repeat(2) { attempt ->
-            val out = try { context.contentResolver.openOutputStream(doc, "wt") } catch (e: SecurityException) { null }
-                ?: return lost("No access to the backup file any more")
-            out.use { o -> tmp.inputStream().use { it.copyTo(o) } }
-            val back = runCatching { restore.inspect(doc).also { restore.discard(it) } }.getOrNull()
-            if (back != null && back.finds == finds) return null
-            log.w("AutoBackup", "The backup file didn't read back right (try ${attempt + 1})")
+    private suspend fun writeChecked(doc: Uri, checked: File, finds: Int): OneFileWrite.Result {
+        var attempt = 0
+        return OneFileWrite.write(
+            checked, keptFile(), finds,
+            write = { f ->
+                attempt++
+                val out = try { context.contentResolver.openOutputStream(doc, "wt") } catch (e: SecurityException) { null }
+                out?.use { o -> f.inputStream().use { it.copyTo(o) } } != null
+            },
+            readBack = {
+                val back = runCatching { restore.inspect(doc, photos = false).also { restore.discard(it) } }.getOrNull()?.finds
+                if (back != finds) log.w("AutoBackup", "The backup file didn't read back right (try $attempt)")
+                back
+            },
+        )
+    }
+
+    /** The checked backup not yet read back from the one file (#263): in the app's own files, not its cache. */
+    private fun keptFile() = File(context.filesDir, "weekly-backup-to-write.zip")
+
+    /** Writes last run's kept backup to the one file again; one that no longer reads is let go. */
+    private suspend fun retryKept(doc: Uri) {
+        val kept = keptFile()
+        if (!kept.isFile) return
+        val finds = runCatching { restore.inspect(Uri.fromFile(kept), photos = false).also { restore.discard(it) }.finds }.getOrNull()
+        if (finds == null) {
+            log.w("AutoBackup", "The kept backup doesn't read; deleted")
+            kept.delete()
+            return
         }
-        throw java.io.IOException("The backup file didn't read back right")
+        val result = writeChecked(doc, kept, finds)
+        log.i("AutoBackup", "Kept backup written to the file again: $result")
+    }
+
+    /** Too little free space to check the backup (#263): the status line says so, not only that it failed. */
+    private fun noSpace(): Outcome {
+        log.w("AutoBackup", "Not enough free space to check the backup")
+        prefs.edit().putBoolean(KEY_FAILED, true).putString(KEY_PROBLEM, "space").apply()
+        return Outcome.Failed
     }
 
     private fun lost(why: String): Outcome {
@@ -283,9 +324,10 @@ class AutoBackup @Inject constructor(
 
     /** Downloads one backup from the server into the app's own storage, to check and restore like any file. */
     suspend fun downloadFromServer(name: String): Uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        val dav = server.login!!.client()
+        // The server can be forgotten while this runs (#263): that is a server not found, not a crash
+        val dav = (server.login ?: throw ServerError.NotFound()).client()
         val target = serverDownload()
-        dav.download(name, target)
+        dav.download(name, target, BackupRestore.MAX_DOWNLOAD_BYTES)
         Uri.fromFile(target)
     }
 
@@ -312,7 +354,8 @@ class AutoBackup @Inject constructor(
         }
         try {
             context.contentResolver.openOutputStream(file.uri, "wt")!!.use { out -> backup.writeBackupLocked(out, withPhotos = includePhotos) }
-            val info = restore.inspect(file.uri)
+            // Photos checked and sized, not unzipped (#263): the check needs room for the database only
+            val info = restore.inspect(file.uri, photos = false)
             restore.discard(info)
             val previousFinds = prefs.getInt(KEY_FINDS, 0)
             saved(now, info.finds, stampOf(file.name ?: name))
@@ -320,6 +363,9 @@ class AutoBackup @Inject constructor(
             if (info.finds >= previousFinds) prune(dir) else log.w("AutoBackup", "Finds fell from $previousFinds to ${info.finds}; keeping all backups")
             log.i("AutoBackup", "Saved ${file.name}: ${info.finds} finds, ${info.items} items, ${info.photos} photos in ${System.currentTimeMillis() - t0} ms")
             return Outcome.Saved
+        } catch (e: BackupError.NoSpace) {
+            // Written whole but not checked for want of space (#263): left in the folder, never pruned as a good one
+            return noSpace()
         } catch (e: Exception) {
             log.e("AutoBackup", "Backup failed after ${System.currentTimeMillis() - t0} ms", e)
             runCatching { file.delete() }

@@ -4,5 +4,5 @@
     <string name="report_availability">Report availability</string>
     <string name="report_correction">Suggest a correction</string>
     <string name="report_add">Add something here</string>
-    <string name="privacy_reports">Catalogue reports from an item\'s page open a form on GitHub with that item filled in; nothing is sent until you submit it there</string>
+    <string name="privacy_reports">Catalogue reports from a collectible\'s page open a form on GitHub with that collectible filled in; nothing is sent until you submit it there</string>
 </resources>

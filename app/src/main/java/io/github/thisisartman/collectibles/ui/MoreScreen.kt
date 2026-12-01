@@ -9,6 +9,7 @@ import io.github.thisisartman.collectibles.photo.PhotoStore
 import io.github.thisisartman.collectibles.data.Photo
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,6 +31,9 @@ import kotlinx.coroutines.flow.stateIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -273,6 +277,8 @@ fun MoreScreen(
     /** Photos to sort on the share page (#206): a photo file's photos that its list doesn't name. */
     onReview: (List<android.net.Uri>) -> Unit = {},
     vm: MoreViewModel = hiltViewModel(),
+    /** On a tablet (#151): what shows behind Settings' sheet (the map). */
+    backdrop: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val ja = isJapanese()
@@ -318,7 +324,7 @@ fun MoreScreen(
         text = {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .toggleable(value = includePhotos, role = Role.Switch, onValueChange = { includePhotos = it }),
+                    .tapShape().toggleable(value = includePhotos, role = Role.Switch, onValueChange = { includePhotos = it }),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -350,6 +356,8 @@ fun MoreScreen(
     val notBackup = stringResource(R.string.more_restore_not_backup)
     val newer = stringResource(R.string.more_restore_newer)
     val damaged = stringResource(R.string.more_restore_damaged)
+    val changedMeanwhile = stringResource(R.string.more_restore_changed)
+    val noSpace = stringResource(R.string.more_restore_no_space)
 
     // The chosen backup's name, for the Restore row's last result (#217)
     var restoreName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -372,7 +380,14 @@ fun MoreScreen(
                 .onFailure {
                     vm.log.e("Restore", "Restore failed", it)
                     restoreFailedAt(name)
-                    vm.work.say(restoreFailed)
+                    // Something collected or changed while the safety copy was saved (#260): kept, and nothing replaced
+                    vm.work.say(
+                        when (it) {
+                            is BackupError.ChangedMeanwhile -> changedMeanwhile
+                            is BackupError.NoSpace -> noSpace
+                            else -> restoreFailed
+                        },
+                    )
                 }
         }
     }
@@ -398,6 +413,7 @@ fun MoreScreen(
                             is BackupError.NewerVersion -> newer
                             is BackupError.NotABackup -> notBackup
                             is BackupError.Damaged -> damaged
+                            is BackupError.NoSpace -> noSpace
                             else -> restoreFailed
                         },
                     )
@@ -434,7 +450,7 @@ fun MoreScreen(
                 .onFailure {
                     vm.log.e("Merge", "Add from a backup failed", it)
                     mergeFailedAt(name)
-                    vm.work.say(mergeFailed)
+                    vm.work.say(if (it is BackupError.NoSpace) noSpace else mergeFailed)
                 }
         }
     }
@@ -457,6 +473,7 @@ fun MoreScreen(
                             is BackupError.NewerVersion -> newer
                             is BackupError.NotABackup -> notBackup
                             is BackupError.Damaged -> damaged
+                            is BackupError.NoSpace -> noSpace
                             else -> mergeFailed
                         },
                     )
@@ -502,16 +519,21 @@ fun MoreScreen(
     }
     pendingPhotoFile?.let { info ->
         val p = info.plan
+        // "Add as your own stamp here" ticked, by route (#296); off until you tick it
+        val accepted = remember(info) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+        val ja = isJapanese()
         AlertDialog(
             onDismissRequest = { pendingPhotoFile = null; vm.photoFile.discard(info) },
             title = { Text(stringResource(R.string.photo_file_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (info.rows.isNotEmpty()) Text(stringResource(R.string.photo_file_body, p.photos, p.toItems, p.newItems))
+                    if (info.rows.isNotEmpty()) Text(stringResource(R.string.photo_file_body, p.photos, p.toItems, p.newItems + accepted.count { it.value }))
                     if (p.missing.isNotEmpty()) Text(stringResource(R.string.photo_file_missing, p.missing.size))
                     if (info.problems.isNotEmpty()) Text(stringResource(R.string.photo_file_problems, info.problems.size))
                     // Photos the list doesn't name (#206): read on the phone next, on the same page as photos shared at once
                     if (info.unlisted.isNotEmpty()) Text(pluralStringResource(R.plurals.photo_file_unlisted, info.unlisted.size, info.unlisted.size))
+                    // Where a Place's stamp or goshuin goes (#296): the thing there, or your own one made there on a tick
+                    info.routes.forEach { r -> PlaceRouteLine(r, ja, accepted[r.key] == true) { accepted[r.key] = it } }
                 }
             },
             confirmButton = {
@@ -522,7 +544,7 @@ fun MoreScreen(
                     if (info.rows.isEmpty()) { vm.photoFile.discard(info); onReview(later); return@TextButton }
                     if (!vm.jobs.start(DataJob.PHOTO_FILE, DataStep.COPY)) { vm.photoFile.discard(info); vm.work.say(busyText); return@TextButton }
                     vm.run {
-                        runCatching { vm.photoFile.add(info, vm.jobs::report) }
+                        runCatching { vm.photoFile.add(info, vm.jobs::report, accepted.filterValues { it }.keys, ja) }
                             .onSuccess { r ->
                                 vm.jobs.finish(DataResult(DataJob.PHOTO_FILE, true, System.currentTimeMillis(), photos = r.added, file = name))
                                 vm.work.say(photoFileDone.format(r.added, r.newItems, r.alreadyThere) + if (r.failed > 0) " " + photoFileSomeFailed.format(r.failed) else "")
@@ -539,6 +561,21 @@ fun MoreScreen(
             dismissButton = { TextButton(onClick = { pendingPhotoFile = null; vm.photoFile.discard(info) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+    // One Restore backup row (#300, owner 2026-12-01) in place of Restore from a backup, Add from a backup and Add
+    // photos from a file: it asks which, then opens that one's file picker. Each way keeps its own checks and dialogs
+    var askRestore by remember { mutableStateOf(false) }
+    if (askRestore) RestoreChoiceDialog(
+        onDismiss = { askRestore = false },
+        onPick = { job ->
+            askRestore = false
+            val types = arrayOf("application/zip", "application/octet-stream", "*/*")
+            when (job) {
+                DataJob.MERGE -> openMerge.launch(types)
+                DataJob.PHOTO_FILE -> openPhotoFile.launch(types)
+                else -> openBackup.launch(types)
+            }
+        },
+    )
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) { vm.auto.enable(uri); autoTick++ }
     }
@@ -583,7 +620,13 @@ fun MoreScreen(
             }.onSuccess { vm.jobs.pause(); pendingRestore = it }.onFailure {
                 vm.log.w("Restore", "Server restore refused: ${it.javaClass.simpleName}")
                 restoreFailedAt(restoreName)
-                vm.work.say(if (it is BackupError) notBackup else restoreFailed)
+                vm.work.say(
+                    when (it) {
+                        is BackupError.NoSpace -> noSpace
+                        is BackupError -> notBackup
+                        else -> restoreFailed
+                    },
+                )
             }
         }
     }
@@ -612,9 +655,17 @@ fun MoreScreen(
     // file pickers above stay here, so each section's rows work exactly as before.
     // A button elsewhere can open one page straight away (empty My book's "Download a region")
     var section by rememberSaveable { mutableStateOf<String?>(MoreStart.take()) }
-    // The tour's backup step opens Backup and data (#236)
+    // The tour's backup step opens Data & backup (#236)
     LaunchedEffect(Tour.section) { Tour.section?.let { section = it; Tour.section = null } }
-    androidx.activity.compose.BackHandler(enabled = section != null) { section = parentOf(section) }
+    // Tablets (#151): sideways the list and a page show side by side (Appearance until you pick another), the page's
+    // section highlighted in the list; upright the list or a page, in a sheet as tall as its content
+    val wide = rememberWideLayout()
+    val shownPage = if (wide == null) section else WideLayout.paneDetail(section, SettingsPages.all, wide.singlePane)
+    val highlight = if (wide != null && !wide.singlePane) SettingsPages.topOf(shownPage) else null
+    // Back goes up one level; sideways a section is already beside the list, so there Back leaves Settings
+    androidx.activity.compose.BackHandler(
+        enabled = if (wide == null) section != null else WideLayout.paneBackInside(wide.singlePane, shownPage != null, parentOf(shownPage) != null),
+    ) { section = parentOf(shownPage) }
     val autoWhere = remember(autoTick) { vm.auto.where }
     val autoOn = autoWhere != null
     val autoLast = remember(autoTick) { vm.auto.lastSuccessMs }
@@ -626,6 +677,7 @@ fun MoreScreen(
         autoFailed && autoProblem == "login" -> stringResource(R.string.auto_failed_login)
         autoFailed && autoProblem == "certificate" -> stringResource(R.string.auto_failed_certificate)
         autoFailed && autoProblem == "offline" -> stringResource(R.string.auto_failed_offline)
+        autoFailed && autoProblem == "space" -> stringResource(R.string.auto_failed_space)
         autoFailed -> stringResource(R.string.more_auto_sub_failed)
         else -> autoLast?.let { stringResource(R.string.more_auto_sub_last, dateTimeText(it)) }
             ?: stringResource(R.string.more_auto_sub_on)
@@ -647,94 +699,54 @@ fun MoreScreen(
         S_INSPIRED to stringResource(R.string.about_inspired),
         S_LICENCES to stringResource(R.string.about_licences),
         S_PRIVACY to stringResource(R.string.about_privacy),
+        S_CHANGELOG to changelogTitle(),
         S_WEEKLY to stringResource(R.string.more_auto),
         S_PHOTOS to stringResource(R.string.photos_kept),
+        S_SHORTCUTS to stringResource(R.string.help_shortcuts),
+        S_WHATS_NEW to stringResource(R.string.help_whats_new),
     )
+    // What's new: a dialog on a phone; on a tablet its own Settings page (#300), beside the list when held sideways
     var whatsNew by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf(false) }
     if (feedback) FeedbackSheet(logFiles = { vm.log.files() }, onDismiss = { feedback = false })
-    if (whatsNew) WhatsNewDialog(onDismiss = { whatsNew = false })
+    // Tablets show it as a Settings page instead (S_WHATS_NEW, #300)
+    if (whatsNew && wide == null) WhatsNewDialog(onDismiss = { whatsNew = false }, onMore = { whatsNew = false; section = S_CHANGELOG })
     LaunchedEffect(Unit) { vm.refresh() }
     val catalogue by vm.catalogue.collectAsState()
     val customNames by vm.customNames.collectAsState()
     val findCount by vm.findCount.collectAsState()
-    Column(Modifier.fillMaxSize()) {
-        // A page of its own, opened from the top-right menu, so it gets a back arrow like the item page. The bar stays
-        // on screen while the page scrolls under it, so Back is always in reach (#141)
-        Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.IconButton(onClick = { if (section != null) section = parentOf(section) else onBack() }) {
-                androidx.compose.material3.Icon(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-            Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
-        }
-
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-        when (section) {
+    // The list ([page] null) or one page of Settings; a tablet held sideways shows both at once (#151)
+    @Composable
+    fun ColumnScope.Body(page: String?) {
+        when (page) {
             null -> {
                 // A newer release, when Check for updates is on (#131): first, where people see it
                 UpdateNote()
-                // Each line says what is set now, so nothing needs opening just to check. Order (owner, 2026-11-09):
-                // Appearance, Alerts, Backup and data, Categories, Catalogue, Help and about
-                val themeName = stringResource(
-                    when (AppLook.theme(context)) { AppLook.Theme.PHONE -> R.string.look_theme_phone; AppLook.Theme.LIGHT -> R.string.look_theme_light; AppLook.Theme.DARK -> R.string.look_theme_dark },
-                )
+                // Each line says what is inside the section, like Android's own Settings ("Mobile, Wi-Fi, hotspot"), not
+                // what is set now (owner, 2026-12-01: "the point of those subtitles is to explain what is inside that
+                // category"). Order (owner, 2026-11-09): Appearance, Alerts, Notifications, Data & backup, Catalogue, Help
                 SectionLine(
                     titles.getValue(S_LOOK),
-                    listOfNotNull(
-                        themeName,
-                        stringResource(if (AppLook.available() && AppLook.deviceColours(context)) R.string.look_colours_wallpaper else R.string.look_colours_meguri),
-                        stringResource(if (ja) R.string.more_japanese else R.string.more_english),
-                    // Settings subtitles list like stock Android: "Mobile, Wi-Fi, hotspot" (owner, 2026-11-30)
-                    ).joinToString(stringResource(R.string.settings_list_sep)),
-                    R.drawable.ic_settings_look,
+                    stringResource(if (rememberWideLayout() != null) R.string.settings_sub_look_wide else R.string.settings_sub_look),
+                    R.drawable.ic_settings_look, selected = highlight == S_LOOK,
                 ) { section = S_LOOK }
-                val alerts: AlertsViewModel = hiltViewModel()
-                val a = alerts.settings
                 SectionLine(
-                    titles.getValue(S_ALERTS),
-                    listOfNotNull(
-                        stringResource(if (a.geofenceOn) R.string.alerts_mode_always else if (a.tripOn) R.string.alerts_line_trip else R.string.alerts_mode_off),
-                        radiusText(a.radiusM),
-                        pluralStringResource(R.plurals.alerts_line_categories, ALERT_TYPES.count { it.first in a.types }, ALERT_TYPES.count { it.first in a.types }),
-                        if (a.quietOn) stringResource(R.string.alerts_line_quiet) else null,
-                    ).joinToString(stringResource(R.string.settings_list_sep)),
-                    R.drawable.ic_settings_alerts,
+                    titles.getValue(S_ALERTS), stringResource(R.string.settings_sub_alerts),
+                    R.drawable.ic_settings_alerts, selected = highlight == S_ALERTS,
                 ) { section = S_ALERTS }
                 // The four kinds of notification, each a switch (#228)
-                val notifyOn = io.github.thisisartman.collectibles.alerts.NotifyCategory.entries.count { io.github.thisisartman.collectibles.alerts.NotifyPrefs.on(context, it) }
                 SectionLine(
-                    titles.getValue(S_NOTIFY),
-                    if (notifyOn == 4) stringResource(R.string.notify_sub_all) else stringResource(R.string.notify_sub_some, notifyOn),
-                    R.drawable.ic_notification,
+                    titles.getValue(S_NOTIFY), stringResource(R.string.settings_sub_notify),
+                    R.drawable.ic_notification, selected = highlight == S_NOTIFY,
                 ) { section = S_NOTIFY }
-                val findsText = pluralStringResource(R.plurals.data_finds, findCount, findCount)
-                val dataLine = when {
-                    !autoOn -> stringResource(R.string.data_line_off, findsText)
-                    autoFailed -> autoSub
-                    autoLast != null -> stringResource(
-                        R.string.data_line_on,
-                        dateTimeText(autoLast),
-                        findsText,
-                    )
-                    else -> autoSub
-                }
-                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup) { section = S_DATA }
+                // What is inside, unless the weekly backup failed: that still shows here, as it needs doing something
+                val dataLine = if (autoOn && autoFailed) autoSub else stringResource(R.string.settings_sub_data)
+                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA) { section = S_DATA }
                 SectionLine(
-                    titles.getValue(S_CATALOGUE),
-                    run {
-                        val pics by CardPictures.have.collectAsState()
-                        val sep = stringResource(R.string.settings_list_sep)
-                        listOfNotNull(
-                            catalogue.keys.joinToString(sep) { prefectureName(it, ja) }.ifEmpty { null },
-                            if (pics.isNotEmpty()) pluralStringResource(R.plurals.catalogue_line_pictures, pics.size, pics.size) else null,
-                        ).joinToString(sep).ifEmpty { stringResource(R.string.settings_catalogue_sub) }
-                    },
-                    R.drawable.ic_settings_catalogue,
+                    titles.getValue(S_CATALOGUE), stringResource(R.string.settings_sub_catalogue),
+                    R.drawable.ic_settings_catalogue, selected = highlight == S_CATALOGUE,
                 ) { section = S_CATALOGUE }
-                SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_help_sub, BuildConfig.VERSION_NAME), R.drawable.ic_settings_help, last = true) { section = S_HELP }
+                SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_sub_help), R.drawable.ic_settings_help, last = true, selected = highlight == S_HELP) { section = S_HELP }
             }
             S_COLLECTIONS -> {
                 // Owner, 2026-11-09: "categories you added yourself"; tap one to change it, remove it when empty
@@ -745,7 +757,7 @@ fun MoreScreen(
                 if (types.isEmpty()) Note(stringResource(R.string.cat_empty))
                 types.forEach { t ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { editing = t }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().tapShape { editing = t }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         androidx.compose.material3.Icon(
@@ -846,6 +858,35 @@ fun MoreScreen(
                     stringResource(R.string.look_switch_names), stringResource(R.string.look_switch_names_sub),
                     NearbyPrefs.namesOnSwitch(context),
                 ) { NearbyPrefs.setNamesOnSwitch(context, it) }
+                // Tablets only (#151): Interface alignment (owner, 2026-12-01, for "Handedness"), the side Nearby's list
+                // sits on; My location follows it. A line under it says what it does
+                if (rememberWideLayout() != null) {
+                    SectionTitle(stringResource(R.string.look_hand))
+                    Note(stringResource(R.string.look_hand_sub))
+                    val hand = Handedness.hand(context)
+                    // As pictures (owner, 2026-12-01): the panel's side with both islands, or the one island when
+                    // one-handed mode is on
+                    HandPicker(
+                        hand, OneHandedMode.on(context),
+                        stringResource(R.string.look_hand_left), stringResource(R.string.look_hand_right),
+                    ) { Handedness.set(context, it) }
+                    // One-handed mode (#306), off by default: every control and the sheet on the side chosen above
+                    // The tour's last step on a tablet points at it, scrolled into view first
+                    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    LaunchedEffect(Tour.step) { if (Tour.step == TourStep.ONE_HANDED) { kotlinx.coroutines.delay(300); runCatching { bring.bringIntoView() } } }
+                    Column(Modifier.bringIntoViewRequester(bring).tourTarget(TourStep.ONE_HANDED)) {
+                        ToggleRow(
+                            stringResource(R.string.look_one_handed), stringResource(R.string.look_one_handed_sub),
+                            OneHandedMode.on(context),
+                        ) {
+                            // Sideways Appearance may be showing only as the first page; one pane at a time would
+                            // otherwise drop back to the Settings list, so it is chosen first
+                            if (section == null) section = S_LOOK
+                            OneHandedMode.set(context, it)
+                        }
+                    }
+                    Note(stringResource(R.string.look_hand_sub))
+                }
                 SectionTitle(stringResource(R.string.more_language))
                 Choice(listOf(stringResource(R.string.more_english), stringResource(R.string.more_japanese)), if (ja) 1 else 0) {
                     // The in-app switch needs Android 13; before that the phone's own language page sets it
@@ -855,26 +896,36 @@ fun MoreScreen(
                 if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) Note(stringResource(R.string.look_language_old))
             }
             S_DATA -> {
-                // Owner, 2026-11-09: weekly backup as a row with its own switch; its details one tap in. Photos grouped.
+                // Data & backup (#300, owner 2026-12-01): the data first, then its backup. Your own types are data,
+                // not anything to do with backup (owner, 2026-11-09: "alerts is just about notifications")
+                SectionTitle(stringResource(R.string.data_section))
+                MoreRow(
+                    stringResource(R.string.cat_yours),
+                    if (customNames.isEmpty()) stringResource(R.string.settings_collections_sub) else customNames.joinToString(", "),
+                ) { section = S_COLLECTIONS }
+                val photoSummary by vm.photos.collectAsState()
+                LaunchedEffect(Unit) { vm.loadPhotos(context) }
+                MoreRow(
+                    stringResource(R.string.photos_kept),
+                    photoSummary?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.photos_kept_sub, it.kept, it.kept, android.text.format.Formatter.formatShortFileSize(context, it.bytes)) },
+                ) { section = S_PHOTOS }
+                // Owner, 2026-11-09: weekly backup as a row with its own switch; its details one tap in
                 SectionTitle(stringResource(R.string.backup_section))
                 // Its own choice each time, not the weekly backup's "Include photos" (finding 31)
                 // Each says how its last run went until the next one, and how far it is while it runs (#217)
-                // The first time Backup and data opens: Back up now and Weekly backup (#224)
+                // The first time Data & backup opens: Back up now and Weekly backup (#224)
                 FirstTip(TipId.BACKUP, modifier = Modifier.tourTarget(TourStep.BACKUP), lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Backup, stringResource(R.string.more_backup), stringResource(R.string.tip_backup)))) {
                     JobRow(stringResource(R.string.more_backup), stringResource(R.string.backup_now_sub), DataJob.BACKUP, running, jobResults) { askBackup = true }
                 }
                 SplitSwitchRow(stringResource(R.string.more_auto), autoSub, autoOn, onOpen = { section = S_WEEKLY }) { on ->
                     if (on) askWhere = true else { vm.auto.disable(); autoTick++ }
                 }
-                JobRow(stringResource(R.string.more_restore), stringResource(R.string.more_restore_sub), DataJob.RESTORE, running, jobResults) {
-                    openBackup.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                }
-                JobRow(stringResource(R.string.merge_backup), stringResource(R.string.merge_backup_sub), DataJob.MERGE, running, jobResults) {
-                    openMerge.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                }
-                JobRow(stringResource(R.string.photo_file), stringResource(R.string.photo_file_sub), DataJob.PHOTO_FILE, running, jobResults) {
-                    openPhotoFile.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                }
+                // Restore, Add from a backup and Add photos from a file in one row (#300): it shows whichever of the
+                // three is running, else the one that ran last
+                JobRow(
+                    stringResource(R.string.restore_backup), stringResource(R.string.restore_backup_sub),
+                    DataJobText.restoreRowJob(running, jobResults), running, jobResults,
+                ) { askRestore = true }
                 if (remember(autoTick) { vm.auto.server.address } != null) {
                     MoreRow(stringResource(R.string.restore_server), stringResource(R.string.restore_server_sub), enabled = running == null) { restoreFromServer() }
                 }
@@ -883,19 +934,6 @@ fun MoreScreen(
                         askPhotos.launch(BackupRestore.photoPermission())
                     }
                 }
-                // Your own categories are data (owner, 2026-11-09: "alerts is just about notifications")
-                SectionTitle(stringResource(R.string.more_my_collections))
-                MoreRow(
-                    stringResource(R.string.cat_yours),
-                    if (customNames.isEmpty()) stringResource(R.string.settings_collections_sub) else customNames.joinToString(", "),
-                ) { section = S_COLLECTIONS }
-                SectionTitle(stringResource(R.string.photos_section))
-                val photoSummary by vm.photos.collectAsState()
-                LaunchedEffect(Unit) { vm.loadPhotos(context) }
-                MoreRow(
-                    stringResource(R.string.photos_kept),
-                    photoSummary?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.photos_kept_sub, it.kept, it.kept, android.text.format.Formatter.formatShortFileSize(context, it.bytes)) },
-                ) { section = S_PHOTOS }
             }
             S_WEEKLY -> {
                 ToggleRow(stringResource(R.string.more_auto), stringResource(R.string.weekly_explain), autoOn) { on ->
@@ -963,7 +1001,8 @@ fun MoreScreen(
                 }
             }
             S_CATALOGUE -> {
-                // Prefectures sit one tap in, so the page stays short as more are added (owner, 2026-11-09)
+                // Three entries, each saying what it holds (#300): Regions to download, the catalogues on this phone,
+                // and the card pictures. Prefectures sit one tap in, so the page stays short (owner, 2026-11-09)
                 val prefCount = catalogue.size
                 // Region packs (0.5): download a prefecture's catalogue and offline map
                 MoreRow(stringResource(R.string.regions_title), stringResource(R.string.regions_sub)) { section = S_REGIONS }
@@ -979,21 +1018,55 @@ fun MoreScreen(
                 // Nothing left to fetch: every card is here, or the site has no picture of it yet (#160)
                 val left = remember(codes, have, none) { codes?.let { CardPictures.toFetch(it).size } }
                 val allHere = total != null && total > 0 && left == 0
-                val allHereText = stringResource(R.string.cards_all_here)
+                var askCards by remember { mutableStateOf(false) }
                 MoreRow(
                     stringResource(R.string.cards_download),
                     progress?.takeIf { it.second > 0 }?.let { (d, t) -> stringResource(R.string.cards_progress, d, t) }
-                        ?: if (allHere) stringResource(R.string.cards_all, have.size)
+                        ?: if (allHere) stringResource(R.string.cards_row_all, have.size)
                         // No cards to fetch pictures for: say what to do first, not "0 of 0, tap to download" (#142)
                         else if (total == 0) stringResource(R.string.cards_none)
                         else stringResource(R.string.cards_download_sub, have.size, total ?: 0),
                 ) {
-                    // Every picture already here: say so, rather than "0 downloaded, 0 not found" (finding 40)
-                    if (total == 0) Unit
-                    else if (allHere && progress == null) scope.launch { snackbar.showSnackbar(allHereText) } else vm.downloadCards(ctx)
+                    // Asks first, with how many and about how much, as Regions does (#300); a tap used to start the
+                    // download straight away. While one runs the row shows how far, and a tap does nothing
+                    if (total != null && total > 0 && progress == null) askCards = true
                 }
                 var confirmRemove by remember { mutableStateOf(false) }
-                if (have.isNotEmpty() && progress == null) MoreRow(stringResource(R.string.cards_remove), null) { confirmRemove = true }
+                if (askCards) {
+                    val toFetch = left ?: 0
+                    // The pictures here give the average size; none here yet, only the count
+                    val estimate = remember(have.size, toFetch) {
+                        SettingsWork.cardsEstimateBytes(have.size, CardPictures.sizeBytes(ctx), toFetch)
+                    }
+                    AlertDialog(
+                        onDismissRequest = { askCards = false },
+                        title = { Text(stringResource(if (toFetch > 0) R.string.cards_ask_title else R.string.cards_download)) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (toFetch > 0) Text(
+                                    pluralStringResource(R.plurals.cards_ask_count, toFetch, toFetch) +
+                                        (estimate?.let { " · " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(ctx, it)) } ?: ""),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(if (toFetch > 0) stringResource(R.string.cards_ask_body) else stringResource(R.string.cards_all, have.size))
+                            }
+                        },
+                        confirmButton = {
+                            if (toFetch > 0) TextButton(onClick = { askCards = false; vm.downloadCards(ctx) }) { Text(stringResource(R.string.cards_ask_download)) }
+                            else TextButton(onClick = { askCards = false }) { Text(stringResource(R.string.photo_view_close)) }
+                        },
+                        // Remove sits here, not as a row of its own (#300), and still asks again first (finding 39)
+                        dismissButton = {
+                            Row {
+                                if (have.isNotEmpty()) TextButton(
+                                    onClick = { askCards = false; confirmRemove = true },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                ) { Text(stringResource(R.string.cards_remove_confirm)) }
+                                if (toFetch > 0) TextButton(onClick = { askCards = false }) { Text(stringResource(android.R.string.cancel)) }
+                            }
+                        },
+                    )
+                }
                 // Asks first (finding 39)
                 if (confirmRemove) AlertDialog(
                     onDismissRequest = { confirmRemove = false },
@@ -1003,11 +1076,6 @@ fun MoreScreen(
                         TextButton(onClick = { confirmRemove = false; CardPictures.removeAll(ctx) }) { Text(stringResource(R.string.cards_remove_confirm)) }
                     },
                     dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) } },
-                )
-                Text(
-                    stringResource(R.string.settings_catalogue_note),
-                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             S_REGIONS -> RegionsPage(vm)
@@ -1028,11 +1096,16 @@ fun MoreScreen(
             S_HELP -> {
                 // Feedback by mail to the owner, with screenshots (2026-11-15)
                 MoreRow(stringResource(R.string.feedback_title), stringResource(R.string.feedback_row_sub)) { feedback = true }
-                MoreRow(stringResource(R.string.help_whats_new), BuildConfig.VERSION_NAME) { whatsNew = true }
-                // The bottom bar's shortcuts, in one line (#223)
-                InfoRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub))
+                // A dialog on a phone; on a tablet a page, beside the list when held sideways (#300)
+                MoreRow(stringResource(R.string.help_whats_new), BuildConfig.VERSION_NAME) {
+                    if (wide == null) whatsNew = true else section = S_WHATS_NEW
+                }
+                MoreRow(changelogTitle(), if (isJapanese()) "すべてのバージョンと変更点" else "Every version and what changed") { section = S_CHANGELOG }
+                // The bottom bar's shortcuts (#223) and the icon's (#205), on a page of their own (#300: the row
+                // couldn't be tapped)
+                MoreRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub)) { section = S_SHORTCUTS }
                 // The first-run tour once more (#236), from Nearby
-                MoreRow(stringResource(R.string.tour_again), stringResource(R.string.tour_again_sub)) { Tour.start(); onBack() }
+                MoreRow(stringResource(R.string.tour_again), stringResource(R.string.tour_again_sub, TourFlow.steps.size)) { Tour.start(); onBack() }
                 // Every first-time tip once more (#224)
                 val tipsDone = stringResource(R.string.tips_again_done)
                 MoreRow(stringResource(R.string.tips_again), stringResource(R.string.tips_again_sub)) {
@@ -1064,7 +1137,7 @@ fun MoreScreen(
                 var dev by remember { mutableStateOf(BuildConfig.DEBUG || io.github.thisisartman.collectibles.debug.DevMode.on(context)) }
                 Row(
                     Modifier.fillMaxWidth()
-                        .toggleable(value = dev, enabled = !BuildConfig.DEBUG, role = Role.Switch, onValueChange = {
+                        .tapShape().toggleable(value = dev, enabled = !BuildConfig.DEBUG, role = Role.Switch, onValueChange = {
                             dev = it; io.github.thisisartman.collectibles.debug.DevMode.set(context, it, vm.log)
                         })
                         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1087,19 +1160,95 @@ fun MoreScreen(
             S_INSPIRED -> CreditList(stringResource(R.string.about_inspired_intro), INSPIRATION)
             S_LICENCES -> CreditList(stringResource(R.string.about_licences_intro), LIBRARIES)
             S_PRIVACY -> PrivacyPage()
+            S_CHANGELOG -> ChangelogPage()
+            S_SHORTCUTS -> {
+                SectionTitle(stringResource(R.string.shortcuts_bar))
+                InfoRow(stringResource(R.string.shortcut_tap_nearby), stringResource(R.string.bar_action_search))
+                InfoRow(stringResource(R.string.shortcut_hold_nearby), stringResource(R.string.bar_action_expand))
+                InfoRow(stringResource(R.string.shortcut_hold_plus), stringResource(R.string.bar_action_scan))
+                InfoRow(stringResource(R.string.shortcut_hold_book), stringResource(R.string.bar_action_settings))
+                // The app shortcuts on a long press of the Meguri icon (res/xml/shortcuts.xml)
+                SectionTitle(stringResource(R.string.shortcuts_icon))
+                InfoRow(stringResource(R.string.shortcut_add), stringResource(R.string.shortcut_add_long))
+                InfoRow(stringResource(R.string.shortcut_book), null)
+                InfoRow(stringResource(R.string.shortcut_trip), stringResource(R.string.shortcut_trip_long))
+            }
+            // A tablet's What's new (#300) as a page, with the version chips and More of #309 (owner, 2026-12-01): a chip
+            // shows only that version's notes, More opens the Changelog page. The page scrolls, so the notes don't
+            S_WHATS_NEW -> {
+                var picked by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+                WhatsNewChips(picked, { picked = it }, onMore = { section = S_CHANGELOG }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+                WhatsNewReleases(picked, scroll = false)
+            }
         }
+    }
+
+    if (wide == null) Column(Modifier.fillMaxSize()) {
+        // A page of its own, opened from the top-right menu, so it gets a back arrow like the item page. The bar stays
+        // on screen while the page scrolls under it, so Back is always in reach (#141)
+        Row(Modifier.padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = { if (section != null) section = parentOf(section) else onBack() }) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                )
+            }
+            Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
         }
+
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
+    } else Box(Modifier.fillMaxSize()) {
+        // What's new is a page here (#300), not the separate sheet that hid Settings (#151, option B); it keeps the
+        // version chips and More of #309. After an update, App still shows it in its own sheet (WideWhatsNewSheet)
+        // Behind Catalogue and its pages, Japan with the prefectures on this phone (#300); elsewhere where you collected
+        val catalogueMap = SettingsPages.topOf(shownPage) == S_CATALOGUE
+        WidePanes(
+            wide, pageOpen = shownPage != null, backdrop = if (catalogueMap) ({ CatalogueMap(vm) }) else backdrop,
+            list = {
+                WideSheetTitle(stringResource(R.string.more_title), onBack = null)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Body(null) }
+            },
+            page = {
+                shownPage?.let { p ->
+                    // Upright the arrow goes back up to the list; sideways only an inner page has one, to its section
+                    val up = parentOf(p)
+                    WideSheetTitle(titles[p].orEmpty(), onBack = if (wide.singlePane || up != null) ({ section = up }) else null)
+                    androidx.compose.runtime.key(p) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Body(p) }
+                    }
+                }
+            },
+        )
     }
 }
 
 /** Inner pages go back to their section; sections go back to the list. */
-private fun parentOf(section: String?): String? = when (section) {
-    S_INSTALLED, S_REGIONS -> S_CATALOGUE
-    S_ABOUT -> S_HELP
-    S_ALERT_CATS -> S_ALERTS
-    S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
-    S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
-    else -> null
+private fun parentOf(section: String?): String? = SettingsPages.parentOf(section)
+
+/**
+ * How Settings' pages hang together, kept apart from the page's file-level values (which need Android) so tests can
+ * use it (#151).
+ */
+internal object SettingsPages {
+    /** Every Settings page, Appearance first: the one a tablet held sideways shows until another is chosen. */
+    val all = listOf(
+        S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
+        S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
+        S_SHORTCUTS, S_WHATS_NEW,
+    )
+
+    /** Inner pages go back to their section; sections go back to the list. */
+    fun parentOf(section: String?): String? = when (section) {
+        S_INSTALLED, S_REGIONS -> S_CATALOGUE
+        S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW -> S_HELP
+        S_ALERT_CATS -> S_ALERTS
+        S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
+        S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
+        else -> null
+    }
+
+    /** The section on the Settings list a page belongs to (itself for a section), for the highlight on a tablet. */
+    fun topOf(page: String?): String? = page?.let { p -> generateSequence(p) { parentOf(it) }.last() }
 }
 
 /** A one-of-several choice as a segmented row (theme, colours, language). */
@@ -1138,14 +1287,22 @@ private const val S_ART = "art"
 private const val S_INSPIRED = "inspired"
 private const val S_LICENCES = "licences"
 private const val S_PRIVACY = "privacy"
+private const val S_CHANGELOG = MoreStart.CHANGELOG
 private const val S_WEEKLY = "weekly"
 private const val S_PHOTOS = "photos"
+private const val S_SHORTCUTS = "shortcuts"
+private const val S_WHATS_NEW = "whats_new"
 
 /** One section on the Settings list: its name, what is set now, and an arrow. */
 @Composable
-private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, onClick: () -> Unit) {
+private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, selected: Boolean = false, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth()
+            // The section shown beside the list on a tablet held sideways (#151)
+            // and the press, in the same rounded shape (#316)
+            .tapShape(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
+            .clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
         Box(
@@ -1211,11 +1368,42 @@ private fun RestoreDialog(p: PendingRestore, onCancel: () -> Unit, onConfirm: ()
     )
 }
 
+/**
+ * Restore backup's question (#300): replace everything, add only what's missing, or add photos from a photo file, each
+ * with the line its own row used to have. A tap answers with that way's job; Cancel or a tap outside does nothing.
+ */
+@Composable
+private fun RestoreChoiceDialog(onDismiss: () -> Unit, onPick: (DataJob) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.restore_backup)) },
+        text = {
+            Column {
+                listOf(
+                    Triple(DataJob.RESTORE, R.string.restore_replace, R.string.more_restore_sub),
+                    Triple(DataJob.MERGE, R.string.restore_add_missing, R.string.merge_backup_sub),
+                    Triple(DataJob.PHOTO_FILE, R.string.restore_add_photos, R.string.photo_file_sub),
+                ).forEach { (job, title, sub) ->
+                    Column(
+                        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(job) }
+                            .heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 10.dp),
+                    ) {
+                        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
 /** A whole-row switch, read with its words. */
 @Composable
 private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+        Modifier.fillMaxWidth().tapShape().toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
@@ -1233,13 +1421,13 @@ private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (
 @Composable
 private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen: () -> Unit, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.weight(1f).tapShape(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.VerticalDivider(Modifier.height(32.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Box(
-            Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.tapShape().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) { androidx.compose.material3.Switch(checked = checked, onCheckedChange = null) }
     }
@@ -1248,10 +1436,10 @@ private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen:
 
 /** A line that only tells (nothing to tap). */
 @Composable
-private fun InfoRow(title: String, sub: String) {
+private fun InfoRow(title: String, sub: String?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
-        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -1259,7 +1447,7 @@ private fun InfoRow(title: String, sub: String) {
 @Composable
 private fun MoreRow(title: String, sub: String?, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)
+        Modifier.fillMaxWidth().tapShape(enabled = enabled, onClick = onClick)
             .then(if (enabled) Modifier else Modifier.alpha(DISABLED_ALPHA))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -1286,7 +1474,7 @@ private fun JobRow(
     val result = results[job]
     val enabled = running == null
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)
+        Modifier.fillMaxWidth().tapShape(enabled = enabled, onClick = onClick)
             .then(if (enabled || mine != null) Modifier else Modifier.alpha(DISABLED_ALPHA))
             .heightIn(min = 64.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,

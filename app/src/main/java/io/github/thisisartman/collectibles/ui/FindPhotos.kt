@@ -76,8 +76,21 @@ fun photoKinds(type: ItemType): List<String> = when (type) {
     ItemType.MANHOLE_CARD -> listOf(PhotoKind.STAMP, PhotoKind.MANHOLE, PhotoKind.PLACE)
     ItemType.GOSHUIN -> listOf(PhotoKind.STAMP, PhotoKind.PLACE)
     ItemType.CUSTOM, ItemType.DAM_CARD, ItemType.MUSEUM_STAMP, ItemType.ROADSIDE_STATION -> listOf(PhotoKind.STAMP, PhotoKind.PLACE)
-    // A place of interest: whatever it hands out, a stamp and a goshuin, and the place itself
-    ItemType.PLACE -> listOf(PhotoKind.STAMP, PhotoKind.GOSHUIN, PhotoKind.PLACE)
+    // Your own place: the place itself. Its Stamp and Goshuin squares are retired (#296, owner 2026-12-01): what it
+    // hands out is a thing of its own at the place. Photos kept with those kinds still show, after the squares
+    ItemType.PLACE -> listOf(PhotoKind.PLACE)
+}
+
+/**
+ * The item page's squares: one per kind in [kinds] with the first photo of that kind (or empty to add one), then
+ * every other photo in the order added. A photo of a kind the type no longer has (a Place's old Stamp or Goshuin
+ * photo, #296) is never dropped: it is one of the rest, under its own kind's name. Pure, for tests.
+ */
+internal fun photoSlots(type: ItemType, photos: List<Photo>, kinds: List<String>): Pair<List<Pair<String, Photo?>>, List<Photo>> {
+    val sorted = photos.sortedBy { it.createdAt }
+    val slots = kinds.map { k -> k to sorted.firstOrNull { sameKind(it.role, k, type) } }
+    val shown = slots.mapNotNull { it.second }.map { it.id }.toSet()
+    return slots to sorted.filter { it.id !in shown }
 }
 
 @androidx.annotation.StringRes
@@ -103,8 +116,11 @@ fun kindLabel(type: ItemType, kind: String): Int = when (kind) {
     else -> R.string.photo_kind_other
 }
 
-private fun sameKind(a: String, b: String, type: ItemType): Boolean =
-    a == b || (a == PhotoKind.PROOF && b == (if (type == ItemType.MANHOLE_CARD) PhotoKind.STAMP else PhotoKind.EKITAG))
+// A goshuin's photo filed as "goshuin" (shares, older files) fills the goshuin's own square, kind stamp: without this the
+// page showed an empty Goshuin square beside a filled one (phone pass F3, 2026-12-01)
+internal fun sameKind(a: String, b: String, type: ItemType): Boolean =
+    a == b || (a == PhotoKind.PROOF && b == (if (type == ItemType.MANHOLE_CARD) PhotoKind.STAMP else PhotoKind.EKITAG)) ||
+        (type == ItemType.GOSHUIN && a == PhotoKind.GOSHUIN && b == PhotoKind.STAMP)
 
 // Three to a row on a phone (3 x 96 + 2 x 10 + 2 x 16 = 340 dp, inside a 360 dp screen)
 /** The photo square's side: fitted to the screen so a row of up to four squares fits on one line (owner, 2026-11-08). */
@@ -134,7 +150,9 @@ fun ItemPhotos(
         FullscreenPhoto(u, onClose = { fullscreen = null }, onEdit = p?.let { ph -> { cropping = ph } })
     }
     cropping?.let { p ->
-        if (edit != null) PhotoEditScreen(p, onCancel = { cropping = null }, onSave = { e, done ->
+        // Filter (#295) only where the app cleans a stamp on the way in: never a card or a goshuin page
+        val cleanable = io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp(type, p.role)
+        if (edit != null) PhotoEditScreen(p, cleanable = cleanable, onCancel = { cropping = null }, onSave = { e, done ->
             edit(p.id, e) { ok ->
                 done(ok)
                 // The saved copy has a new address, so the full-screen view of the old one closes; the photo's dialog shows the new one
@@ -149,9 +167,7 @@ fun ItemPhotos(
     val sorted = photos.sortedBy { it.createdAt }
     val kinds = photoKinds(type).filter { k -> k != PhotoKind.EKITAG || hasEkitag || sorted.any { sameKind(it.role, k, type) } }
     // One square per kind (the first photo of that kind, or empty), then the rest of the photos, then "Other"
-    val slots: List<Pair<String, Photo?>> = kinds.map { k -> k to sorted.firstOrNull { sameKind(it.role, k, type) } }
-    val shown = slots.mapNotNull { it.second }.map { it.id }.toSet()
-    val extra = sorted.filter { it.id !in shown }
+    val (slots, extra) = photoSlots(type, photos, kinds)
 
     // A grid that wraps to the screen, not a sideways strip: every kind is visible without scrolling
     // (map-app study, 2026-11-07: the strip cut off "Other photo")
@@ -194,7 +210,7 @@ fun ItemPhotos(
     editing?.let { e ->
         // As the photo is now: an edit gives it a new address (#208)
         val p = photos.firstOrNull { it.id == e.id } ?: e
-        var kind by remember(p.id) { mutableStateOf(if (p.role in kinds || isOther(p.role)) (if (isOther(p.role)) PhotoKind.OTHER else p.role) else kinds.firstOrNull { sameKind(p.role, it, type) } ?: PhotoKind.OTHER) }
+        var kind by remember(p.id) { mutableStateOf(if (p.role in kinds || isOther(p.role)) (if (isOther(p.role)) PhotoKind.OTHER else p.role) else kinds.firstOrNull { sameKind(p.role, it, type) } ?: p.role) }
         // An Other photo can carry its own name ("Gundam collaboration"; owner, 2026-11-09), kept in photo.role
         var otherName by remember(p.id) { mutableStateOf(p.role.takeIf { it.startsWith(OTHER_PREFIX) }?.removePrefix(OTHER_PREFIX).orEmpty()) }
         var confirmRemove by remember(p.id) { mutableStateOf(false) }
@@ -326,7 +342,7 @@ fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPi
                         }
                     }
                 },
-                modifier = Modifier.clickable { onDismiss(); onPick(k) }.padding(horizontal = 8.dp),
+                modifier = Modifier.tapShape { onDismiss(); onPick(k) }.padding(horizontal = 8.dp),
                 colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         }
@@ -338,7 +354,7 @@ fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPi
 private fun PhotoSquare(p: Photo, label: String, onClick: () -> Unit) {
     val SLOT = LocalSlot.current
     Column(
-        Modifier.width(SLOT).clickable(onClick = onClick).spoken(stringResource(R.string.a11y_photo_kind, label)),
+        Modifier.width(SLOT).tapShape(onClick = onClick).spoken(stringResource(R.string.a11y_photo_kind, label)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PhotoThumb(p.contentUri, SLOT, fallback = { MissingPhoto(SLOT) })
@@ -353,7 +369,7 @@ private fun EmptySquare(label: String, onClick: () -> Unit) {
     val SLOT = LocalSlot.current
     val add = stringResource(R.string.photo_add_kind, label)
     Column(
-        Modifier.width(SLOT).clickable(onClick = onClick).spoken(add),
+        Modifier.width(SLOT).tapShape(onClick = onClick).spoken(add),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(SLOT), contentAlignment = Alignment.Center) {

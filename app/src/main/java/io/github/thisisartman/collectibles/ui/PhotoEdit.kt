@@ -7,6 +7,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +22,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.CropSquare
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -29,6 +36,7 @@ import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -36,6 +44,8 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +67,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -68,14 +79,18 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.thisisartman.collectibles.R
 import io.github.thisisartman.collectibles.data.Photo
 import io.github.thisisartman.collectibles.data.PhotoKind
+import io.github.thisisartman.collectibles.photo.CardTrim
 import io.github.thisisartman.collectibles.photo.CoverCrop
+import io.github.thisisartman.collectibles.photo.EditFilter
 import io.github.thisisartman.collectibles.photo.EditGeometry
 import io.github.thisisartman.collectibles.photo.EditOriginal
+import io.github.thisisartman.collectibles.photo.EditQuad
 import io.github.thisisartman.collectibles.photo.EditRect
 import io.github.thisisartman.collectibles.photo.Handle
 import io.github.thisisartman.collectibles.photo.PhotoEdit
 import io.github.thisisartman.collectibles.photo.PhotoStore
 import io.github.thisisartman.collectibles.photo.StampCrop
+import io.github.thisisartman.collectibles.photo.StampFind
 import io.github.thisisartman.collectibles.photo.StampShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -86,8 +101,17 @@ import kotlin.math.roundToInt
 /** The preview's long side: enough to place a crop by finger, small enough for memory. Save cuts from the full picture. */
 private const val PREVIEW_PX = 1600
 
-/** The edit frame: a circle or a square fixed in the middle with the photo moving under it, or a free box. */
+/**
+ * The edit frame: a circle or a square fixed in the middle with the photo moving under it, or Free, four corners
+ * with sides between them (#294; Corners merged into Free, owner 2026-12-01).
+ */
 private enum class Frame { CIRCLE, SQUARE, FREE }
+
+/** A frame in saved state by name, so a name no longer known (the old CORNERS) comes back as Free. */
+private val FRAME_SAVER = androidx.compose.runtime.saveable.Saver<Frame, String>(
+    save = { it.name },
+    restore = { name -> Frame.entries.firstOrNull { it.name == name } ?: Frame.FREE },
+)
 
 /**
  * Circle and Square: the frame fixed in the middle, the turned and straightened picture under it placed so [crop]
@@ -154,34 +178,54 @@ private fun frameSide(w: Float, h: Float) = min(w, h) * 0.86f
 
 /**
  * Edit a photo (#208; owner, 2026-11-28: "some cards are not properly cropped"): a crop box with corners and edges
- * to drag, rotate a quarter turn, straighten up to 15 degrees, Reset. Three frames (owner, 2026-11-28): Free (the
- * box), and Circle and Square, where the frame stays fixed in the middle and the photo moves under it: drag to
- * move, pinch to zoom, never past the photo's edge; a screen reader gets move and zoom actions. A photo the app cut
- * as a circle or a square (a cover, a stamp, a goshuin page) opens in that frame, placed where the cut was. It starts
- * from the kept original when there is one; Reset goes back to that whole original. Without one it edits the photo
+ * to drag, rotate a quarter turn, straighten up to 15 degrees, Reset. Three frames (owner, 2026-11-28, 11-30 and
+ * 12-01): Circle and Square, where the frame stays fixed in the middle and the photo moves under it: drag to move,
+ * pinch to zoom, never past the photo's edge; a screen reader gets move and zoom actions; and Free (#294, Corners
+ * merged in), four corners each dragged on its own, a side dragged moving its two corners together, the inside
+ * moving the whole frame. While the corners make an upright rectangle Free saves a plain crop and can be
+ * straightened; once a corner is moved off it, Straighten is off and Save warps the shape to a rectangle
+ * ([EditQuad.asRect]). Free starts on the card the app found in a kept original ([CardTrim.corners]), else the whole
+ * photo. A photo the app cut as a circle or a square (a cover, a stamp, a goshuin page) opens in that frame, placed
+ * where the cut was. It starts from the kept original when there is one; Reset goes back to that original in Free,
+ * on the corners it opens on. Without one it edits the photo
  * as it is, and saving keeps that as the original ([EditOriginal]), so the next edit can widen or reset. Only a photo
- * the app cut before originals were kept says its full photo is gone. The straighten slider, Cancel and Save stay
- * at the bottom. [onSave] reports whether the edit was written.
+ * the app cut before originals were kept says its full photo is gone. A stamp the app cleans ([cleanable]) has a
+ * Filter switch (#295), shown live. On a phone the straighten slider, Cancel and Save stay at the bottom; on a
+ * tablet (#151, option C) the frames sit on the bottom-left island, Filter, Rotate, Reset and Save on the
+ * bottom-right one, Straighten between them, and Close with the title at the top left. [onSave] reports whether the
+ * edit was written.
  */
 @Composable
-fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boolean) -> Unit) -> Unit) {
+fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Unit, onSave: (PhotoEdit, (Boolean) -> Unit) -> Unit) {
     // The edit is kept when the phone turns, and Back or Cancel with a change asks first (ergonomics review, finding 5)
     var turns by rememberSaveable(photo.id) { mutableStateOf(0) }
     var degrees by rememberSaveable(photo.id) { mutableStateOf(0f) }
     var crop by rememberSaveable(photo.id, stateSaver = RECT_SAVER) { mutableStateOf(EditRect(0f, 0f, 1f, 1f)) }
-    var frame by rememberSaveable(photo.id) { mutableStateOf(Frame.FREE) }
+    var frame by rememberSaveable(photo.id, stateSaver = FRAME_SAVER) { mutableStateOf(Frame.FREE) }
+    // Free (#294): the four corners in the turned picture's frame; empty until the photo is read
+    var quad by rememberSaveable(photo.id, stateSaver = QUAD_SAVER) { mutableStateOf(FloatArray(0)) }
+    // Filter (#295): the stamp cleaned, as on the way in
+    var filter by rememberSaveable(photo.id) { mutableStateOf(false) }
     // How it opened, to tell whether anything changed; set once, not again after the phone turns
     var startCrop by rememberSaveable(photo.id, stateSaver = RECT_SAVER) { mutableStateOf(EditRect(0f, 0f, 1f, 1f)) }
-    var startFrame by rememberSaveable(photo.id) { mutableStateOf(Frame.FREE) }
+    var startFrame by rememberSaveable(photo.id, stateSaver = FRAME_SAVER) { mutableStateOf(Frame.FREE) }
+    var startQuad by rememberSaveable(photo.id, stateSaver = QUAD_SAVER) { mutableStateOf(FloatArray(0)) }
+    var startFilter by rememberSaveable(photo.id) { mutableStateOf(false) }
     var started by rememberSaveable(photo.id) { mutableStateOf(false) }
     var loaded by remember(photo.id) { mutableStateOf(false) }
-    val changed = loaded && started && (turns != 0 || degrees != 0f || crop != startCrop || frame != startFrame)
+    val changed = loaded && started && (turns != 0 || degrees != 0f || crop != startCrop || frame != startFrame ||
+        (frame == Frame.FREE && !quad.contentEquals(startQuad)) || filter != startFilter)
     var askDiscard by remember { mutableStateOf(false) }
     val leave: () -> Unit = { if (changed) { askDiscard = true } else onCancel() }
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onCancel() }, onKeep = { askDiscard = false })
         val context = LocalContext.current
+        val wide = rememberWideLayout()
         var bmp by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
+        // The corners the app found (or the whole photo), unturned: where Free starts and resets to
+        var autoQuad by remember(photo.id) { mutableStateOf<FloatArray?>(null) }
+        // The preview cleaned, for Filter; made when first needed
+        var cleanBmp by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
         var fromOriginal by remember(photo.id) { mutableStateOf(false) }
         var saving by remember(photo.id) { mutableStateOf(false) }
         var failed by remember(photo.id) { mutableStateOf(false) }
@@ -221,13 +265,26 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
                         }
                     }
                 }
+                // Free starts from the card the app finds in a kept original (where it cut the card from), else the
+                // whole photo (#294): a photo never cut opens as itself, so Save without a touch never warps it
+                val found = b?.let { bm ->
+                    val w = bm.width.toFloat(); val h = bm.height.toFloat()
+                    (if (orig != null) runCatching { CardTrim.corners(bm).first }.getOrNull() else null)
+                        ?.let { EditQuad.clamp(it, w, h) }?.takeIf { EditQuad.isConvex(it) }
+                        ?: EditQuad.whole(w, h)
+                }
+                // Filter: as last saved, else on where the app cut (and so cleaned) the stamp (#295)
+                val filterOn = EditFilter.startsOn(cleanable, photo.cleaned, orig != null && (wasCircle || wasSquare))
                 withContext(Dispatchers.Main) {
                     bmp = b
+                    autoQuad = found
                     fromOriginal = orig != null
                     if (!started) {
                         frame = openFrame
                         start?.let { crop = it }
-                        startCrop = crop; startFrame = frame; started = true
+                        found?.let { quad = it }
+                        filter = filterOn
+                        startCrop = crop; startFrame = frame; startQuad = quad; startFilter = filter; started = true
                     }
                     loaded = true
                 }
@@ -235,85 +292,230 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
         }
 
         val b = bmp
+        // The live Filter preview: the whole preview cleaned once, off the main thread
+        LaunchedEffect(b, filter, cleanable) {
+            if (b == null || !filter || cleanBmp != null) return@LaunchedEffect
+            cleanBmp = withContext(Dispatchers.Default) {
+                runCatching {
+                    val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+                    Bitmap.createBitmap(StampFind.clean(px, b.width, b.height), b.width, b.height, Bitmap.Config.ARGB_8888)
+                }.getOrNull()
+            }
+        }
+        val shownBmp = if (filter) cleanBmp ?: b else b
         val (fw, fh) = if (b != null) EditGeometry.turnedSize(b.width.toFloat(), b.height.toFloat(), turns) else (1f to 1f)
         val minSide = max(32f, min(fw, fh) * 0.05f)
         val bounds = EditGeometry.allowed(fw, fh, degrees)
-        val shaped = frame != Frame.FREE
+        // A fixed frame (Circle or Square); Free has its own corners and sides
+        val shaped = frame == Frame.CIRCLE || frame == Frame.SQUARE
         val circle = frame == Frame.CIRCLE
+        val free = frame == Frame.FREE && quad.size == EditQuad.SIZE
+        // Free with its corners moved off an upright rectangle: Save warps it, and the shape straightens the photo itself
+        val warped = free && EditQuad.asRect(quad) == null
+        val enabled = b != null && !saving
 
         fun reset() {
             val s = b ?: return
-            turns = 0; degrees = 0f; frame = Frame.FREE
+            turns = 0; degrees = 0f
             crop = EditRect.of(s.width.toFloat(), s.height.toFloat())
+            // Back to Free on the corners it opens on: the card the app found, or the whole photo
+            quad = autoQuad ?: EditQuad.whole(s.width.toFloat(), s.height.toFloat())
+            frame = Frame.FREE
         }
 
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
-            Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().padding(16.dp).clipToBounds(), contentAlignment = Alignment.Center) {
-                when {
-                    b != null && shaped -> FixedFrameCanvas(
-                        b, turns, degrees, crop, circle,
-                        onPanZoom = { dx, dy, zoom -> crop = EditGeometry.panZoom(crop, dx, dy, zoom, bounds, minSide) },
-                        onNudge = { n -> crop = EditGeometry.nudge(crop, n, bounds, minSide) },
-                    )
-                    b != null -> CropCanvas(b, turns, degrees, crop, false) { handle, dx, dy ->
-                        crop = EditGeometry.drag(crop, handle, dx, dy, bounds, minSide, false)
+        fun rotate() {
+            val s = b ?: return
+            val turned = EditGeometry.turnRect(crop, fw, fh)
+            if (quad.size == EditQuad.SIZE) quad = EditQuad.turn(quad, fw, fh)
+            turns = (turns + 1) % 4
+            val (nw, nh) = EditGeometry.turnedSize(s.width.toFloat(), s.height.toFloat(), turns)
+            crop = EditGeometry.fitAfterStraighten(turned, nw, nh, degrees, minSide)
+            if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(nw, nh, degrees), minSide)
+            // A straightened rectangle stays inside the straightened picture (a warped shape has no straightening)
+            if (frame == Frame.FREE && degrees != 0f) EditQuad.asRect(quad)?.let {
+                quad = EditQuad.fromRect(EditGeometry.fitAfterStraighten(it, nw, nh, degrees, minSide))
+            }
+        }
+
+        fun pick(f: Frame) {
+            if (f == frame) return
+            if (f == Frame.FREE) {
+                // Free takes over the circle's or square's box, as a rectangle
+                quad = EditQuad.fromRect(crop)
+            } else {
+                // A circle or square takes the box around Free's corners
+                if (frame == Frame.FREE && quad.size == EditQuad.SIZE) crop = EditGeometry.clamp(EditQuad.bounds(quad), bounds, minSide)
+                crop = EditGeometry.toShape(crop, bounds, minSide)
+            }
+            frame = f
+        }
+
+        fun straighten(v: Float) {
+            // Steps of a tenth of a degree; the box shrinks only as much as the turned picture needs
+            degrees = (v * 10).roundToInt() / 10f
+            crop = EditGeometry.fitAfterStraighten(crop, fw, fh, degrees, minSide)
+            if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(fw, fh, degrees), minSide)
+            if (frame == Frame.FREE) EditQuad.asRect(quad)?.let {
+                quad = EditQuad.fromRect(EditGeometry.fitAfterStraighten(it, fw, fh, degrees, minSide))
+            }
+        }
+
+        fun dragFree(handle: Handle, dx: Float, dy: Float) {
+            val next = EditQuad.drag(quad, handle, dx, dy, fw, fh, EditGeometry.allowed(fw, fh, degrees), minSide)
+            // A corner moved off the rectangle makes a shape, which straightens the photo itself on Save (#294)
+            if (degrees != 0f && EditQuad.asRect(next) == null) degrees = 0f
+            quad = next
+        }
+
+        fun save() {
+            saving = true; failed = false
+            // Free: still an upright rectangle, a plain crop as before; any other shape, warped to a rectangle
+            val rect = if (free) EditQuad.asRect(quad) else null
+            val q = if (free && rect == null) EditQuad.toShares(quad, fw, fh) else null
+            val c = when {
+                shaped -> EditGeometry.square(crop)
+                rect != null -> rect
+                free -> EditQuad.bounds(quad)
+                else -> crop
+            }
+            val edit = PhotoEdit(
+                turns, if (q != null) 0f else degrees, EditGeometry.toShares(c, fw, fh), circle, fromOriginal,
+                quad = q, clean = if (cleanable || filter || photo.cleaned != null) filter else null,
+            )
+            onSave(edit) { ok ->
+                saving = false
+                if (ok) onCancel() else failed = true
+            }
+        }
+
+        val picture: @Composable () -> Unit = {
+            when {
+                shownBmp != null && shaped -> FixedFrameCanvas(
+                    shownBmp, turns, degrees, crop, circle,
+                    onPanZoom = { dx, dy, zoom -> crop = EditGeometry.panZoom(crop, dx, dy, zoom, bounds, minSide) },
+                    onNudge = { n -> crop = EditGeometry.nudge(crop, n, bounds, minSide) },
+                )
+                shownBmp != null && free -> FreeCanvas(shownBmp, turns, degrees, quad) { handle, dx, dy -> dragFree(handle, dx, dy) }
+                loaded && b != null -> CircularProgressIndicator(color = Color.White)
+                loaded -> Text(stringResource(R.string.photo_edit_failed), color = Color.White)
+                else -> CircularProgressIndicator(color = Color.White)
+            }
+        }
+        val frames = listOf(
+            Triple(Frame.CIRCLE, Icons.Outlined.Circle, R.string.photo_edit_circle),
+            Triple(Frame.SQUARE, Icons.Outlined.CropSquare, R.string.photo_edit_square),
+            Triple(Frame.FREE, Icons.Outlined.CropFree, R.string.photo_edit_free),
+        )
+        val lost = loaded && b != null && EditOriginal.fullPhotoLost(fromOriginal, photo.role, photo.createdAt)
+
+        if (wide != null) {
+            // Tablets (#151, option C): the controller layout, landscape and upright
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                Box(
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                        .padding(start = CORNER_W + 16.dp, end = CORNER_W + 16.dp, top = 72.dp, bottom = 88.dp).clipToBounds(),
+                    contentAlignment = Alignment.Center,
+                ) { picture() }
+                Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 8.dp, top = 8.dp, end = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = leave, colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel))
+                        }
+                        Text(stringResource(R.string.photo_edit_title), color = Color.White, style = MaterialTheme.typography.titleLarge)
                     }
-                    loaded -> Text(stringResource(R.string.photo_edit_failed), color = Color.White)
-                    else -> CircularProgressIndicator(color = Color.White)
+                    if (lost) Text(
+                        stringResource(R.string.photo_edit_no_original), color = Color.LightGray, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 12.dp).widthIn(max = 420.dp),
+                    )
+                    if (failed) Text(
+                        stringResource(R.string.photo_edit_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
                 }
+                EditIsland(Modifier.align(Alignment.BottomStart)) {
+                    for ((f, icon, label) in frames) IslandToggle(icon, stringResource(label), frame == f, enabled) { pick(f) }
+                }
+                EditIsland(Modifier.align(Alignment.BottomEnd)) {
+                    run {
+                        val name = stringResource(R.string.photo_edit_filter)
+                        Switch(checked = filter, onCheckedChange = { filter = it }, enabled = enabled, modifier = Modifier.semantics { contentDescription = name })
+                        Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {})
+                    }
+                    IslandButton(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.photo_edit_rotate), enabled) { rotate() }
+                    IslandButton(Icons.Outlined.RestartAlt, stringResource(R.string.photo_edit_reset), enabled) { reset() }
+                    Button(
+                        onClick = { save() }, enabled = enabled,
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text(stringResource(R.string.photo_edit_save), maxLines = 1)
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(start = CORNER_W + 16.dp, end = CORNER_W + 16.dp, bottom = 20.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Straighten, contentDescription = stringResource(R.string.photo_edit_straighten), tint = Color.White)
+                    Spacer(Modifier.width(12.dp))
+                    Slider(
+                        value = degrees, onValueChange = { straighten(it) },
+                        valueRange = -EditGeometry.MAX_DEGREES..EditGeometry.MAX_DEGREES,
+                        enabled = enabled && !warped,
+                        colors = SliderDefaults.colors(inactiveTrackColor = Color.DarkGray),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("%+.1f°".format(degrees), color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp).padding(start = 8.dp))
+                }
+            }
+        } else Column(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(Modifier.weight(1f).fillMaxWidth().statusBarsPadding().padding(16.dp).clipToBounds(), contentAlignment = Alignment.Center) {
+                picture()
             }
             // Tools under the picture: icons, each named for a screen reader and a long press
             val toolColors = IconButtonDefaults.iconButtonColors(contentColor = Color.White, disabledContentColor = Color.Gray)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {
-                    if (b == null) return@IconButton
-                    val turned = EditGeometry.turnRect(crop, fw, fh)
-                    turns = (turns + 1) % 4
-                    val (nw, nh) = EditGeometry.turnedSize(b.width.toFloat(), b.height.toFloat(), turns)
-                    crop = EditGeometry.fitAfterStraighten(turned, nw, nh, degrees, minSide)
-                    if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(nw, nh, degrees), minSide)
-                }, enabled = b != null && !saving, colors = toolColors) {
+                IconButton(onClick = { rotate() }, enabled = enabled, colors = toolColors) {
                     Icon(Icons.Outlined.Rotate90DegreesCw, contentDescription = stringResource(R.string.photo_edit_rotate))
                 }
                 // The frame: Circle, Square or Free; one is always on
                 val frameColors = IconButtonDefaults.iconToggleButtonColors(contentColor = Color.Gray, checkedContentColor = MaterialTheme.colorScheme.primary)
-                for ((f, icon, label) in listOf(
-                    Triple(Frame.CIRCLE, Icons.Outlined.Circle, R.string.photo_edit_circle),
-                    Triple(Frame.SQUARE, Icons.Outlined.CropSquare, R.string.photo_edit_square),
-                    Triple(Frame.FREE, Icons.Outlined.CropFree, R.string.photo_edit_free),
-                )) IconToggleButton(
+                for ((f, icon, label) in frames) IconToggleButton(
                     checked = frame == f,
-                    onCheckedChange = {
-                        frame = f
-                        if (f != Frame.FREE) crop = EditGeometry.toShape(crop, bounds, minSide)
-                    },
-                    enabled = b != null && !saving,
+                    onCheckedChange = { pick(f) },
+                    enabled = enabled,
                     colors = frameColors,
                 ) { Icon(icon, contentDescription = stringResource(label)) }
-                IconButton(onClick = { reset() }, enabled = b != null && !saving, colors = toolColors) {
+                IconButton(onClick = { reset() }, enabled = enabled, colors = toolColors) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.photo_edit_reset))
                 }
             }
-            // Straighten, for every photo (owner, 2026-11-28: it was missing for photos with no original)
+            // Straighten, for every photo (owner, 2026-11-28: it was missing for photos with no original); off while Free's corners are off a rectangle, since that shape straightens itself
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Straighten, contentDescription = stringResource(R.string.photo_edit_straighten), tint = Color.White)
                 Spacer(Modifier.width(12.dp))
                 Slider(
                     value = degrees,
-                    onValueChange = { v ->
-                        // Steps of a tenth of a degree; the box shrinks only as much as the turned picture needs
-                        degrees = (v * 10).roundToInt() / 10f
-                        crop = EditGeometry.fitAfterStraighten(crop, fw, fh, degrees, minSide)
-                        if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(fw, fh, degrees), minSide)
-                    },
+                    onValueChange = { straighten(it) },
                     valueRange = -EditGeometry.MAX_DEGREES..EditGeometry.MAX_DEGREES,
-                    enabled = b != null && !saving,
+                    enabled = enabled && !warped,
                     colors = SliderDefaults.colors(inactiveTrackColor = Color.DarkGray),
                     modifier = Modifier.weight(1f),
                 )
                 Text("%+.1f°".format(degrees), color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp).padding(start = 8.dp))
             }
-            if (loaded && b != null && EditOriginal.fullPhotoLost(fromOriginal, photo.role, photo.createdAt)) Text(
+            // Filter (#295): on every photo (owner, 2026-12-01: "option available for all"). It starts on only for a stamp
+            // the app cleaned on the way in ([cleanable]) or a photo saved with it on
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = filter, enabled = enabled, role = Role.Switch) { filter = it }
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.photo_edit_filter), color = Color.White, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = filter, onCheckedChange = null, enabled = enabled)
+            }
+            if (lost) Text(
                 stringResource(R.string.photo_edit_no_original), color = Color.LightGray, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -328,15 +530,8 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
             ) {
                 TextButton(onClick = leave, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
                 Button(
-                    onClick = {
-                        saving = true; failed = false
-                        val c = if (shaped) EditGeometry.square(crop) else crop
-                        onSave(PhotoEdit(turns, degrees, EditGeometry.toShares(c, fw, fh), circle, fromOriginal)) { ok ->
-                            saving = false
-                            if (ok) onCancel() else failed = true
-                        }
-                    },
-                    enabled = b != null && !saving,
+                    onClick = { save() },
+                    enabled = enabled,
                     modifier = Modifier.weight(1f),
                 ) {
                     if (saving) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -347,25 +542,62 @@ fun PhotoEditScreen(photo: Photo, onCancel: () -> Unit, onSave: (PhotoEdit, (Boo
     }
 }
 
+/** A tablet editor's corner island (#151, option C): its controls in a column on a dark rounded backing. */
+@Composable
+private fun EditIsland(modifier: Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier.navigationBarsPadding().padding(8.dp).width(CORNER_W - 16.dp), shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF242424), contentColor = Color.White, shadowElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    }
+}
+
+/** A frame on the tablet's left island: a toggle with its name under it. */
+@Composable
+private fun IslandToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconToggleButton(checked = on, onCheckedChange = { onClick() }, enabled = enabled, modifier = Modifier.size(48.dp)) { Icon(icon, contentDescription = label) }
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
+/** A tool on the tablet's right island: an icon button with its name under it. */
+@Composable
+private fun IslandButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        IconButton(onClick = onClick, enabled = enabled, colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White, disabledContentColor = Color.Gray)) {
+            Icon(icon, contentDescription = label)
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
+    }
+}
+
 /**
- * The picture turned and straightened, fitted to the space, with the crop box (or circle) over it: outside it
- * dimmed, its corners marked. A drag on a corner or edge moves that side, inside the box moves the box;
- * [onDrag] gets the move in the frame's pixels.
+ * Free (#294, Corners merged in 2026-12-01): the picture turned and straightened, fitted to the space, the four
+ * corners' shape over it, outside it dimmed, thirds across it, a round handle at each corner and a mark at each
+ * side's middle. A drag near a corner moves that corner alone, on a side moves that side, inside moves the whole
+ * shape ([onDrag] gets the part held and the move in the frame's pixels); while a corner is held, a magnifier above
+ * the finger shows it at 2.5 times.
  */
 @Composable
-private fun CropCanvas(bmp: Bitmap, turns: Int, degrees: Float, crop: EditRect, circle: Boolean, onDrag: (Handle, Float, Float) -> Unit) {
+private fun FreeCanvas(bmp: Bitmap, turns: Int, degrees: Float, quad: FloatArray, onDrag: (Handle, Float, Float) -> Unit) {
     val (fw, fh) = EditGeometry.turnedSize(bmp.width.toFloat(), bmp.height.toFloat(), turns)
     var held by remember { mutableStateOf<Handle?>(null) }
     val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG) }
+    // A corner's handle reaches 24 dp each way (a 48 dp target); a side, 24 dp either side of its line
     val slopPx = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
-    // Read inside the gesture, so a drag always sees the box as it is now
-    val latest = androidx.compose.runtime.rememberUpdatedState(crop)
+    // Read inside the gesture, so a drag always sees the shape as it is now
+    val latest = androidx.compose.runtime.rememberUpdatedState(quad)
+    val move = androidx.compose.runtime.rememberUpdatedState(onDrag)
+    val label = stringResource(R.string.photo_edit_corner_handle)
+    val accent = MaterialTheme.colorScheme.primary
     Canvas(
-        Modifier.fillMaxSize().pointerInput(bmp, turns, degrees) {
+        Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(bmp, turns) {
             detectDragGestures(
                 onDragStart = { at ->
                     val (s, ox, oy) = EditGeometry.fit(fw, fh, size.width.toFloat(), size.height.toFloat())
-                    held = EditGeometry.handleAt(latest.value, (at.x - ox) / s, (at.y - oy) / s, slopPx / s)
+                    held = EditQuad.handleAt(latest.value, (at.x - ox) / s, (at.y - oy) / s, slopPx / s, slopPx / s)
                 },
                 onDragEnd = { held = null },
                 onDragCancel = { held = null },
@@ -373,7 +605,7 @@ private fun CropCanvas(bmp: Bitmap, turns: Int, degrees: Float, crop: EditRect, 
                     val h = held ?: return@detectDragGestures
                     change.consume()
                     val s = EditGeometry.fit(fw, fh, size.width.toFloat(), size.height.toFloat()).first
-                    onDrag(h, amount.x / s, amount.y / s)
+                    move.value(h, amount.x / s, amount.y / s)
                 },
             )
         },
@@ -386,41 +618,73 @@ private fun CropCanvas(bmp: Bitmap, turns: Int, degrees: Float, crop: EditRect, 
             postTranslate(ox, oy)
         }
         drawIntoCanvas { it.nativeCanvas.drawBitmap(bmp, matrix, paint) }
-        val r = Rect(ox + crop.left * s, oy + crop.top * s, ox + crop.right * s, oy + crop.bottom * s)
+        val pts = List(4) { Offset(ox + quad[2 * it] * s, oy + quad[2 * it + 1] * s) }
+        val shape = Path().apply { moveTo(pts[0].x, pts[0].y); for (k in 1..3) lineTo(pts[k].x, pts[k].y); close() }
         val dim = Path().apply {
             fillType = PathFillType.EvenOdd
             addRect(Rect(Offset.Zero, size))
-            if (circle) addOval(r) else addRect(r)
+            addPath(shape)
         }
         drawPath(dim, Color.Black.copy(alpha = 0.6f))
         val line = 1.5.dp.toPx()
-        drawRect(Color.White, r.topLeft, r.size, style = Stroke(line))
-        if (circle) drawOval(Color.White, r.topLeft, r.size, style = Stroke(line))
-        // Thirds, as a guide for straightening
+        drawPath(shape, Color.White, style = Stroke(line))
+        // Thirds, as a guide for straightening: lines between points a third and two thirds along opposite sides
+        fun along(a: Offset, b: Offset, t: Float) = Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
         for (i in 1..2) {
-            val x = r.left + r.width * i / 3; val y = r.top + r.height * i / 3
-            drawLine(Color.White.copy(alpha = 0.35f), Offset(x, r.top), Offset(x, r.bottom), 1f)
-            drawLine(Color.White.copy(alpha = 0.35f), Offset(r.left, y), Offset(r.right, y), 1f)
+            val t = i / 3f
+            drawLine(Color.White.copy(alpha = 0.35f), along(pts[0], pts[1], t), along(pts[3], pts[2], t), 1f)
+            drawLine(Color.White.copy(alpha = 0.35f), along(pts[0], pts[3], t), along(pts[1], pts[2], t), 1f)
         }
-        // Corner marks: thick short lines a finger can find
-        val k = min(20.dp.toPx(), min(r.width, r.height) / 3)
+        // Side marks: a thick short line along each side's middle
         val w = 4.dp.toPx()
-        val corners = listOf(
-            Triple(r.topLeft, 1f, 1f), Triple(r.topRight, -1f, 1f), Triple(r.bottomLeft, 1f, -1f), Triple(r.bottomRight, -1f, -1f),
-        )
-        for ((p, sx, sy) in corners) {
-            drawLine(Color.White, p, Offset(p.x + sx * k, p.y), w)
-            drawLine(Color.White, p, Offset(p.x, p.y + sy * k), w)
+        for (e in 0 until 4) {
+            val a = pts[e]; val b = pts[(e + 1) % 4]
+            val len = kotlin.math.hypot(b.x - a.x, b.y - a.y)
+            if (len < 1f) continue
+            val half = min(16.dp.toPx(), len / 4)
+            val c = along(a, b, 0.5f)
+            val ux = (b.x - a.x) / len * half; val uy = (b.y - a.y) / len * half
+            drawLine(if (held == SIDES[e]) accent else Color.White, Offset(c.x - ux, c.y - uy), Offset(c.x + ux, c.y + uy), w)
         }
-        // Edge marks at each side's middle
-        val e = min(16.dp.toPx(), min(r.width, r.height) / 4)
-        drawLine(Color.White, Offset(r.center.x - e, r.top), Offset(r.center.x + e, r.top), w)
-        drawLine(Color.White, Offset(r.center.x - e, r.bottom), Offset(r.center.x + e, r.bottom), w)
-        drawLine(Color.White, Offset(r.left, r.center.y - e), Offset(r.left, r.center.y + e), w)
-        drawLine(Color.White, Offset(r.right, r.center.y - e), Offset(r.right, r.center.y + e), w)
-        if (held != null) drawRect(Color.White.copy(alpha = 0.08f), r.topLeft, Size(r.width, r.height))
+        if (held == Handle.MOVE) drawPath(shape, Color.White.copy(alpha = 0.08f))
+        val r = 10.dp.toPx()
+        val heldCorner = held?.let { EditQuad.cornerOf(it) }
+        pts.forEachIndexed { k, p ->
+            drawCircle(if (k == heldCorner) accent else Color.White, r, p)
+            drawCircle(Color.Black.copy(alpha = 0.5f), r, p, style = Stroke(1.dp.toPx()))
+        }
+        // The magnifier: above the finger, or below it near the top, kept on screen
+        heldCorner?.let { k ->
+            val p = pts[k]
+            val mr = 56.dp.toPx(); val zoom = 2.5f; val gap = 40.dp.toPx()
+            val cy = if (p.y - gap - 2 * mr >= 0f) p.y - gap - mr else p.y + gap + mr
+            val c = Offset(p.x.coerceIn(mr, max(mr, size.width - mr)), cy)
+            val lens = Path().apply { addOval(Rect(c, mr)) }
+            clipPath(lens) {
+                drawRect(Color.Black, Offset(c.x - mr, c.y - mr), Size(2 * mr, 2 * mr))
+                val zoomed = android.graphics.Matrix(matrix).apply { postScale(zoom, zoom, p.x, p.y); postTranslate(c.x - p.x, c.y - p.y) }
+                drawIntoCanvas { it.nativeCanvas.drawBitmap(bmp, zoomed, paint) }
+                // The two sides that meet at this corner, and a cross on it
+                fun at(o: Offset) = Offset(c.x + (o.x - p.x) * zoom, c.y + (o.y - p.y) * zoom)
+                drawLine(Color.White, c, at(pts[(k + 1) % 4]), line)
+                drawLine(Color.White, c, at(pts[(k + 3) % 4]), line)
+                val t = 8.dp.toPx()
+                drawLine(accent, Offset(c.x - t, c.y), Offset(c.x + t, c.y), line)
+                drawLine(accent, Offset(c.x, c.y - t), Offset(c.x, c.y + t), line)
+            }
+            drawCircle(Color.White, mr, c, style = Stroke(2.dp.toPx()))
+        }
     }
 }
+
+/** Free's sides in corner order: the side from corner k to the next is SIDES[k]. */
+private val SIDES = listOf(Handle.TOP, Handle.RIGHT, Handle.BOTTOM, Handle.LEFT)
+
+/** An edit's corners in saved state (#294). */
+private val QUAD_SAVER = androidx.compose.runtime.saveable.listSaver<FloatArray, Float>(
+    save = { it.toList() },
+    restore = { it.toFloatArray() },
+)
 
 /** An edit's crop in saved state. */
 private val RECT_SAVER = androidx.compose.runtime.saveable.listSaver<EditRect, Float>(

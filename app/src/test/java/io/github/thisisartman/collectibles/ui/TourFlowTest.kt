@@ -16,6 +16,16 @@ class TourFlowTest {
         )
     }
 
+    @Test fun `a tablet's tour ends on the One-handed mode switch in Appearance, a phone's has no such step`() {
+        val phone = TourFlow.stepsFor(tablet = false)
+        val tablet = TourFlow.stepsFor(tablet = true)
+        assertEquals(phone + TourStep.ONE_HANDED, tablet)
+        assertFalse(TourStep.ONE_HANDED in phone)
+        assertEquals(TourScreen.LOOK, tablet.last().screen)
+        assertEquals(8, phone.size)
+        assertEquals(9, tablet.size)
+    }
+
     @Test fun `next walks through and ends after the last step`() {
         var i = 0
         val seen = mutableListOf(TourFlow.steps[i])

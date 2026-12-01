@@ -80,10 +80,12 @@ fun CollectionCheckScreen(
     // "Already went?" on a trip (#46, owner item 9): only the route's things, saved as got on the trip's day
     only: Set<String>? = null,
     tripDay: Boolean = false,
+    /** On a tablet (#151): what shows behind the deck's sheet (the map). */
+    backdrop: @Composable () -> Unit = {},
 ) {
     // The plain Collection check is a deck now: category, prefecture, then swipe (owner, 2026-11-09). The trip's
     // "Already went" keeps the page of tiles below, since it is one route's things on one day.
-    if (only == null && !tripDay) { CollectionCheckFlow(vm, onBack); return }
+    if (only == null && !tripDay) { CollectionCheckFlow(vm, onBack, backdrop); return }
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val lines by vm.lines.collectAsStateWithLifecycle()
@@ -137,9 +139,7 @@ fun CollectionCheckScreen(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             // The first Collection check (#224)
             title = {
-                FirstTip(TipId.CHECK, listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.CheckBox, null, stringResource(R.string.tip_check))), enabled = !tripDay) {
-                    Text(stringResource(if (tripDay) R.string.trip_already_title else R.string.check_title))
-                }
+                Text(stringResource(if (tripDay) R.string.trip_already_title else R.string.check_title))
             },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
             actions = {
@@ -177,6 +177,8 @@ fun CollectionCheckScreen(
             stringResource(if (tripDay) R.string.trip_already_hint else R.string.check_hint),
             Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // The first Collection check (#224), pointing at the first tile (#315: it pointed at the title)
+        TipHost(TipId.CHECK, listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.CheckBox, null, stringResource(R.string.tip_check))), enabled = !tripDay)
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             val g = groups[page]
             Column(Modifier.fillMaxSize()) {
@@ -195,7 +197,8 @@ fun CollectionCheckScreen(
                     items(g.rows, key = { it.item.id }) { r ->
                         val on = r.item.id in ticked
                         Column(
-                            Modifier.clickable(enabled = !r.collected, role = Role.Checkbox) {
+                            Modifier.then(if (page == pager.currentPage && r === g.rows.first()) Modifier.tipAnchor(TipId.CHECK) else Modifier)
+                                .tapShape(enabled = !r.collected, role = Role.Checkbox) {
                                 ticked = if (on) ticked - r.item.id else ticked + r.item.id
                             }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

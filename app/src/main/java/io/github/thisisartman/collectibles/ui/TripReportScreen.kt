@@ -13,7 +13,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,7 +103,11 @@ private data class ReportLine(val name: String, val type: String, val time: Stri
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Unit) {
+fun TripReportScreen(
+    vm: MainViewModel, startDay: Long? = null, onBack: () -> Unit,
+    /** On a tablet (#151): what shows behind the report's sheet (the map). */
+    backdrop: @Composable () -> Unit = {},
+) {
     val ja = isJapanese()
     val context = LocalContext.current
     val times by vm.findTimes.collectAsStateWithLifecycle()
@@ -169,23 +179,24 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(spec) { image = spec?.let { s -> withContext(Dispatchers.Default) { render(context, s) } } }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = { Text(stringResource(R.string.trip_report)) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
-        )
-        if (days.isEmpty()) {
-            Text(stringResource(R.string.trip_report_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@Column
-        }
+    @Composable
+    fun None() = Text(stringResource(R.string.trip_report_none), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    @Composable
+    fun DayChips() {
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(days, key = { it.first }) { (d, n) ->
                 FilterChip(selected = d == chosen, onClick = { day = d }, label = { Text(stringResource(R.string.trip_report_day, shortDateText(d), pluralStringResource(R.plurals.timeline_count, n, n))) },
                     modifier = Modifier.heightIn(min = 48.dp))
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+    }
+
+    // The chosen day's report: the image preview, then Share CSV and Share image. [fill] gives the preview the rest of
+    // the height; without it an upright tablet's sheet is only as tall as the report
+    @Composable
+    fun ColumnScope.Report(fill: Boolean) {
+        Box(Modifier.weight(1f, fill = fill).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
             image?.let { bmp ->
                 Image(bmp.asImageBitmap(), contentDescription = spec?.let { it.title + ", " + it.countText },
                     // An outline, so the card reads as a card when its colour matches the page (light mode review)
@@ -225,6 +236,55 @@ fun TripReportScreen(vm: MainViewModel, startDay: Long? = null, onBack: () -> Un
             }
         }
     }
+
+    val wide = rememberWideLayout()
+    if (wide == null) Column(Modifier.fillMaxSize()) {
+        TopAppBar(
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+            title = { Text(stringResource(R.string.trip_report)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
+        )
+        if (days.isEmpty()) {
+            None()
+            return@Column
+        }
+        DayChips()
+        Report(fill = true)
+    }
+    // Tablets (#151, B): sideways the days on the left and the chosen day's report on the right; upright the day chips
+    // and then the report, in a sheet as tall as they need
+    else WidePanes(
+        wide, pageOpen = false, backdrop = backdrop,
+        list = {
+            WideSheetTitle(stringResource(R.string.trip_report), onBack = onBack)
+            when {
+                // Nothing yet: upright the note sits in the sheet; sideways it goes in the middle of the right pane, so half
+                // the sheet is not left blank (layout pass, 2026-12-01)
+                days.isEmpty() -> if (wide.singlePane) None()
+                wide.singlePane -> { DayChips(); Report(fill = false) }
+                else -> LazyColumn(Modifier.weight(1f)) {
+                    items(days, key = { it.first }) { (d, n) ->
+                        val selected = d == chosen
+                        Text(
+                            stringResource(R.string.trip_report_day, shortDateText(d), pluralStringResource(R.plurals.timeline_count, n, n)),
+                            Modifier.fillMaxWidth()
+                                // The day shown beside the list, highlighted as Settings' section is
+                                .tapShape()
+                                .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+                                .selectable(selected = selected, role = Role.Tab, onClick = { day = d })
+                                .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 16.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        },
+        page = {
+            if (days.isNotEmpty()) Report(fill = true)
+            else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) { None() }
+        },
+    )
 }
 
 private const val MAX_LINES = 10

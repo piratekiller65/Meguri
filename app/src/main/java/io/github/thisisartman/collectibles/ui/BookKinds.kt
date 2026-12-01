@@ -1,6 +1,5 @@
 package io.github.thisisartman.collectibles.ui
 
-import androidx.compose.material.icons.filled.Check
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -27,6 +26,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -42,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -160,21 +164,30 @@ fun ProgressRing(collected: Int, total: Int?, color: Color, size: Dp, modifier: 
     }
 }
 
-/** My book's tiles, three to a row; each opens its kind. */
+/**
+ * My book's tiles, three to a row; each opens its kind. On a tablet (#151) [onOpen] shows it beside My book or in the
+ * sheet instead of as a page, and the [selected] one is highlighted.
+ */
 @Composable
-fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController) {
+fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController, selected: String? = null, onOpen: ((String) -> Unit)? = null) {
     val ja = isJapanese()
-    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 16 dp at the sides, the same as "Your collections" above, so the tiles' edges line up with the text (#298)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
         kinds.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { k ->
+                    val isSelected = k.key == selected
+                    // My book's rings tip points at the first ring (#315)
+                    val first = k === kinds.first()
                     Surface(
-                        Modifier.weight(1f).clickable { nav.openKind(k.key) },
-                        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
+                        Modifier.weight(1f).tapShape { if (onOpen != null) onOpen(k.key) else nav.openKind(k.key) }
+                            .then(if (isSelected) Modifier.semantics { this.selected = true } else Modifier),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
                     ) {
                         Column(Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            ProgressRing(k.collected, k.total, kindColor(k), 56.dp)
+                            ProgressRing(k.collected, k.total, kindColor(k), 56.dp, if (first) Modifier.tipAnchor(TipId.BOOK) else Modifier)
                             Spacer(Modifier.height(6.dp))
                             Text(kindTitle(k), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(kindSub(k), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -207,7 +220,10 @@ private fun kindSub(k: BookKinds.Kind): String = when {
 /** One kind: its map, its collections as rings, its recent finds. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: () -> Unit) {
+fun KindScreen(
+    vm: MainViewModel, key: String, nav: NavHostController, onBack: (() -> Unit)?, inSheet: Boolean = false,
+    open: (BookPage) -> Unit = { nav.openBookPage(it) },
+) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val lines by vm.lines.collectAsStateWithLifecycle()
@@ -218,21 +234,25 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
     val groups = remember(rows, lineStations) { BookKinds.groups(key, rows, lineOf, vm::distanceTo) }
     val mine = remember(rows) { BookKinds.rowsOf(key, rows).filter { it.collected } }
     val pins = remember(mine) { mine.mapNotNull { it.toPin() } }
-    val recent = remember(mine) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20) }
+    // A Place shows its place's picture, as on Nearby and its page (#293)
+    val pictures = remember(rows) { Places.pictures(rows) }
+    val recent = remember(mine, pictures) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20).map { Places.asPlace(it, pictures) } }
     val color = kind?.let { kindColor(it) } ?: LocalTypeColors.current.of(ItemType.CUSTOM)
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
+    // In a tablet's sheet (#151): a compact title row, with a back arrow only upright (sideways My book is beside it)
+    Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
+        if (inSheet) WideSheetTitle(kind?.let { kindTitle(it) } ?: "", onBack)
+        else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             title = { Text(kind?.let { kindTitle(it) } ?: "") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.weight(1f, fill = !inSheet), contentPadding = PaddingValues(bottom = 16.dp)) {
             if (pins.isNotEmpty()) item(key = "map") {
                 Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(170.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     MeguriMap(
                         pins, null, Modifier.fillMaxSize(), interactive = false,
-                        onPinTap = { nav.openItem(it) }, onMapTap = { nav.openMap(MapSection.COLLECTED, kind = key) }, memoryKey = null, inCard = true,
+                        onPinTap = { open(BookPage.Item(it)) }, onMapTap = { nav.openMap(MapSection.COLLECTED, kind = key) }, memoryKey = null, inCard = true,
                     )
                 }
             }
@@ -242,8 +262,8 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { g ->
                                 Surface(
-                                    Modifier.weight(1f).clickable {
-                                        if (g.key.startsWith("l:")) nav.openLine(g.lineId.orEmpty()) else nav.openGroup(key, g.key)
+                                    Modifier.weight(1f).tapShape {
+                                        open(if (g.key.startsWith("l:")) BookPage.Line(g.lineId.orEmpty()) else BookPage.Group(key, g.key))
                                     },
                                     shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
                                 ) {
@@ -266,7 +286,7 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
                 SectionTitle(stringResource(R.string.profile_recent))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(recent, key = { it.item.id }) { r ->
-                        Column(Modifier.width(80.dp).clickable { nav.openItem(r.item.id) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.width(80.dp).tapShape { open(BookPage.Item(r.item.id)) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Mark(r, 52.dp)
                             Text(tileName(r.item.tileLabel(ja)), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
@@ -295,7 +315,10 @@ private fun groupTitle(
 /** The full list for one prefecture of a kind (or one of your own collections). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GroupScreen(vm: MainViewModel, kindKey: String, groupKey: String, nav: NavHostController, onBack: () -> Unit) {
+fun GroupScreen(
+    vm: MainViewModel, kindKey: String, groupKey: String, nav: NavHostController, onBack: (() -> Unit)?,
+    inSheet: Boolean = false, open: (BookPage) -> Unit = { nav.openBookPage(it) },
+) {
     val ja = isJapanese()
     val rows by vm.rows.collectAsStateWithLifecycle()
     val lines by vm.lines.collectAsStateWithLifecycle()
@@ -304,34 +327,26 @@ fun GroupScreen(vm: MainViewModel, kindKey: String, groupKey: String, nav: NavHo
     val lineOf = remember(lineStations) { val m = lineStations.groupBy({ it.itemId }, { it.lineId }); { id: String -> m[id].orEmpty().toSet() } }
     val kind = remember(rows, lineStations) { BookKinds.kinds(rows, lineOf).firstOrNull { it.key == kindKey } }
     val group = remember(rows, lineStations) { BookKinds.groups(kindKey, rows, lineOf).firstOrNull { it.key == groupKey } }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
+    val title = group?.let { groupTitle(it, kind, lines, ja, customTypes) + (kind?.takeIf { it.type != ItemType.CUSTOM }?.let { sep() + kindTitle(it) } ?: "") } ?: ""
+    Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
+        // In My book's tablet sheet (#301): the sheet's compact title row
+        if (inSheet) WideSheetTitle(title, onBack)
+        else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = {
-                Text(group?.let { groupTitle(it, kind, lines, ja, customTypes) + (kind?.takeIf { it.type != ItemType.CUSTOM }?.let { sep() + kindTitle(it) } ?: "") } ?: "",
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
-        // Owner, 2026-11-08 (S23): a grid like everywhere else, short names, and only two filters you switch on or off:
-        // collected and uncollected (both on, the default, is everything). No "All", no series
-        var showHave by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-        var showToGet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The last one on can't be switched off: both off would show nothing
-            androidx.compose.material3.FilterChip(selected = showHave, onClick = { if (!showHave || showToGet) showHave = !showHave },
-                label = { Text(stringResource(R.string.filter_have)) }, modifier = Modifier.heightIn(min = 48.dp),
-                leadingIcon = { if (showHave) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, contentDescription = null, Modifier.size(18.dp)) },)
-            androidx.compose.material3.FilterChip(selected = showToGet, onClick = { if (!showToGet || showHave) showToGet = !showToGet },
-                label = { Text(stringResource(R.string.filter_to_get)) }, modifier = Modifier.heightIn(min = 48.dp),
-                leadingIcon = { if (showToGet) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, contentDescription = null, Modifier.size(18.dp)) },)
-        }
+        // One choice of two, Collected or All, Collected first (owner, #301): this is My book, so what you have shows
+        // first and All adds what is still to get. Two filters that could both be on (2026-11-08) defeated the point
+        var collectedOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+        CollectedFilter(collectedOnly, { collectedOnly = it }, Modifier.padding(horizontal = 12.dp))
         val quickCollect = rememberQuickCollect(vm)
+        val pictures = remember(rows) { Places.pictures(rows) }
         val list = group?.rows.orEmpty()
-            .filter { r -> (r.collected && showHave) || (!r.collected && showToGet) }
+            .filter { r -> r.collected || !collectedOnly }
             .sortedWith(compareBy<ItemRow> { it.item.code ?: it.item.displayName(ja) })
         if (list.isEmpty() && group?.rows.orEmpty().isNotEmpty()) Text(
-            stringResource(if (showHave) R.string.filter_empty_have else R.string.filter_empty_to_get),
+            stringResource(R.string.filter_empty_have),
             Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -339,13 +354,31 @@ fun GroupScreen(vm: MainViewModel, kindKey: String, groupKey: String, nav: NavHo
             columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(88.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 24.dp),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = !inSheet),
         ) {
             items(list.size, key = { list[it].item.id }) { i ->
-                val r = list[i]
+                // A Place shows its place's picture, as on Nearby and its page (#293)
+                val r = Places.asPlace(list[i], pictures)
                 // Press and hold for Collect, as on Nearby (#227)
-                RoundTile(r, 64.dp, r.item.shortName(ja), if (r.noneHere) null else distanceText(vm.distanceTo(r)), onOpen = { nav.openItem(r.item.id) }, onCollect = quickCollect)
+                RoundTile(r, 64.dp, r.item.shortName(ja), if (r.noneHere) null else distanceText(vm.distanceTo(r)), onOpen = { open(BookPage.Item(r.item.id)) }, onCollect = quickCollect)
             }
+        }
+    }
+}
+
+/** Collected | All on a category's collection page (#301): one choice, Collected first and chosen at the start. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CollectedFilter(collectedOnly: Boolean, onPick: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val labels = listOf(R.string.filter_have, R.string.filter_all)
+    SingleChoiceSegmentedButtonRow(modifier) {
+        labels.forEachIndexed { i, label ->
+            SegmentedButton(
+                selected = collectedOnly == (i == 0),
+                onClick = { onPick(i == 0) },
+                shape = SegmentedButtonDefaults.itemShape(i, labels.size),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(label), maxLines = 1) }
         }
     }
 }

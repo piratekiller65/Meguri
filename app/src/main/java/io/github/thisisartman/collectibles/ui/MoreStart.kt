@@ -9,8 +9,14 @@ object MoreStart {
 
     fun regions() { next = REGIONS }
 
+    /** What's new's More (owner, 2026-12-01). */
+    fun changelog() { next = CHANGELOG }
+
     fun take(): String? = next.also { next = null }
 
     /** The same name as Settings' own Regions page. */
     const val REGIONS = "regions"
+
+    /** The same name as Settings' own Changelog page. */
+    const val CHANGELOG = "changelog"
 }

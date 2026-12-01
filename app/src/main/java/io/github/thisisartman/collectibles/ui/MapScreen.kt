@@ -110,7 +110,15 @@ fun MapScreen(vm: MainViewModel, nav: NavHostController, section: MapSection, ki
 
     var pinAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     Box(Modifier.fillMaxSize()) {
-        MeguriMap(
+        // A tablet shows these pins on the app's one map (#309) rather than a second map over it
+        if (onWideMap()) ShowOnWideMap(
+            MapSpec(
+                "map/${section.name}/${kind.orEmpty()}", pins, here.fix?.let { it.lat to it.lng },
+                onPinTap = { tick(); picked = it }, onMapTap = { picked = null },
+                anchor = row?.item?.lat?.let { lat -> row.item.lng?.let { lat to it } }, onAnchorScreen = { pinAt = it },
+                fitAllPins = section == MapSection.COLLECTED || section == MapSection.MINE,
+            ),
+        ) else MeguriMap(
             pins, here.fix?.let { it.lat to it.lng }, Modifier.fillMaxSize(),
             onPinTap = { tick(); picked = it }, onMapTap = { picked = null },
             anchor = row?.item?.lat?.let { lat -> row.item.lng?.let { lat to it } }, onAnchorScreen = { pinAt = it },
@@ -154,6 +162,8 @@ fun MapScreen(vm: MainViewModel, nav: NavHostController, section: MapSection, ki
 fun PinPopup(
     row: ItemRow, at: androidx.compose.ui.geometry.Offset?, vm: MainViewModel, nav: NavHostController,
     here: Pair<Double, Double>?, topLimit: androidx.compose.ui.unit.Dp, onCollected: () -> Unit,
+    // A tablet's Nearby opens the place in its sheet instead (#151)
+    onOpen: () -> Unit = { nav.openItem(row.item.id) },
 ) {
     val context = LocalContext.current
     val ja = isJapanese()
@@ -192,7 +202,7 @@ fun PinPopup(
         ) {
             Row(Modifier.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f, fill = false).heightIn(min = 48.dp).clickable { nav.openItem(row.item.id) },
+                    Modifier.weight(1f, fill = false).heightIn(min = 48.dp).tapShape { onOpen() },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ItemTypeIcon(row.item, PIN_ICON)

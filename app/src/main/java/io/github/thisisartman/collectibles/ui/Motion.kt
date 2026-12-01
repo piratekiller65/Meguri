@@ -39,6 +39,13 @@ object Motion {
     val pagePopEnter: EnterTransition = EnterTransition.None
     val pagePopExit: ExitTransition = slideOutHorizontally(tween(PAGE_MS, easing = FastOutSlowInEasing)) { it }
 
+    /**
+     * A change of page on a tablet (#309): the map and the sheet stay where they are, so only the sheet's content
+     * crossfades, quickly; nothing slides, as a slide would carry the content off the sheet that stays.
+     */
+    val sheetIn: EnterTransition = fadeIn(tween(STEP_MS - 60, delayMillis = 60))
+    val sheetOut: ExitTransition = fadeOut(tween(STEP_MS - 120))
+
     /** A step inside one screen (onboarding, Collection check): the old one fades, the new one rises a little into place. */
     fun <S> step(forward: Boolean = true): AnimatedContentTransitionScope<S>.() -> ContentTransform = {
         (fadeIn(tween(STEP_MS, delayMillis = 60, easing = LinearOutSlowInEasing)) +

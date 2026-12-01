@@ -141,7 +141,7 @@ fun OnboardingPicker(
                     Column(
                         Modifier.onGloballyPositioned { tiles[p.key] = it.boundsInParent() }
                             // Tapping a place puts the keyboard away, so its card and the grid show in full
-                            .clickable { tick(); focus.clearFocus(); keyboard?.hide(); open = if (open == p.key) null else p.key }
+                            .tapShape { tick(); focus.clearFocus(); keyboard?.hide(); open = if (open == p.key) null else p.key }
                             .padding(vertical = 6.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -228,7 +228,7 @@ private fun PlaceCard(place: PickerPlace, added: List<String>, ja: Boolean, modi
         Column(Modifier.padding(12.dp)) {
             Text(place.first.item.displayName(ja), style = MaterialTheme.typography.titleSmall, maxLines = 2)
             place.rows.forEach { r ->
-                Row(Modifier.fillMaxWidth().clickable { checked[r.item.id] = checked[r.item.id] != true }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().tapShape { checked[r.item.id] = checked[r.item.id] != true }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = checked[r.item.id] == true, onCheckedChange = { checked[r.item.id] = it })
                     ItemTypeIcon(r.item, 18.dp)
                     Spacer(Modifier.width(6.dp))

@@ -23,9 +23,15 @@ data class EditRect(val left: Float, val top: Float, val right: Float, val botto
 /**
  * What the photo edit screen (#208) asks for: [quarterTurns] clockwise turns, then straightened by [degrees]
  * (plus is clockwise), then cut to [crop] (shares of the turned picture), as a circle if [circle]. [fromOriginal]:
- * cut from the kept original, else from the photo as it is now.
+ * cut from the kept original, else from the photo as it is now. [quad] (#294, Corners): four corners as shares of
+ * the turned picture ([EditQuad]), warped to a rectangle in place of [crop] and [degrees]. [clean] (#295, Filter):
+ * true cleans the cut as a stamp is cleaned on the way in ([StampFind.clean]), false keeps it as taken; null when
+ * the editor didn't offer the switch (the photo's stored choice is left alone).
  */
-data class PhotoEdit(val quarterTurns: Int, val degrees: Float, val crop: EditRect, val circle: Boolean, val fromOriginal: Boolean)
+data class PhotoEdit(
+    val quarterTurns: Int, val degrees: Float, val crop: EditRect, val circle: Boolean, val fromOriginal: Boolean,
+    val quad: List<Float>? = null, val clean: Boolean? = null,
+)
 
 /**
  * Which picture an edit starts from, and when the edit screen says the full photo is gone (#208; owner's device
@@ -62,6 +68,16 @@ object EditOriginal {
      */
     fun fullPhotoLost(hasOriginal: Boolean, role: String, createdAt: Long): Boolean =
         !hasOriginal && role in CUT_KINDS && createdAt < ORIGINALS_SINCE
+}
+
+/**
+ * The edit screen's Filter (#295; owner, 2026-11-30), pure for tests. Every photo has the switch (owner, 2026-12-01:
+ * "option available for all"). It starts as last saved ([stored]); a photo never saved with it starts on only where
+ * the app cleans a stamp on the way in ([cleanable]: [io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp])
+ * and cut it to its stamp ([cutToStamp]). Cards and goshuin start off, so nothing changes until you turn it on.
+ */
+object EditFilter {
+    fun startsOn(cleanable: Boolean, stored: Boolean?, cutToStamp: Boolean): Boolean = stored ?: (cleanable && cutToStamp)
 }
 
 /** Which part of the crop box a finger holds. */

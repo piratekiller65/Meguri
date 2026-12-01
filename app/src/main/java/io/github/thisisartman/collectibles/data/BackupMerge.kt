@@ -58,7 +58,8 @@ data class MergeOps(
  *    An item that isn't here is added.
  *  - A find with the same id, or on the same day for the same item, is the same find: the larger quantity is kept and
  *    an empty cost or note is filled. Any other find is added.
- *  - A photo with the same id, or the same name and size on the same item, is already here. Any other is added.
+ *  - A photo with the same id, or the same name and size on the same item or on another thing at the same place
+ *    (#296), is already here. Any other is added.
  *  - Display picture, cover position, "No stamp here", notes and hours are filled where this phone has none. Where
  *    both have one and they differ, the item is a [MergeConflict] and the person picks which to keep. Notes and hours
  *    count only when they are yours (your own item, or an edited catalogue item), not two versions of the catalogue.
@@ -174,7 +175,9 @@ object BackupMerge {
         val matched = mutableListOf<Pair<Item, Item>>() // phone, backup
         for (b in backup.items) {
             val cat = b.customTypeId?.let { catMap[it] }
-            val p = if (b.catalogKey != null) byKey[b.catalogKey] else byOwn[ownKey(b.type, b.nameJa, cat)]
+            // Your own item by its id first (#262): renamed here since the backup, it is still the same item
+            val p = if (b.catalogKey != null) byKey[b.catalogKey]
+            else phoneById[b.id]?.takeIf { it.catalogKey == null && it.type == b.type } ?: byOwn[ownKey(b.type, b.nameJa, cat)]
             if (p != null) { itemMap[b.id] = p.id; matched += p to b; continue }
             val id = if (b.id in itemIds) newId() else b.id
             itemIds += id
@@ -190,18 +193,19 @@ object BackupMerge {
         val findMap = HashMap<String, String>()
         val findUpdates = LinkedHashMap<String, Acquisition>()
         val newFinds = mutableListOf<Acquisition>()
-        val newFindsByItem = HashMap<String, MutableList<Acquisition>>()
         // An item that is "No stamp here" on this phone with no find of its own: the backup's finds wait on a pick
         val noneHereItems = phone.items.filter { it.noneHereAt != null && phoneFindsByItem[it.id].isNullOrEmpty() }.map { it.id }.toSet()
         val heldFinds = HashMap<String, MutableList<Acquisition>>()
+        // A find here stands for one backup find only (#263, review D2): the one with its id, else one on its day. The
+        // same-day rule is for the same find on two phones; two finds of one day in the backup stay two
+        val claimed = backup.finds.mapNotNull { f -> phoneFindIds[f.id]?.takeIf { it.itemId == itemMap[f.itemId] }?.id }.toMutableSet()
         for (f in backup.finds) {
             val itemId = itemMap[f.itemId] ?: continue
             val same = phoneFindIds[f.id]?.takeIf { it.itemId == itemId }
-                ?: phoneFindsByItem[itemId]?.firstOrNull { day(it) == day(f) }
-                ?: newFindsByItem[itemId]?.firstOrNull { day(it) == day(f) }
+                ?: phoneFindsByItem[itemId]?.firstOrNull { it.id !in claimed && day(it) == day(f) }?.also { claimed += it.id }
             if (same != null) {
                 findMap[f.id] = same.id
-                val cur = findUpdates[same.id] ?: newFinds.firstOrNull { it.id == same.id } ?: same
+                val cur = findUpdates[same.id] ?: same
                 val filled = cur.copy(
                     quantity = maxOf(cur.quantity, f.quantity),
                     costYen = cur.costYen ?: f.costYen,
@@ -210,15 +214,13 @@ object BackupMerge {
                     lng = if (cur.lat == null) f.lng else cur.lng,
                     accuracyM = if (cur.lat == null) f.accuracyM else cur.accuracyM,
                 )
-                if (same.id in phoneFindIds) { if (filled != phoneFindIds[same.id]) findUpdates[same.id] = filled }
-                else { val i = newFinds.indexOfFirst { it.id == same.id }; newFinds[i] = filled; newFindsByItem[itemId]!!.replaceAll { if (it.id == same.id) filled else it } }
+                if (filled != phoneFindIds[same.id]) findUpdates[same.id] = filled
                 continue
             }
             val id = if (f.id in phoneFindIds) newId() else f.id
             val row = f.copy(id = id, itemId = itemId, beforeApp = false)
             findMap[f.id] = id
             newFinds += row
-            newFindsByItem.getOrPut(itemId) { mutableListOf() } += row
         }
         // Finds held back: on an item this phone marked "No stamp here"
         val held = newFinds.filter { it.itemId in noneHereItems }
@@ -234,15 +236,18 @@ object BackupMerge {
         val newPhotos = mutableListOf<Photo>()
         val heldPhotos = HashMap<String, MutableList<Photo>>()
         val addedByItem = HashMap<String, MutableList<Photo>>()
+        // Each thing's place mates, as Nearby groups them, over this phone's things and the backup's new ones
+        val mates = io.github.thisisartman.collectibles.ui.Places.mates((phone.items + newItemsFixed).map { ItemRow(it, 0, null, null) })
         var already = 0
         for (p in backup.photos) {
             val findId = findMap[p.acquisitionId] ?: continue
             val itemId = findItem[findId] ?: continue
             if (p.id in phonePhotoIds) { photoMap[p.id] = p.id; already++; continue }
-            val sameFile = (phonePhotosByItem[itemId].orEmpty() + addedByItem[itemId].orEmpty()).firstOrNull {
-                p.displayName != null && p.sizeBytes != null && it.displayName == p.displayName && it.sizeBytes == p.sizeBytes
-            }
+            fun onItem(id: String) = phonePhotosByItem[id].orEmpty() + addedByItem[id].orEmpty()
+            val sameFile = onItem(itemId).firstOrNull { SamePhoto.same(p.displayName, p.sizeBytes, it) }
             if (sameFile != null) { photoMap[p.id] = sameFile.id; already++; continue }
+            // On another thing at the same place (#296): already here too, and not this item's photo, so never its cover
+            if ((mates[itemId] ?: listOf(itemId)).any { it != itemId && SamePhoto.isIn(p.displayName, p.sizeBytes, onItem(it)) }) { already++; continue }
             val row = p.copy(acquisitionId = findId, missing = false)
             photoMap[p.id] = p.id
             addedByItem.getOrPut(itemId) { mutableListOf() } += row

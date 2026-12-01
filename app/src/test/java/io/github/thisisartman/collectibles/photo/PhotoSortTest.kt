@@ -121,6 +121,14 @@ class PhotoSortTest {
         assertEquals(Decision(PhotoKind.PLACE, Crop.NONE), PhotoSort.decide(ItemType.ROADSIDE_STATION, PhotoKind.PLACE, Facts(stamp = true)))
     }
 
+    @Test fun yourOwnPlacesPhotoIsNeverSortedAsAStampByWhatIsOnIt() {
+        // #296: a Place has no Stamp square any more; its stamp is a thing of its own at the place
+        assertFalse(PhotoSort.checksStamp(ItemType.PLACE, null))
+        assertEquals(Decision(PhotoKind.OTHER, Crop.NONE), PhotoSort.decide(ItemType.PLACE, null, Facts(stamp = true)))
+        // The stamp types beside it still are
+        assertEquals(Decision(PhotoKind.STAMP, Crop.STAMP), PhotoSort.decide(ItemType.MUSEUM_STAMP, null, Facts(stamp = true)))
+    }
+
     @Test fun otherKindsPassThrough() {
         assertEquals(Decision(PhotoKind.GOSHUIN, Crop.PAGE), PhotoSort.decide(ItemType.PLACE, PhotoKind.GOSHUIN, Facts()))
         assertEquals(Decision(PhotoKind.GOSHUIN, Crop.NONE), PhotoSort.decide(ItemType.PLACE, PhotoKind.GOSHUIN, Facts(), cutStamps = false))

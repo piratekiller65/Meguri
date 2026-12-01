@@ -6,6 +6,15 @@ import org.junit.Test
 
 /** #136: what the map frames first. */
 class MapFramingTest {
+    @Test fun aDownloadingPrefectureFillsInAsItGoes() {
+        // #300: no level is the usual shade; a level goes from faint to that shade, and never past it
+        assertEquals(0.28f, highlightOpacity(null), 1e-6f)
+        assertEquals(0.06f, highlightOpacity(0f), 1e-6f)
+        assertEquals(0.17f, highlightOpacity(0.5f), 1e-6f)
+        assertEquals(0.28f, highlightOpacity(1f), 1e-6f)
+        assertEquals(0.28f, highlightOpacity(3f), 1e-6f)
+    }
+
     private val niigata = (0 until 12).map { MapPin("p$it", 37.9 + it * 0.01, 139.0 + it * 0.01, ItemType.MANHOLE_CARD, false) }
     private val nearNiigata = 37.85 to 138.95
     private val california = 37.42 to -122.08

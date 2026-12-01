@@ -119,7 +119,13 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
     var askDiscard by remember { mutableStateOf(false) }
     val close: () -> Unit = { if (touched && !adding) { askDiscard = true } else onClose() }
     androidx.activity.compose.BackHandler(enabled = touched && !adding) { askDiscard = true }
-    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onClose() }, onKeep = { askDiscard = false })
+    // A tablet's island asks the same, then goes on from here on Discard (#302)
+    var leaveTo by remember { mutableStateOf<(() -> Unit)?>(null) }
+    GuardLeaving(touched && !adding) { go -> leaveTo = go; askDiscard = true }
+    if (askDiscard) DiscardChangesDialog(
+        onDiscard = { askDiscard = false; val go = leaveTo; leaveTo = null; onClose(); go?.invoke() },
+        onKeep = { askDiscard = false; leaveTo = null },
+    )
     // No photos: Android closed Meguri and brought this page back without the share, so there is nothing to add (#280)
     LaunchedEffect(photos) { if (photos?.isEmpty() == true && !adding) onClose() }
     val pickedText = textGroups.indices.filter { confirmed[it] == true }.map { i ->
@@ -240,7 +246,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
                 OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.share_choose)) }
             } else {
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onChange).heightIn(min = 48.dp),
+                    Modifier.fillMaxWidth().tapShape(onClick = onChange).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Mark(row, 32.dp)
@@ -311,7 +317,7 @@ private fun PickSheet(
                 LazyVerticalGrid(GridCells.Adaptive(84.dp), Modifier.heightIn(max = 340.dp).padding(top = 6.dp)) {
                     items(shown, key = { it.item.id }) { r ->
                         Column(
-                            Modifier.clickable { onPick(r.item.id) }.padding(4.dp).width(84.dp),
+                            Modifier.tapShape { onPick(r.item.id) }.padding(4.dp).width(84.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Mark(r, 52.dp)

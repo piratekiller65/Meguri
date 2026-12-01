@@ -20,7 +20,14 @@ private const val ITEM_ROW = """
         (SELECT c.content_uri FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0),
         (SELECT p.content_uri FROM photo p JOIN acquisition a ON p.acquisition_id = a.id
            WHERE a.item_id = i.id AND p.missing = 0
-           ORDER BY COALESCE(a.acquired_at, 0) DESC, p.created_at DESC LIMIT 1)) AS photo_uri
+           ORDER BY COALESCE(a.acquired_at, 0) DESC, p.created_at DESC LIMIT 1)) AS photo_uri,
+      (SELECT MIN(a.acquired_at) FROM acquisition a WHERE a.item_id = i.id) AS first_at,
+      (SELECT c.content_uri FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0) AS cover_uri,
+      (SELECT c.role FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0) AS cover_role,
+      (SELECT p.content_uri FROM photo p JOIN acquisition a ON p.acquisition_id = a.id
+           WHERE a.item_id = i.id AND p.missing = 0
+           ORDER BY CASE WHEN p.role IN ('stamp', 'goshuin', 'ekitag', 'proof') THEN 0 ELSE 1 END,
+             COALESCE(a.acquired_at, 0), a.created_at, p.created_at LIMIT 1) AS first_photo_uri
     FROM item i
 """
 
@@ -293,6 +300,10 @@ interface CollectionDao {
     /** The original a cut photo was cut from (#208); null when it isn't kept. */
     @Query("UPDATE photo SET original_uri = :uri WHERE id = :id")
     suspend fun setPhotoOriginal(id: String, uri: String?)
+
+    /** The edit screen's Filter for a photo (#295): true cleaned, false as taken. */
+    @Query("UPDATE photo SET cleaned = :cleaned WHERE id = :id")
+    suspend fun setPhotoCleaned(id: String, cleaned: Boolean)
 
     @Query("UPDATE photo SET missing = :missing WHERE id = :id")
     suspend fun setPhotoMissing(id: String, missing: Boolean)
