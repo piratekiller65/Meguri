@@ -326,8 +326,9 @@ fun WhatsNewDialog(onDismiss: () -> Unit, onMore: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(whatsNewTitle(), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(10.dp))
-                // The recent three versions, then More for the changelog page (owner, 2026-12-01)
-                WhatsNewChips(picked, { picked = it }, onMore)
+                // The recent three versions on one line; More goes to the bottom beside Close (owner, S23, 2026-12-01:
+                // wrapped under the chips it sat "awkwardly at the bottom" of the row)
+                WhatsNewChips(picked, { picked = it }, onMore, withMore = false)
                 Spacer(Modifier.height(12.dp))
                 androidx.compose.material3.Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
@@ -335,7 +336,17 @@ fun WhatsNewDialog(onDismiss: () -> Unit, onMore: () -> Unit) {
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 ) { WhatsNewReleases(picked, Modifier.heightIn(max = 440.dp)) }
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onMore, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(if (ja) "もっと見る" else "More")
+                        Spacer(Modifier.width(6.dp))
+                        androidx.compose.material3.Icon(
+                            androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp),
+                        )
+                    }
                     TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ja) "閉じる" else "Close") }
                 }
             }
@@ -398,7 +409,7 @@ fun WhatsNewReleases(picked: Int, modifier: Modifier = Modifier, scroll: Boolean
  */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun WhatsNewChips(picked: Int, onPick: (Int) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
+fun WhatsNewChips(picked: Int, onPick: (Int) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, withMore: Boolean = true) {
     val ja = isJapanese()
     // Wraps to a second line rather than running off a phone's dialog (phone pass, 2026-12-01: More was cut off)
     androidx.compose.foundation.layout.FlowRow(
@@ -410,7 +421,7 @@ fun WhatsNewChips(picked: Int, onPick: (Int) -> Unit, onMore: () -> Unit, modifi
                 selected = picked == i, onClick = { onPick(i) }, label = { Text(r.version) }, modifier = Modifier.heightIn(min = 48.dp),
             )
         }
-        androidx.compose.material3.AssistChip(
+        if (withMore) androidx.compose.material3.AssistChip(
             onClick = onMore, label = { Text(if (ja) "もっと見る" else "More") }, modifier = Modifier.heightIn(min = 48.dp),
             trailingIcon = {
                 androidx.compose.material3.Icon(

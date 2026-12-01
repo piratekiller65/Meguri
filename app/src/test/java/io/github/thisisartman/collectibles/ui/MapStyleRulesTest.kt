@@ -25,6 +25,9 @@ class MapStyleRulesTest {
         assertFalse(MapStyleRules.offline(available = true, at = niigata, covers = ::inTokyo))
         assertTrue(MapStyleRules.offline(available = true, at = 35.6812 to 139.7671, covers = ::inTokyo))
         assertFalse(MapStyleRules.offline(available = false, at = 35.6812 to 139.7671, covers = ::inTokyo))
+        // With a connection, the online map even inside a downloaded one: the offline style is blank past its edges
+        assertFalse(MapStyleRules.offline(available = true, at = 35.6812 to 139.7671, online = true, covers = ::inTokyo))
+        assertFalse(MapStyleRules.offline(available = true, at = null, online = true, covers = ::inTokyo))
     }
 
     @Test fun walkingAroundKeepsTheSameKey() {

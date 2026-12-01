@@ -7,6 +7,8 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- Fixed the map turning blank around a box when zoomed out (Where you collected, Catalogue): with a connection the map is now always the online one, which covers everywhere; the downloaded maps are used when there is no connection
+- What's new on a phone: the three version chips sit on one line at the top, and More is at the bottom beside Close
 - Changed the wording to one name for each thing, in English and Japanese: "collectible" (アイテム) instead of "item" (項目), "Your categories" on My book, コレクション for My book only (Nearby's view is スタンプ・カード), トリップ for Trip, and setup no longer points at a 「マイブック」 button that doesn't exist; 12 unused texts removed (#267)
 - The photo editor's Filter switch is on every photo now, goshuin and cards too; it starts on only for a stamp the app cleaned (#295)
 - Fixed Nearby drawing only a downloaded region's map, with no roads or names outside it, after opening Meguri from cold somewhere else: the map now picks the downloaded or the online map again once it knows where you are; and a map scrolled past or a theme changed while the map loads no longer sets an old style (#266)

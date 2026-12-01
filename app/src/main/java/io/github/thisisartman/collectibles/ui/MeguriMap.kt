@@ -114,8 +114,10 @@ fun MeguriMap(
     val mapsVersion by OfflineMap.version.collectAsState()
     val at = here ?: pins.firstOrNull()?.let { it.lat to it.lng }
     val spot = MapStyleRules.rough(at)
-    val offline = remember(mapsVersion, spot) {
-        MapStyleRules.offline(OfflineMap.available(context), at) { lat, lng -> OfflineMap.covers(context, lat, lng) }
+    // Online whenever there is a connection (the offline style ends at the downloaded prefectures' edges)
+    val online = rememberOnline()
+    val offline = remember(mapsVersion, spot, online) {
+        MapStyleRules.offline(OfflineMap.available(context), at, online) { lat, lng -> OfflineMap.covers(context, lat, lng) }
     }
     val types = LocalTypeColors.current
     val hollow = androidx.compose.material3.MaterialTheme.colorScheme.surface.toArgb()
