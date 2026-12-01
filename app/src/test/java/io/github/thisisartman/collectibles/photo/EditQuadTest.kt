@@ -8,7 +8,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** #294: the editor's Corners, four handles dragged on their own and warped to a rectangle; #295: the Filter's start. */
+/**
+ * #294: the editor's Free frame (Corners merged in, 2026-12-01): corners dragged on their own, sides moving their two
+ * corners, a rectangle saved as a crop and any other shape warped; #295: the Filter's start.
+ */
 class EditQuadTest {
     private val w = 400f
     private val h = 300f
@@ -89,6 +92,83 @@ class EditQuadTest {
         val s = EditQuad.toShares(q, w, h)
         assertEquals(0.025f, s[0], 1e-6f); assertEquals(20f / 300f, s[1], 1e-6f)
         assertArrayEquals(q, EditQuad.fromShares(s, w, h), 1e-3f)
+    }
+
+    @Test fun anUprightRectangleSavesAsACropAnyOtherShapeWarps() {
+        // Exact: a plain crop, the box itself
+        assertEquals(EditRect(10f, 20f, 300f, 250f), EditQuad.asRect(EditQuad.fromRect(EditRect(10f, 20f, 300f, 250f))))
+        // Half a pixel off is still a rectangle (the box is the average)
+        val near = EditQuad.asRect(floatArrayOf(10f, 20f, 300f, 20.5f, 300.5f, 250f, 10f, 250f))!!
+        assertEquals(20.25f, near.top, 1e-4f); assertEquals(300.25f, near.right, 1e-4f)
+        // Two pixels off is a shape to warp
+        assertNull(EditQuad.asRect(floatArrayOf(10f, 20f, 300f, 22f, 300f, 250f, 10f, 250f)))
+        assertNull(EditQuad.asRect(floatArrayOf(10f, 20f, 300f, 20f, 300f, 250f, 12f, 250f)))
+        // A tilted card is warped
+        assertNull(EditQuad.asRect(floatArrayOf(10f, 20f, 380f, 30f, 390f, 280f, 5f, 290f)))
+        assertNull(EditQuad.asRect(FloatArray(0)))
+    }
+
+    @Test fun aCornerDragLeavesTheRectangleAndMovesOnlyThatCorner() {
+        val r = EditQuad.fromRect(EditRect(50f, 50f, 350f, 250f))
+        val q = EditQuad.drag(r, Handle.TOP_RIGHT, 10f, 15f, w, h, EditRect.of(w, h), 32f)
+        assertArrayEquals(floatArrayOf(50f, 50f, 360f, 65f, 350f, 250f, 50f, 250f), q, 0f)
+        assertNull(EditQuad.asRect(q))
+    }
+
+    @Test fun anEdgeDragMovesBothItsCornersAndKeepsARectangleARectangle() {
+        val bounds = EditRect.of(w, h)
+        val r = EditQuad.fromRect(EditRect(50f, 50f, 350f, 250f))
+        // Top: up or down only, the sideways part of the drag is dropped
+        assertEquals(EditRect(50f, 30f, 350f, 250f), EditQuad.asRect(EditQuad.drag(r, Handle.TOP, 7f, -20f, w, h, bounds, 32f)))
+        // Right: sideways only
+        assertEquals(EditRect(50f, 50f, 370f, 250f), EditQuad.asRect(EditQuad.drag(r, Handle.RIGHT, 20f, 9f, w, h, bounds, 32f)))
+        // As the old box drag: kept inside the bounds and at least minSide from the other side
+        assertEquals(EditRect(50f, 0f, 350f, 250f), EditQuad.asRect(EditQuad.moveEdge(r, Handle.TOP, 0f, -500f, bounds, 32f)))
+        assertEquals(EditRect(50f, 218f, 350f, 250f), EditQuad.asRect(EditQuad.moveEdge(r, Handle.TOP, 0f, 500f, bounds, 32f)))
+        assertEquals(EditRect(50f, 50f, 82f, 250f), EditQuad.asRect(EditQuad.moveEdge(r, Handle.RIGHT, -500f, 0f, bounds, 32f)))
+        assertEquals(EditRect(0f, 50f, 350f, 250f), EditQuad.asRect(EditQuad.moveEdge(r, Handle.LEFT, -500f, 0f, bounds, 32f)))
+        // The same sums as the box drag the old Free used, inside a straightened photo's smaller bounds
+        val inner = EditRect(20f, 10f, 380f, 290f)
+        for (hd in listOf(Handle.TOP, Handle.RIGHT, Handle.BOTTOM, Handle.LEFT)) for (d in listOf(-300f, -12f, 40f, 300f)) {
+            val box = EditGeometry.drag(EditRect(50f, 50f, 350f, 250f), hd, d, d, inner, 32f)
+            assertEquals(box, EditQuad.asRect(EditQuad.moveEdge(r, hd, d, d, inner, 32f)))
+        }
+    }
+
+    @Test fun anEdgeDragOnAShapeKeepsTheOtherCornersAndTheSlant() {
+        // A trapezoid: the bottom side moves down, its slant kept, the top corners left alone
+        val t = floatArrayOf(60f, 40f, 340f, 50f, 380f, 260f, 20f, 250f)
+        val q = EditQuad.moveEdge(t, Handle.BOTTOM, 0f, 20f, EditRect.of(w, h), 32f)
+        assertArrayEquals(floatArrayOf(60f, 40f, 340f, 50f, 380f, 280f, 20f, 270f), q, 0f)
+        // The lower corner stops at the photo's edge, so the side stops with it
+        val stop = EditQuad.moveEdge(t, Handle.BOTTOM, 0f, 100f, EditRect.of(w, h), 32f)
+        assertEquals(300f, stop[5], 0f); assertEquals(290f, stop[7], 0f)
+        // A side pulled across the shape stops minSide short of the corners opposite
+        val up = EditQuad.moveEdge(t, Handle.BOTTOM, 0f, -500f, EditRect.of(w, h), 32f)
+        assertEquals(82f, up[5], 0f); assertEquals(72f, up[7], 0f)
+        assertTrue(EditQuad.isConvex(up))
+    }
+
+    @Test fun theInsideMovesTheWholeShapeWithinTheBounds() {
+        val t = floatArrayOf(60f, 40f, 340f, 50f, 380f, 260f, 20f, 250f)
+        val q = EditQuad.drag(t, Handle.MOVE, -100f, 100f, w, h, EditRect.of(w, h), 32f)
+        // Stops at the left (20 to 0) and the bottom (260 to 300)
+        assertArrayEquals(floatArrayOf(40f, 80f, 320f, 90f, 360f, 300f, 0f, 290f), q, 0f)
+    }
+
+    @Test fun aTouchTakesACornerThenASideThenTheInside() {
+        val r = EditQuad.fromRect(EditRect(50f, 50f, 350f, 250f))
+        assertEquals(Handle.TOP_LEFT, EditQuad.handleAt(r, 55f, 58f, 24f, 24f))
+        assertEquals(Handle.BOTTOM_RIGHT, EditQuad.handleAt(r, 340f, 245f, 24f, 24f))
+        // Along a side, away from its middle, still takes the side
+        assertEquals(Handle.TOP, EditQuad.handleAt(r, 110f, 40f, 24f, 24f))
+        assertEquals(Handle.LEFT, EditQuad.handleAt(r, 60f, 200f, 24f, 24f))
+        assertEquals(Handle.RIGHT, EditQuad.handleAt(r, 355f, 150f, 24f, 24f))
+        assertEquals(Handle.MOVE, EditQuad.handleAt(r, 200f, 150f, 24f, 24f))
+        assertNull(EditQuad.handleAt(r, 5f, 150f, 24f, 24f))
+        // A tilted side is found along its slant
+        val t = floatArrayOf(60f, 40f, 340f, 50f, 380f, 260f, 20f, 250f)
+        assertEquals(Handle.RIGHT, EditQuad.handleAt(t, 362f, 160f, 24f, 24f))
     }
 
     @Test fun theFilterStartsAsSavedElseAsCut() {
