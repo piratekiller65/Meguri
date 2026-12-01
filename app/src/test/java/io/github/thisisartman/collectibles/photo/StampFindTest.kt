@@ -58,4 +58,23 @@ class StampFindTest {
         assertTrue("ink should be much stronger than the faint print", StampFind.distance(inkPx, rgb(255, 255, 255)) > StampFind.distance(faintRed, rgb(255, 255, 255)) * 1.5f)
         assertTrue("and still red", ((inkPx shr 16) and 0xFF) > (inkPx and 0xFF) + 20)
     }
+
+    @Test fun cleaningKeepsEachColour() {
+        // A goshuin's red seal beside blue lettering, or a manhole card: both inks keep their own colour (owner, 2026-12-01)
+        val p = Page(160, 120, paper)
+        p.ring(40, 60, 20, 30, rgb(200, 60, 50))
+        p.ring(120, 60, 20, 30, rgb(50, 80, 190))
+        val out = StampFind.clean(p.px, p.w, p.h)
+        val red = out[60 * 160 + 15]; val blue = out[60 * 160 + 95]
+        assertTrue("red stays red", ((red shr 16) and 0xFF) > (red and 0xFF) + 60)
+        assertTrue("blue stays blue", (blue and 0xFF) > ((blue shr 16) and 0xFF) + 60)
+        assertTrue("paper white", StampFind.distance(out[5 * 160 + 80], rgb(255, 255, 255)) < 30f)
+    }
+
+    @Test fun readingVersionStillMakesFaintInkStrong() {
+        val p = Page(120, 120, paper)
+        p.ring(60, 60, 30, 40, faintRed)
+        val out = StampFind.cleanForReading(p.px, p.w, p.h)
+        assertTrue(StampFind.distance(out[60 * 120 + 25], rgb(255, 255, 255)) > StampFind.distance(faintRed, rgb(255, 255, 255)) * 1.5f)
+    }
 }

@@ -134,7 +134,9 @@ fun ItemPhotos(
         FullscreenPhoto(u, onClose = { fullscreen = null }, onEdit = p?.let { ph -> { cropping = ph } })
     }
     cropping?.let { p ->
-        if (edit != null) PhotoEditScreen(p, onCancel = { cropping = null }, onSave = { e, done ->
+        // Filter (#295) only where the app cleans a stamp on the way in: never a card or a goshuin page
+        val cleanable = io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp(type, p.role)
+        if (edit != null) PhotoEditScreen(p, cleanable = cleanable, onCancel = { cropping = null }, onSave = { e, done ->
             edit(p.id, e) { ok ->
                 done(ok)
                 // The saved copy has a new address, so the full-screen view of the old one closes; the photo's dialog shows the new one

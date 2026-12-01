@@ -157,7 +157,10 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
                 fun read(bmp: Bitmap) = runCatching {
                     com.google.android.gms.tasks.Tasks.await(reader.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0))).text
                 }.getOrDefault("")
-                val text = read(small) + "\n" + read(cleaned)
+                // Names read best from the one-ink version; the saved picture keeps its colours
+                val forReading = Bitmap.createBitmap(StampFind.cleanForReading(px, small.width, small.height), small.width, small.height, Bitmap.Config.ARGB_8888)
+                val text = read(small) + "\n" + read(forReading)
+                forReading.recycle()
                 val matches = io.github.thisisartman.collectibles.data.StationMatch.match(text, cands)
                 if (io.github.thisisartman.collectibles.BuildConfig.DEBUG) runCatching {
                     val dir = java.io.File(context.getExternalFilesDir(null), "stamp-debug").apply { mkdirs() }

@@ -50,7 +50,7 @@ class BackupMergeTest {
     @Before fun open() {
         sql = DriverManager.getConnection("jdbc:sqlite::memory:")
         sql.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
-        val db = JSONObject(File("schemas/io.github.thisisartman.collectibles.data.CollectiblesDb/7.json").readText()).getJSONObject("database")
+        val db = JSONObject(File("schemas/io.github.thisisartman.collectibles.data.CollectiblesDb/${CollectiblesDb.VERSION}.json").readText()).getJSONObject("database")
         val entities = db.getJSONArray("entities")
         for (i in 0 until entities.length()) {
             val e = entities.getJSONObject(i)
@@ -97,7 +97,7 @@ class BackupMergeTest {
     private fun Photo.cols() = mapOf(
         "id" to id, "acquisition_id" to acquisitionId, "content_uri" to contentUri, "role" to role, "taken_at" to takenAt,
         "exif_lat" to exifLat, "exif_lng" to exifLng, "missing" to missing, "mediastore_id" to mediastoreId, "display_name" to displayName,
-        "relative_path" to relativePath, "size_bytes" to sizeBytes, "created_at" to createdAt, "original_uri" to originalUri,
+        "relative_path" to relativePath, "size_bytes" to sizeBytes, "created_at" to createdAt, "original_uri" to originalUri, "cleaned" to cleaned,
     )
     private fun CollectionType.cols() = mapOf("id" to id, "name" to name, "name_ja" to nameJa, "color" to color, "icon" to icon, "has_cost" to hasCost, "created_at" to createdAt)
 

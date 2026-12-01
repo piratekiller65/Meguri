@@ -360,8 +360,12 @@ object CardTrim {
         return find(px, sw, sh).second
     }
 
-    /** [page] trimmed to the top card and straightened, or null (with why) to keep the scanner's own crop. */
-    fun trim(page: Bitmap): Pair<Bitmap?, Result> {
+    /**
+     * The top card's four corners in [page]'s pixels (top left, top right, bottom right, bottom left, white border
+     * included; they may reach a little past the page), or null (with why) when no whole card is found. The edit
+     * screen's Corners (#294) start from these.
+     */
+    fun corners(page: Bitmap): Pair<FloatArray?, Result> {
         val scale = min(1f, WORK.toFloat() / max(page.width, page.height))
         val sw = max(1, (page.width * scale).roundToInt()); val sh = max(1, (page.height * scale).roundToInt())
         val small = shrink(page, sw, sh)
@@ -369,7 +373,13 @@ object CardTrim {
         if (small !== page) small.recycle()
         val (corners, why) = find(px, sw, sh)
         if (corners == null) return null to why
-        val src = FloatArray(8) { corners[it] / scale }
+        return FloatArray(8) { corners[it] / scale } to why
+    }
+
+    /** [page] trimmed to the top card and straightened, or null (with why) to keep the scanner's own crop. */
+    fun trim(page: Bitmap): Pair<Bitmap?, Result> {
+        val (src, why) = corners(page)
+        if (src == null) return null to why
         val cardH = ((hypot(src[6] - src[0], src[7] - src[1]) + hypot(src[4] - src[2], src[5] - src[3])) / 2)
             .roundToInt().coerceIn(400, PhotoStore.LONG_SIDE)
         val cardW = (cardH * CARD_ASPECT).roundToInt()
