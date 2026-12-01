@@ -97,8 +97,15 @@ object NotebookSession {
     }
 }
 
-/** One stamp being matched: its picture as photographed and cleaned, what was read, and the station chosen. */
-internal class StampWork(val original: Bitmap, val cleaned: Bitmap, val text: String, val matches: List<io.github.thisisartman.collectibles.data.StationMatch.Match>) {
+/**
+ * One stamp being matched: its picture as photographed and cleaned, what was read, and the station chosen. The full
+ * pictures wait in cache files ([originalFile], [cleanedFile]); only small previews stay in memory (#282 NB3: two full
+ * pictures per stamp until Save could run a phone out of memory on a dense page).
+ */
+internal class StampWork(
+    val original: Bitmap, val cleaned: Bitmap, val originalFile: java.io.File, val cleanedFile: java.io.File,
+    val text: String, val matches: List<io.github.thisisartman.collectibles.data.StationMatch.Match>,
+) {
     var showOriginal by mutableStateOf(false)
     var chosen by mutableStateOf<String?>(matches.firstOrNull()?.takeIf { it.score >= io.github.thisisartman.collectibles.data.StationMatch.ASSIGN }?.id)
     var skipped by mutableStateOf(false)
@@ -168,7 +175,17 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
                     java.io.File(dir, "$stamp.txt").writeText("read:\n$text\n--- matches:\n" + matches.joinToString("\n") { m -> "${rows.firstOrNull { it.item.id == m.id }?.item?.nameJa} ${"%.2f".format(m.score)}" })
                     java.io.File(dir, "$stamp-clean.jpg").outputStream().use { cleaned.compress(Bitmap.CompressFormat.JPEG, 90, it) }
                 }
-                StampWork(small, cleaned, text, matches)
+                // The full pictures go to the cache; the row shows them at 110 dp, so a 360 px preview is plenty
+                val dir = java.io.File(context.cacheDir, "notebook").apply { mkdirs() }
+                val id = System.nanoTime()
+                val origFile = java.io.File(dir, "stamp-$id-original.jpg").also { f -> f.outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 95, it) } }
+                val cleanFile = java.io.File(dir, "stamp-$id-cleaned.jpg").also { f -> f.outputStream().use { cleaned.compress(Bitmap.CompressFormat.JPEG, 95, it) } }
+                fun preview(b: Bitmap): Bitmap {
+                    val k = min(1f, 360f / max(b.width, b.height))
+                    if (k >= 1f) return b
+                    return Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true).also { b.recycle() }
+                }
+                StampWork(preview(small), preview(cleaned), origFile, cleanFile, text, matches)
             }
         }
         if (read == null) { unreadable = true; return@LaunchedEffect }
@@ -211,9 +228,10 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
             onClick = {
                 saving = true
                 val out = list.filter { !it.skipped && it.chosen != null }.map { w ->
-                    val bmp = if (w.showOriginal) w.original else w.cleaned
+                    // The full picture saved when it was read (NB3), not the preview on screen
+                    val src = if (w.showOriginal) w.originalFile else w.cleanedFile
                     val f = java.io.File(java.io.File(context.cacheDir, "scans").apply { mkdirs() }, "stamp-${System.nanoTime()}.jpg")
-                    f.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+                    src.copyTo(f, overwrite = true)
                     w.chosen!! to Uri.fromFile(f)
                 }
                 vm.addNotebookStamps(out, NotebookSession.dateMs) { n -> saving = false; onSaved(n) }

@@ -12,6 +12,7 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- The notebook uses far less memory on a page with many stamps: each stamp keeps a small preview on screen and its full pictures in a file until Save (#282)
 - The notebook asks "Which stamp is this?" instead of "Which station?", since a stamp can be a roadside station, museum or goshuin (#282)
 - Fixed the map turning blank around a box when zoomed out (Where you collected, Catalogue): with a connection the map is now always the online one, which covers everywhere; the downloaded maps are used when there is no connection
 - A cleaner map: shops, restaurants and other points of interest, and house numbers, are no longer labelled; towns, roads and water keep their names, and Meguri's own pins mark what you collect
