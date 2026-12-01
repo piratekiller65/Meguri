@@ -102,7 +102,14 @@ val INSPIRATION = listOf(
 )
 
 fun openLink(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // With nothing to open it (no browser, a work profile), copy the address and say so (#282 AB1: it did nothing)
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
+        runCatching {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("link", url))
+            android.widget.Toast.makeText(context, context.getString(io.github.thisisartman.collectibles.R.string.link_copied), android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
 }
 
 /** Icon, name and version at the top of About; tapping the version copies it (for bug reports). */

@@ -216,7 +216,9 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
     val changed = loaded && started && (turns != 0 || degrees != 0f || crop != startCrop || frame != startFrame ||
         (frame == Frame.FREE && !quad.contentEquals(startQuad)) || filter != startFilter)
     var askDiscard by remember { mutableStateOf(false) }
-    val leave: () -> Unit = { if (changed) { askDiscard = true } else onCancel() }
+    // While Save runs, Back and Cancel wait: offering Discard then saved anyway and closed the view behind (#282 PE1)
+    var saving by remember(photo.id) { mutableStateOf(false) }
+    val leave: () -> Unit = { if (saving) Unit else if (changed) { askDiscard = true } else onCancel() }
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onCancel() }, onKeep = { askDiscard = false })
         val context = LocalContext.current
@@ -227,7 +229,6 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         // The preview cleaned, for Filter; made when first needed
         var cleanBmp by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
         var fromOriginal by remember(photo.id) { mutableStateOf(false) }
-        var saving by remember(photo.id) { mutableStateOf(false) }
         var failed by remember(photo.id) { mutableStateOf(false) }
         val cover = photo.role == PhotoKind.MANHOLE
 
@@ -528,7 +529,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = leave, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
+                TextButton(onClick = leave, enabled = !saving, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
                 Button(
                     onClick = { save() },
                     enabled = enabled,

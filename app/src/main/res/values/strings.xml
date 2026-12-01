@@ -825,4 +825,5 @@
     <string name="settings_sub_data">Custom types, photos, backup, restore</string>
     <string name="settings_sub_catalogue">Regions, card pictures, installed catalogues</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
+    <string name="link_copied">No app here can open this link, so it was copied</string>
 </resources>

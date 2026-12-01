@@ -188,6 +188,8 @@ fun NotebookMatchScreen(vm: MainViewModel, onBack: () -> Unit, onAddNew: () -> U
                 StampWork(preview(small), preview(cleaned), origFile, cleanFile, text, matches)
             }
         }
+        // The reader holds native memory until closed (#269 P2: one leaked per page read)
+        runCatching { reader.close() }
         if (read == null) { unreadable = true; return@LaunchedEffect }
         NotebookSession.workBoxes = boxes
         NotebookSession.work = read
