@@ -7,6 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- Backups: checking a backup Meguri has just written no longer needs room for all its photos unzipped, and a phone short of space now says so instead of calling the backup damaged; the one-file (Google Drive) weekly backup keeps its checked copy in Meguri until the file reads back whole and writes it again next week if it didn't; Add from a backup keeps two finds of one day in a backup as two; a backup opened from Settings and left unanswered no longer stays in Meguri's storage; a server restore stops at the size limit and no longer fails if the server is forgotten meanwhile (#263)
 - Fixed Add from a backup adding a second copy of your own thing, with copies of all its finds, after you renamed it: it is now found by what it is, whatever its name (#262)
 - Fixed a find collected during a restore being lost: if you collect or change something while Restore saves its safety copy, the restore now stops without replacing anything, keeps what you did and asks you to restore again (#260)
 - Phones: pull Nearby's list down below its resting height and it goes out of the way, leaving only its handle at the bottom so the map has the whole screen; My location and the map's framing follow it down. Drag the handle up, tap it, tap Nearby or press Back to bring it back (#287)

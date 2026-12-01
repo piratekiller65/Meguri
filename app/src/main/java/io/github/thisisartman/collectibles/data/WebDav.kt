@@ -70,10 +70,20 @@ class WebDav(folderUrl: String, private val user: String, private val password: 
         call(Request.Builder().url(fileUrl(name)).put(file.asRequestBody(ZIP)).build()) { check(it.code, "PUT") }
     }
 
-    fun download(name: String, target: File) {
-        call(Request.Builder().url(fileUrl(name)).get().build()) { r ->
-            check(r.code, "GET")
-            target.outputStream().use { out -> r.body!!.byteStream().use { it.copyTo(out) } }
+    /**
+     * Downloads [name] into [target], at most [limit] bytes (A6, #263): a wrong path serving something huge stops
+     * with [SafeFiles.TooBig] instead of filling the phone. On any failure [target] is deleted.
+     */
+    fun download(name: String, target: File, limit: Long) {
+        try {
+            call(Request.Builder().url(fileUrl(name)).get().build()) { r ->
+                check(r.code, "GET")
+                val body = r.body ?: throw ServerError.NotFound()
+                target.outputStream().use { out -> body.byteStream().use { SafeFiles.copyCapped(it, out, limit) } }
+            }
+        } catch (e: Exception) {
+            target.delete()
+            throw e
         }
     }
 
@@ -91,6 +101,8 @@ class WebDav(folderUrl: String, private val user: String, private val password: 
             untrustedIn(e)?.let { throw ServerError.Untrusted(it) }
             throw ServerError.Offline(e)
         } catch (e: ServerError) {
+            throw e
+        } catch (e: SafeFiles.TooBig) {
             throw e
         } catch (e: IOException) {
             throw ServerError.Offline(e)

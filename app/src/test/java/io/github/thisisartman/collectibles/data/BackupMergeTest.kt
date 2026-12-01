@@ -258,6 +258,33 @@ class BackupMergeTest {
         assertEquals("pf1", ops.newPhotos.single().acquisitionId)
     }
 
+    @Test fun twoFindsOnOneDayInTheBackupStayTwo() {
+        // #263 (review D2): the same-day rule is for the same find on two phones, not two finds in one backup
+        val phone = rows()
+        val backup = rows(
+            items = listOf(card("b1", "15-202-A001")),
+            finds = listOf(find("bf1", "b1", day1), find("bf2", "b1", day1 + 2 * hour)),
+        )
+        load(phone)
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        write(ops)
+        assertEquals(listOf("bf1", "bf2"), ops.newFinds.map { it.id })
+        assertEquals(2, count("acquisition"))
+    }
+
+    @Test fun oneFindHereTakesOnlyOneOfTheBackupsFindsThatDay() {
+        val phone = rows(items = listOf(card("p1", "15-202-A001")), finds = listOf(find("pf1", "p1", day1)))
+        val backup = rows(
+            items = listOf(card("b1", "15-202-A001")),
+            finds = listOf(find("bf1", "b1", day1 + hour), find("bf2", "b1", day1 + 2 * hour)),
+        )
+        load(phone)
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        write(ops)
+        assertEquals(listOf("bf2"), ops.newFinds.map { it.id })
+        assertEquals(2, count("acquisition"))
+    }
+
     @Test fun aPhotoWithTheSameNameAndSizeIsAlreadyHere() {
         val phone = rows(items = listOf(card("p1", "15-202-A001")), finds = listOf(find("pf1", "p1", day1)), photos = listOf(photo("pp1", "pf1", "IMG_1.jpg", 4000)))
         val backup = rows(

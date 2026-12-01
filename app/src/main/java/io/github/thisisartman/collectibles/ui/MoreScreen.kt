@@ -357,6 +357,7 @@ fun MoreScreen(
     val newer = stringResource(R.string.more_restore_newer)
     val damaged = stringResource(R.string.more_restore_damaged)
     val changedMeanwhile = stringResource(R.string.more_restore_changed)
+    val noSpace = stringResource(R.string.more_restore_no_space)
 
     // The chosen backup's name, for the Restore row's last result (#217)
     var restoreName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -380,7 +381,13 @@ fun MoreScreen(
                     vm.log.e("Restore", "Restore failed", it)
                     restoreFailedAt(name)
                     // Something collected or changed while the safety copy was saved (#260): kept, and nothing replaced
-                    vm.work.say(if (it is BackupError.ChangedMeanwhile) changedMeanwhile else restoreFailed)
+                    vm.work.say(
+                        when (it) {
+                            is BackupError.ChangedMeanwhile -> changedMeanwhile
+                            is BackupError.NoSpace -> noSpace
+                            else -> restoreFailed
+                        },
+                    )
                 }
         }
     }
@@ -406,6 +413,7 @@ fun MoreScreen(
                             is BackupError.NewerVersion -> newer
                             is BackupError.NotABackup -> notBackup
                             is BackupError.Damaged -> damaged
+                            is BackupError.NoSpace -> noSpace
                             else -> restoreFailed
                         },
                     )
@@ -442,7 +450,7 @@ fun MoreScreen(
                 .onFailure {
                     vm.log.e("Merge", "Add from a backup failed", it)
                     mergeFailedAt(name)
-                    vm.work.say(mergeFailed)
+                    vm.work.say(if (it is BackupError.NoSpace) noSpace else mergeFailed)
                 }
         }
     }
@@ -465,6 +473,7 @@ fun MoreScreen(
                             is BackupError.NewerVersion -> newer
                             is BackupError.NotABackup -> notBackup
                             is BackupError.Damaged -> damaged
+                            is BackupError.NoSpace -> noSpace
                             else -> mergeFailed
                         },
                     )
@@ -611,7 +620,13 @@ fun MoreScreen(
             }.onSuccess { vm.jobs.pause(); pendingRestore = it }.onFailure {
                 vm.log.w("Restore", "Server restore refused: ${it.javaClass.simpleName}")
                 restoreFailedAt(restoreName)
-                vm.work.say(if (it is BackupError) notBackup else restoreFailed)
+                vm.work.say(
+                    when (it) {
+                        is BackupError.NoSpace -> noSpace
+                        is BackupError -> notBackup
+                        else -> restoreFailed
+                    },
+                )
             }
         }
     }
@@ -662,6 +677,7 @@ fun MoreScreen(
         autoFailed && autoProblem == "login" -> stringResource(R.string.auto_failed_login)
         autoFailed && autoProblem == "certificate" -> stringResource(R.string.auto_failed_certificate)
         autoFailed && autoProblem == "offline" -> stringResource(R.string.auto_failed_offline)
+        autoFailed && autoProblem == "space" -> stringResource(R.string.auto_failed_space)
         autoFailed -> stringResource(R.string.more_auto_sub_failed)
         else -> autoLast?.let { stringResource(R.string.more_auto_sub_last, dateTimeText(it)) }
             ?: stringResource(R.string.more_auto_sub_on)

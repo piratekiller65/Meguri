@@ -193,18 +193,19 @@ object BackupMerge {
         val findMap = HashMap<String, String>()
         val findUpdates = LinkedHashMap<String, Acquisition>()
         val newFinds = mutableListOf<Acquisition>()
-        val newFindsByItem = HashMap<String, MutableList<Acquisition>>()
         // An item that is "No stamp here" on this phone with no find of its own: the backup's finds wait on a pick
         val noneHereItems = phone.items.filter { it.noneHereAt != null && phoneFindsByItem[it.id].isNullOrEmpty() }.map { it.id }.toSet()
         val heldFinds = HashMap<String, MutableList<Acquisition>>()
+        // A find here stands for one backup find only (#263, review D2): the one with its id, else one on its day. The
+        // same-day rule is for the same find on two phones; two finds of one day in the backup stay two
+        val claimed = backup.finds.mapNotNull { f -> phoneFindIds[f.id]?.takeIf { it.itemId == itemMap[f.itemId] }?.id }.toMutableSet()
         for (f in backup.finds) {
             val itemId = itemMap[f.itemId] ?: continue
             val same = phoneFindIds[f.id]?.takeIf { it.itemId == itemId }
-                ?: phoneFindsByItem[itemId]?.firstOrNull { day(it) == day(f) }
-                ?: newFindsByItem[itemId]?.firstOrNull { day(it) == day(f) }
+                ?: phoneFindsByItem[itemId]?.firstOrNull { it.id !in claimed && day(it) == day(f) }?.also { claimed += it.id }
             if (same != null) {
                 findMap[f.id] = same.id
-                val cur = findUpdates[same.id] ?: newFinds.firstOrNull { it.id == same.id } ?: same
+                val cur = findUpdates[same.id] ?: same
                 val filled = cur.copy(
                     quantity = maxOf(cur.quantity, f.quantity),
                     costYen = cur.costYen ?: f.costYen,
@@ -213,15 +214,13 @@ object BackupMerge {
                     lng = if (cur.lat == null) f.lng else cur.lng,
                     accuracyM = if (cur.lat == null) f.accuracyM else cur.accuracyM,
                 )
-                if (same.id in phoneFindIds) { if (filled != phoneFindIds[same.id]) findUpdates[same.id] = filled }
-                else { val i = newFinds.indexOfFirst { it.id == same.id }; newFinds[i] = filled; newFindsByItem[itemId]!!.replaceAll { if (it.id == same.id) filled else it } }
+                if (filled != phoneFindIds[same.id]) findUpdates[same.id] = filled
                 continue
             }
             val id = if (f.id in phoneFindIds) newId() else f.id
             val row = f.copy(id = id, itemId = itemId, beforeApp = false)
             findMap[f.id] = id
             newFinds += row
-            newFindsByItem.getOrPut(itemId) { mutableListOf() } += row
         }
         // Finds held back: on an item this phone marked "No stamp here"
         val held = newFinds.filter { it.itemId in noneHereItems }

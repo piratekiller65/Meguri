@@ -29,11 +29,15 @@ object SafeFiles {
     /** A6: too much in a zip, a download or an unzipped stream; nothing past the limit is written. */
     class TooBig(what: String) : IOException("Over the limit: $what")
 
+    /** #263 (review C4): an unzip stopped because the phone has no more free space, not because the file is wrong. */
+    class NoSpace : IOException("Not enough free space")
+
     /**
      * A6: a budget for one unzip: at most [maxEntries] entries and [maxBytes] unzipped bytes in all. [entry] counts
-     * an entry, [copy] copies one through the budget.
+     * an entry, [copy] copies one through the budget, [skip] reads one through without writing it. [spaceBound]: the
+     * total is the phone's free space, so running out of it throws [NoSpace] instead of [TooBig] (#263).
      */
-    class Budget(private val maxBytes: Long, private val maxEntries: Int) {
+    class Budget(private val maxBytes: Long, private val maxEntries: Int, private val spaceBound: Boolean = false) {
         var bytes = 0L; private set
         var entries = 0; private set
 
@@ -43,10 +47,27 @@ object SafeFiles {
 
         /** Copies [input] to [out], at most [perEntry] bytes of it and what is left of the budget. */
         fun copy(input: InputStream, out: OutputStream, perEntry: Long = Long.MAX_VALUE): Long {
-            val n = copyCapped(input, out, minOf(perEntry, maxBytes - bytes))
+            val left = maxBytes - bytes
+            val n = try {
+                copyCapped(input, out, minOf(perEntry, left))
+            } catch (e: TooBig) {
+                if (spaceBound && left < perEntry) throw NoSpace()
+                throw e
+            }
             bytes += n
             return n
         }
+
+        /**
+         * Reads [input] to its end without writing it (#263): an entry checked for size, and by the zip's own check
+         * for a cut-off or changed entry, that needs no room on the phone. At most [perEntry] bytes.
+         */
+        fun skip(input: InputStream, perEntry: Long = Long.MAX_VALUE): Long = copyCapped(input, NOWHERE, perEntry)
+    }
+
+    private val NOWHERE = object : OutputStream() {
+        override fun write(b: Int) {}
+        override fun write(b: ByteArray, off: Int, len: Int) {}
     }
 
     /** A6: copies [input] to [out]; throws [TooBig] as soon as more than [limit] bytes come. */

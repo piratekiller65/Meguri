@@ -121,6 +121,7 @@
     <string name="more_restore_not_backup">このアプリのバックアップではありません。データは変更されていません。</string>
     <string name="more_restore_newer">新しいバージョンのアプリで作られたバックアップです。先にアプリを更新してください。データは変更されていません。</string>
     <string name="more_restore_damaged">バックアップが破損しています。データは変更されていません。</string>
+    <string name="more_restore_no_space">スマホの空き容量が足りず、バックアップを開けません。空き容量を増やしてからもう一度お試しください。データは変更されていません。</string>
     <string name="more_restore_changed">復元中に集めたり変更したりしたものがあるため、何も置き換えていません。データは変更されていません。置き換えるにはもう一度復元してください。</string>
     <string name="more_relink">写真をもう一度探す</string>
     <string name="more_relink_sub">記録と写真を照合するため、すべての写真へのアクセスが必要です。</string>

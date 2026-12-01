@@ -41,6 +41,8 @@ class CollectiblesApp : Application() {
         // The new-photo hint waits for the next gallery photo again after each start (M7)
         if (alertSettings.photoHintsOn) io.github.thisisartman.collectibles.photo.NewPhotoWatcher.schedule(this, androidx.work.ExistingWorkPolicy.KEEP)
         CoroutineScope(Dispatchers.IO).launch {
+            // A backup unzipped for a check whose dialog was never answered (#263)
+            runCatching { restore.clearStale() }.onFailure { log.w("Restore", "Could not clear old unzipped backups: $it") }
             // Which card pictures are on the phone: a folder listing and, for old placeholders, a hash (#167)
             runCatching { io.github.thisisartman.collectibles.photo.CardPictures.load(this@CollectiblesApp) }
             runCatching { restore.resumeRelinkIfPending() }.onFailure { log.e("Restore", "Relink failed", it) }
