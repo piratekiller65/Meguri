@@ -189,6 +189,40 @@ class BackupMergeTest {
         assertEquals(listOf("b3"), ops.newItems.map { it.id })
     }
 
+    @Test fun yourOwnItemRenamedHereIsStillTheSameItem() {
+        // #262: backed up as "Hakkaisan stamp", then renamed on the phone in Edit details
+        val phone = rows(
+            items = listOf(own("x1", "八海山神社 スタンプ", ItemType.EKI_STAMP)),
+            finds = listOf(find("f1", "x1", day1)), photos = listOf(photo("ph1", "f1")),
+        )
+        val backup = rows(
+            items = listOf(own("x1", "八海山 スタンプ", ItemType.EKI_STAMP)),
+            finds = listOf(find("f1", "x1", day1)), photos = listOf(photo("ph1", "f1")),
+        )
+        load(phone)
+        val p = plan(phone, backup)
+        val ops = p.resolve(emptyMap(), 10)
+        write(ops)
+        assertTrue(ops.newItems.isEmpty())
+        assertTrue(ops.newFinds.isEmpty())
+        assertTrue(ops.newPhotos.isEmpty())
+        assertEquals(1, count("item"))
+        assertEquals(1, count("acquisition"))
+        assertEquals(1, count("photo"))
+        // Same backup again: still nothing to add
+        assertTrue(plan(after(phone, ops), backup).nothingNew)
+    }
+
+    @Test fun anOwnItemWithTheSameIdButAnotherTypeIsNotTheSameItem() {
+        val phone = rows(items = listOf(own("x1", "彌彦神社", ItemType.GOSHUIN)))
+        val backup = rows(items = listOf(own("x1", "彌彦神社", ItemType.MUSEUM_STAMP)), finds = listOf(find("f1", "x1", day1)))
+        load(phone)
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        write(ops)
+        assertEquals(ItemType.MUSEUM_STAMP, ops.newItems.single().type)
+        assertEquals(2, count("item"))
+    }
+
     @Test fun yourOwnTypesMatchByNameAndAreNotAddedTwice() {
         val pins = CollectionType("c-phone", "Pins", color = 1, icon = "pin", createdAt = 1)
         val phone = rows(items = listOf(own("p1", "Tokyo pin", ItemType.CUSTOM, "c-phone")), cats = listOf(pins))

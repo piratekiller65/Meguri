@@ -7,6 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- Fixed Add from a backup adding a second copy of your own thing, with copies of all its finds, after you renamed it: it is now found by what it is, whatever its name (#262)
 - Fixed a find collected during a restore being lost: if you collect or change something while Restore saves its safety copy, the restore now stops without replacing anything, keeps what you did and asks you to restore again (#260)
 - Phones: pull Nearby's list down below its resting height and it goes out of the way, leaving only its handle at the bottom so the map has the whole screen; My location and the map's framing follow it down. Drag the handle up, tap it, tap Nearby or press Back to bring it back (#287)
 - The highlight when you tap a row, tile, card or switch is a rounded square, like the one behind My book, instead of a sharp rectangle (#316)

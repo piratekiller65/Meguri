@@ -175,7 +175,9 @@ object BackupMerge {
         val matched = mutableListOf<Pair<Item, Item>>() // phone, backup
         for (b in backup.items) {
             val cat = b.customTypeId?.let { catMap[it] }
-            val p = if (b.catalogKey != null) byKey[b.catalogKey] else byOwn[ownKey(b.type, b.nameJa, cat)]
+            // Your own item by its id first (#262): renamed here since the backup, it is still the same item
+            val p = if (b.catalogKey != null) byKey[b.catalogKey]
+            else phoneById[b.id]?.takeIf { it.catalogKey == null && it.type == b.type } ?: byOwn[ownKey(b.type, b.nameJa, cat)]
             if (p != null) { itemMap[b.id] = p.id; matched += p to b; continue }
             val id = if (b.id in itemIds) newId() else b.id
             itemIds += id
