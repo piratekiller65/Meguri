@@ -1,6 +1,6 @@
 # Meguri application guide
 
-Draft. Written from the source code of version 0.3.0-beta.9 (version code 11), application id `io.github.thisisartman.collectibles` (`app/build.gradle.kts:22`, `app/build.gradle.kts:30-36`). The dev build adds `.dev` to the id and is labelled "Meguri (dev)" (`app/build.gradle.kts:52-55`). The app runs on Android 10 (API 29) and later and targets API 37 (`app/build.gradle.kts:31-32`).
+Written from the source code of version 0.3.0-beta.9 (version code 11) and kept up to date through 0.8.0 (sections that changed say so, with their issue number); application id `io.github.thisisartman.collectibles` (`app/build.gradle.kts:22`, `app/build.gradle.kts:30-36`). The dev build adds `.dev` to the id and is labelled "Meguri (dev)" (`app/build.gradle.kts:52-55`). The app runs on Android 10 (API 29) and later and targets API 37 (`app/build.gradle.kts:31-32`).
 
 Line numbers follow the working copy as checked on 2026-11-09: commit `c5e5a75` plus edits not yet committed in `ui/CollectionCheck.kt`, `ui/FindPhotos.kt`, `ui/ItemScreen.kt`, `ui/NearbyScreen.kt` and both `strings.xml` files. The behaviour those uncommitted edits add is not described.
 
@@ -76,9 +76,9 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
 **Item.** One thing that can be collected: a card, a station's stamp, a shrine's goshuin. It has a Japanese name and an optional romaji name, an optional code (manhole cards: "15-202-A001"), series and release date, prefecture and town, the place that hands it out, address, phone, hours, closed days, notes, and a position (`data/Entities.kt:73-105`). Distances are measured to the item's position. An item has an origin: from the catalogue file (`CSV_IMPORT`), seeded (`SEED`), or added by you (`USER`) (`data/Entities.kt:55`).
 
-**Find.** One time you collected an item (stored as an "acquisition", `data/Entities.kt:118-132`). A find has a time, an optional position and accuracy, a quantity (1 to 99, for duplicates), an optional price in yen, optional notes, and how it was logged (`MANUAL`, `NOTIFICATION`, `SUGGESTION` or `BULK`, `data/Entities.kt:57`). An item can have many finds. The item page calls each find "a collection" ("This collection", "Remove this collection?").
+**Find.** One time you collected an item (stored as an "acquisition", `data/Entities.kt:118-132`). A find has a time, an optional position and accuracy, a quantity (1 to 99, for duplicates), an optional price in yen, optional notes, and how it was logged (`MANUAL`, `NOTIFICATION`, `SUGGESTION` or `BULK`, `data/Entities.kt:57`). An item can have many finds. The page calls each one "a find" ("This find", "Remove this find?").
 
-**Collected and uncollected.** An item with at least one find is "Collected"; with none it is "Uncollected" (`data/Entities.kt:194`, `state_collected`, `state_to_get`).
+**Collected and uncollected.** An item with at least one find is "Collected"; with none it is "Not collected" (`data/Entities.kt:194`, `state_collected`, `state_to_get`).
 
 **Every find has a date (#194).** There is no "had before Meguri" any more. The onboarding picker, Rapid check, My book's marking and the deck make a find dated the moment you add it, with no place or photo (`markOn`, via `BULK`); notebook stamps are dated on the day picked, or today. Schema v5 gave every older undated find its `created_at` and cleared `before_app`; the column stays so older backups still read, and they migrate the same way on restore. These finds show on the item page as a day without a time and appear on the Timeline and Trip reports.
 
@@ -94,8 +94,8 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
 ### 1.5 How the app is laid out
 
-- A bottom bar with three places: "Nearby" (pin icon), a gold + circle in the middle (read as "Scan, search or add"), and "My book" (list icon) (`ui/App.kt:212-263`). The bar shows only on Nearby and My book (`ui/App.kt:205`).
-- The + circle opens the + card with "Scan", "Search" and "Add" (section 2.5).
+- A bottom bar with three places: "Nearby" (pin icon), a gold + circle in the middle (read as "Scan or add"), and "My book" (list icon) (`ui/App.kt:212-263`). The bar shows only on Nearby and My book (`ui/App.kt:205`).
+- The + circle opens the + card with "Scan", "Add" and "Trip", in a row above it, with a shadow and no grey over the screen; a tap outside closes it (section 2.5). Search is the bar at the top of Nearby.
 - My book has a "Menu" (icon) at the top right with "Trip" and "Settings" (`ui/MenuButton.kt`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
 - Every other page opens on top, with a "Back" (icon) arrow at the top left. Page changes have no animation (`ui/App.kt:270-276`).
 - Phones in landscape: page content keeps a width of at most 640 dp, centred (`ui/App.kt`).
@@ -281,7 +281,7 @@ On a tablet Nearby's list is a sheet beside the corner islands, not under them (
 - The sheet tucks away while the bar has focus or results are open (`ui/NearbyScreen.kt:183`, `ui/NearbyScreen.kt:210`).
 - A list drops down under the search bar. It stays open after the keyboard closes. A tap on the map, a result, the cross or "Show on map" closes it.
 - The category pill, when the results hold more than one category: "All categories" or one category, picked from its menu, narrows the results (same pill as on the sheet).
-- Up to eight result rows (`ui/NearbyScreen.kt:483`). Each row: the category icon; the name with the typed text in bold where it appears as written; a second line with the card code (for a manhole card whose name does not contain it), the Japanese name (English mode), the category (so a station's stamp and its Ekitag read apart), the prefecture, and "Collected" or "Uncollected"; on the right the distance with an arrow. Tap a row: opens the item page. (Figure 4)
+- Up to eight result rows (`ui/NearbyScreen.kt:483`). Each row: the category icon; the name with the typed text in bold where it appears as written; a second line with the card code (for a manhole card whose name does not contain it), the Japanese name (English mode), the category (so a station's stamp and its Ekitag read apart), the prefecture, and "Collected" or "Not collected"; on the right the distance with an arrow. Tap a row: opens the item page. (Figure 4)
 - "Nothing here yet." when nothing matches.
 - "Show on map", when any result has a position. Tap: closes the list and fits the map to every result, not only the eight listed (`ui/NearbyScreen.kt:514-524`).
 - While searching, the sheet's grid and the map pins also show the results, and the filter row shows "%1$d found for “%2$s”".
@@ -461,7 +461,7 @@ Not confirmed from code: after "Not in Meguri? Add it" and saving, Back from the
 - A grey line: code · prefecture · town (the town in Japanese mode only, and only when it differs from the name).
 - For cards with a series: "Wave %1$s · %2$s" (series and release date) or "Wave %1$s".
 - For stations on lines: "On %1$s" (the line names).
-- The category icon and the state: "Collected" in the category colour, "No stamp here" / "None here", or "Uncollected".
+- The category icon and the state: "Collected" in the category colour, "No stamp here" / "None here", or "Not collected".
 - A missing name (#297): a thing with only a Japanese name shows "Add the English name" (「英語の名前を追加」) under its names, and one with only an English name shows "Add the Japanese name" (「日本語の名前を追加」). Tap: the Edit details sheet opens at "Search", filled with the name it has, and searches OpenStreetMap once; picking a result fills in only the missing name (an English name that sat in "Name in Japanese" moves to "Name in English"), and nothing else changes until "Save". A result with no name in that language says so. Without a connection the line reads "Finding the Japanese name needs the internet once." and does nothing. Hidden once both names exist (`ui/NameGap.kt`, `MissingNameLine` in `ui/ThingDetails.kt`).
 
 **The place's picture** (#293). The ring at the top of the place page, the place's tile on Nearby (and a station's stamp-and-Ekitag tile), and a Place in My book show the same picture, from what you collected there (`Places.picture` in `ui/Places.kt`):
@@ -532,8 +532,8 @@ A Place has no "Stamp" or "Goshuin" square (#296, owner 2026-12-01): a stamp or 
 - "location saved" once a position is stored; "finding position…" for up to 2 minutes after the find while none is stored yet.
 - The find's notes, if any.
 - "Map" (text button), when the find has a position. Tap: opens the maps app at the find's position (`geo:`).
-- "Remove the collection from %1$s" (icon, a bin). Tap: the dialog "Remove this collection?" with "This removes the collection from %1$s. If it is the only one, the item goes back to Uncollected. Its photos leave Meguri; ones you took with the camera stay in your gallery.", "Remove" (red) and "Cancel".
-- Tap the row: the dialog "This collection" with "How many" and the buttons "Decrease" and "Increase" (icons; 1 to 99), and, for goshuin and your own categories with "Note what I paid", "What you paid" in yen. "Done" saves; "Cancel" closes.
+- "Remove the find from %1$s" (icon, a bin). Tap: the dialog "Remove this find?" with "This removes the find from %1$s. If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.", "Remove" (red) and "Cancel".
+- Tap the row: the dialog "This find" with "How many" and the buttons "Decrease" and "Increase" (icons; 1 to 99), and, for goshuin and your own categories with "Note what I paid", "What you paid" in yen. "Done" saves; "Cancel" closes.
 
 **Bottom buttons.**
 - Outlined "Photo" with a drop-down arrow. Tap: a sheet "Add a photo" listing the kinds for this category and "Other photo". Tap one: the dialog "Add: %1$s" with "Take a photo", "Choose from the gallery" and "Cancel".
@@ -603,7 +603,7 @@ Two views of one picture, used on the item page, in the photo dialog and in the 
 - Items marked "None here" are left out of the counts.
 - Tap: opens the category page.
 
-**"Rapid check".** A row under the tiles, part of "Your collections" (#301; it was the "Collection check" button in the top row). Shown while any catalogue item is uncollected. Tap: opens Rapid check (section 2.17).
+**"Rapid check".** A row under the tiles, part of "Your categories" (#301, #267; it was the "Collection check" button in the top row). Shown while any catalogue item is uncollected. Tap: opens Rapid check (section 2.17).
 
 **"Timeline".** A row "Timeline" under Rapid check. Tap: opens the Timeline (section 2.16).
 
