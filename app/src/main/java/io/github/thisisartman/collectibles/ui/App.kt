@@ -163,7 +163,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     var whatsNew by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hasCatalogue) { if (hasCatalogue == true && WhatsNew.shouldShow(appContext)) whatsNew = true }
     // Tablets (#151, option B): in a sheet where Nearby's sits instead (below, over the page)
-    if (whatsNew && rememberWideLayout() == null) WhatsNewDialog(onDismiss = { WhatsNew.markSeen(appContext); whatsNew = false })
+    if (whatsNew && rememberWideLayout() == null) WhatsNewDialog(onDismiss = { WhatsNew.markSeen(appContext); whatsNew = false }, onMore = { WhatsNew.markSeen(appContext); whatsNew = false; MoreStart.changelog(); nav.openMore() })
     var bookMarking by remember { mutableStateOf(false) }
 
     // Pending camera capture "findId|uri", kept across process death while the camera is open (FR-9b).
@@ -494,7 +494,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // Tablets (#151): the bar's buttons as two corner islands over the page, + above Nearby on the left,
                 // Settings above My book on the right; drawn over the + card's dim, so + closes it again
                 // What's new on a tablet (#151, option B), after an update: a sheet where Nearby's sits, under the islands
-                if (wide != null && whatsNew) WideWhatsNewSheet(wide, onClose = { WhatsNew.markSeen(appContext); whatsNew = false })
+                if (wide != null && whatsNew) WideWhatsNewSheet(wide, onClose = { WhatsNew.markSeen(appContext); whatsNew = false }, onMore = { WhatsNew.markSeen(appContext); whatsNew = false; MoreStart.changelog(); settings() })
                 // Going to another page puts What's new away, as any page's sheet does (owner, 2026-12-01: it stayed on
                 // top of My book and Settings until its own back arrow)
                 var whatsNewOn by remember { mutableStateOf<String?>(null) }

@@ -208,7 +208,7 @@ fun WideSheetTitle(title: String, onBack: (() -> Unit)?) {
  * notes. Back and the arrow close it, and so does going to another page. Version chips at the bottom show earlier releases.
  */
 @Composable
-fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
+fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit, onMore: () -> Unit) {
     val hand = Handedness.hand(LocalContext.current)
     BackHandler(onBack = onClose)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -222,26 +222,15 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
                 .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
                 .width(PANEL_W).fillMaxHeight()
         }
-        // Version chips at the bottom, where the thumb is (owner, 2026-12-01, #298 option C): the picked release's notes,
-        // then the earlier ones under it
+        // Version chips at the top: the recent three, each showing only its own notes, then More for the changelog
+        // page (owner, 2026-12-01)
         var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         SheetSurface(place) {
             Column {
                 SheetGrip()
                 WideSheetTitle(whatsNewTitle(), onBack = onClose)
+                WhatsNewChips(picked, { picked = it }, onMore, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
                 WhatsNewReleases(picked, Modifier.weight(1f, fill = false))
-                if (WhatsNew.releases.size > 1) androidx.compose.foundation.layout.Row(
-                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-                ) {
-                    WhatsNew.releases.forEachIndexed { i, r ->
-                        androidx.compose.material3.FilterChip(
-                            selected = picked == i, onClick = { picked = i },
-                            label = { Text(r.version) }, modifier = Modifier.heightIn(min = 48.dp),
-                        )
-                    }
-                }
             }
         }
     }

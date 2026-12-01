@@ -660,6 +660,7 @@ fun MoreScreen(
         S_INSPIRED to stringResource(R.string.about_inspired),
         S_LICENCES to stringResource(R.string.about_licences),
         S_PRIVACY to stringResource(R.string.about_privacy),
+        S_CHANGELOG to changelogTitle(),
         S_WEEKLY to stringResource(R.string.more_auto),
         S_PHOTOS to stringResource(R.string.photos_kept),
     )
@@ -667,7 +668,7 @@ fun MoreScreen(
     var feedback by remember { mutableStateOf(false) }
     if (feedback) FeedbackSheet(logFiles = { vm.log.files() }, onDismiss = { feedback = false })
     // Tablets show it in a sheet instead (below)
-    if (whatsNew && wide == null) WhatsNewDialog(onDismiss = { whatsNew = false })
+    if (whatsNew && wide == null) WhatsNewDialog(onDismiss = { whatsNew = false }, onMore = { whatsNew = false; section = S_CHANGELOG })
     LaunchedEffect(Unit) { vm.refresh() }
     val catalogue by vm.catalogue.collectAsState()
     val customNames by vm.customNames.collectAsState()
@@ -1006,6 +1007,7 @@ fun MoreScreen(
                 // Feedback by mail to the owner, with screenshots (2026-11-15)
                 MoreRow(stringResource(R.string.feedback_title), stringResource(R.string.feedback_row_sub)) { feedback = true }
                 MoreRow(stringResource(R.string.help_whats_new), BuildConfig.VERSION_NAME) { whatsNew = true }
+                MoreRow(changelogTitle(), if (isJapanese()) "すべてのバージョンと変更点" else "Every version and what changed") { section = S_CHANGELOG }
                 // The bottom bar's shortcuts, in one line (#223)
                 InfoRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub))
                 // The first-run tour once more (#236), from Nearby
@@ -1064,6 +1066,7 @@ fun MoreScreen(
             S_INSPIRED -> CreditList(stringResource(R.string.about_inspired_intro), INSPIRATION)
             S_LICENCES -> CreditList(stringResource(R.string.about_licences_intro), LIBRARIES)
             S_PRIVACY -> PrivacyPage()
+            S_CHANGELOG -> ChangelogPage()
         }
     }
 
@@ -1086,7 +1089,7 @@ fun MoreScreen(
         // steps aside meanwhile; closing it comes back to Help and about
         if (whatsNew) {
             backdrop()
-            WideWhatsNewSheet(wide, onClose = { whatsNew = false })
+            WideWhatsNewSheet(wide, onClose = { whatsNew = false }, onMore = { whatsNew = false; section = S_CHANGELOG })
         } else WidePanes(
             wide, pageOpen = shownPage != null, backdrop = backdrop,
             list = {
@@ -1118,13 +1121,13 @@ internal object SettingsPages {
     /** Every Settings page, Appearance first: the one a tablet held sideways shows until another is chosen. */
     val all = listOf(
         S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
-        S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS,
+        S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
     )
 
     /** Inner pages go back to their section; sections go back to the list. */
     fun parentOf(section: String?): String? = when (section) {
         S_INSTALLED, S_REGIONS -> S_CATALOGUE
-        S_ABOUT -> S_HELP
+        S_ABOUT, S_CHANGELOG -> S_HELP
         S_ALERT_CATS -> S_ALERTS
         S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
         S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
@@ -1171,6 +1174,7 @@ private const val S_ART = "art"
 private const val S_INSPIRED = "inspired"
 private const val S_LICENCES = "licences"
 private const val S_PRIVACY = "privacy"
+private const val S_CHANGELOG = MoreStart.CHANGELOG
 private const val S_WEEKLY = "weekly"
 private const val S_PHOTOS = "photos"
 

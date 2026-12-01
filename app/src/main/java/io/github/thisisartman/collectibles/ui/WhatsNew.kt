@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,7 +46,19 @@ object WhatsNew {
     )
 
     /** A release's notes, for the version chips (owner, 2026-12-01: chips at the bottom, where the thumb is). */
-    class Release(val version: String, val sections: List<Section>)
+    class Release(val version: String, val sections: List<Section>) {
+        /** When it came out on GitHub (yyyy-mm-dd), or null for this build and releases with no known date. */
+        val date: String? get() = DATES[version]
+    }
+
+    /** Release dates from GitHub; 0.4.0 and older were put on GitHub later, so their dates there are not theirs. */
+    private val DATES = mapOf(
+        "0.7.4" to "2026-11-29", "0.7.3" to "2026-11-29", "0.7.2" to "2026-11-29", "0.7.1" to "2026-11-28",
+        "0.7.0" to "2026-11-26", "0.6.0" to "2026-11-19", "0.5.0" to "2026-11-19",
+    )
+
+    /** The newest releases What's new offers as chips (owner, 2026-12-01: the recent three, then More). */
+    val recent: List<Release> get() = releases.take(3)
 
     /**
      * This version first, then the last releases' notes as they shipped (taken from this file's history). Keep about
@@ -148,6 +164,96 @@ object WhatsNew {
             )
             ),
         ),
+        Release(
+            "0.6.0",
+            listOf(
+            Section(
+                "New in 0.6.0", "0.6.0の新機能",
+                listOf(
+                    "Backups to Google Drive, replaced each week" to "Googleドライブにバックアップ（毎週上書き）",
+                    "Backups to your own server: Nextcloud or any WebDAV, and restore from it" to "自分のサーバーにバックアップ：NextcloudやWebDAV。そこから復元も",
+                    "Report from an item's page: availability, a correction, or something new (the ⋮ menu)" to "詳細ページから報告：配布状況、修正、新しいもの（⋮メニュー）",
+                ),
+            ),
+            Section(
+                "Fixed", "修正",
+                listOf(
+                    "Places you add go under their prefecture" to "追加したスポットが都道府県の下に入ります",
+                    "Maps redraw after a map download" to "地図のダウンロード後に地図が描き直されます",
+                    "Send and Save stay on screen above the keyboard" to "送信・保存ボタンがキーボードの上に表示されたままに",
+                ),
+            )
+            ),
+        ),
+        Release(
+            "0.5.0",
+            listOf(
+            Section(
+                "New in 0.5.0", "0.5.0の新機能",
+                listOf(
+                    "Regions: each prefecture is its own download (Settings, Catalogue, Regions): its cards and stamps, and an offline map if you want one. The app itself is much smaller" to "地域：都道府県ごとにダウンロード（設定 › カタログ › 地域）。カード・スタンプと、必要ならオフライン地図。アプリ本体はかなり小さくなりました",
+                    "Places: for a spot with several things to collect, like a mountain with a stamp and a goshuin. Add one with Add, Category, Place" to "スポット：スタンプと御朱印がある山など、いくつも集められる場所に。追加 › カテゴリー › スポット",
+                    "Change type: the pencil on something you added has a Type row (a station stamp can become a Place; photos stay)" to "種類の変更：自分で追加したものの鉛筆ボタンに「種類」。駅スタンプをスポットに変えられます（写真はそのまま）",
+                    "Opening hours: Open now, Opens at or Closed today, with holidays and the closed-Monday rule; Trip warns about closed stops" to "営業時間：営業中・何時から・本日休みを表示。祝日と月曜休みのルールにも対応。旅程では休みの場所をお知らせ",
+                    "Send feedback: a note and screenshots by email (Settings, Help and about)" to "フィードバック：メモとスクリーンショットをメールで（設定 › ヘルプと情報）",
+                    "One station page: a station's stamp and its Ekitag together, each with its own Collect" to "駅のページを1つに：駅スタンプとエキタグを一緒に。それぞれ「集めた」ボタン付き",
+                ),
+            ),
+            Section(
+                "Better", "改善",
+                listOf(
+                    "Scan: a misread card code offers the closest cards and Type code" to "スキャン：読み違えたカード番号には近いカードと入力を提案",
+                    "Map: category icons when zoomed out, pictures up close, road numbers on the offline map, smoother groups" to "地図：縮小時はカテゴリーのアイコン、拡大で写真。オフライン地図に道路番号。グループの動きもなめらかに",
+                    "Motion: pages and steps slide and fade instead of jumping" to "動き：ページや手順が急に切り替わらず、スライド・フェードします",
+                    "Ekitag pictures: a saved stamp image becomes the whole stamp on its tile" to "エキタグの画像：保存したスタンプ画像がタイルいっぱいに表示されます",
+                    "My book: started prefectures and lines first" to "マイブック：集め始めた都道府県・路線を先頭に",
+                ),
+            ),
+            Section(
+                "Fixed", "修正",
+                listOf(
+                    "Card pictures: the site's \"image coming soon\" picture is no longer kept as a card" to "カード画像：サイトの「画像準備中」をカード画像として保存しません",
+                    "A card's code shows once on its page" to "カードのページで番号が二重に表示されなくなりました",
+                    "Your collection, photos and edits carry over unchanged" to "コレクション・写真・編集内容はそのまま引き継がれます",
+                ),
+            )
+            ),
+        ),
+        Release(
+            "0.4.0",
+            listOf(
+            Section(
+                "New in 0.4.0", "0.4.0の新機能",
+                listOf(
+                    "Map: every pin is its picture, or its category icon; grey until collected. Crowded places show how many; tap to zoom in" to "地図：ピンは写真またはカテゴリーのアイコン。未取得はグレー。多い場所は数で表示、タップで拡大",
+                    "Collection check: choose a category and a prefecture, then swipe right for each one you have, left to skip" to "コレクションチェック：カテゴリーと都道府県を選び、持っているものは右へ、まだのものは左へスワイプ",
+                    "Scan a notebook page: Meguri finds each stamp, cleans it and reads the station; choose a date or leave it as had before Meguri" to "手帳のページをスキャン：スタンプを見つけて整え、駅名を読み取り。日付を選ぶか、Meguri以前のものとして保存",
+                    "Scan a card: when the code can't be read, Retake photo or Type code" to "カードのスキャン：コードが読めないときは撮り直しか入力",
+                    "Search: any part of a card code, either language, nearest first, in every search box" to "検索：カード番号の一部、どちらの言語でも、近い順。すべての検索で",
+                    "Stations: a station's stamp and its Ekitag are one tile; the badge fills in when you have the Ekitag" to "駅：駅スタンプとエキタグを1つのタイルに。エキタグを持つとバッジが塗られます",
+                    "Remove: an item you added, or a catalogue item from your collection (More options on its page)" to "削除：自分で追加したアイテム、またはコレクションから外す（アイテムの「その他のオプション」）",
+                    "Photos: name an Other photo; Remove asks first" to "写真：「その他」の写真に名前を。削除の前に確認",
+                ),
+            ),
+            Section(
+                "Settings", "設定",
+                listOf(
+                    "Appearance: Phone, Light or Dark; Meguri or Wallpaper colours" to "表示：端末・ライト・ダーク、Meguriか壁紙の色",
+                    "Alerts: Off, Travelling or Always; one distance slider, with custom distances for any category" to "通知：オフ・移動中・常に。距離のスライダー1つ、カテゴリーごとのカスタム距離も",
+                    "Backup and data: weekly backup with or without photos, how many to keep, Photos kept in Meguri, your categories" to "バックアップとデータ：毎週のバックアップ（写真あり・なし、残す数）、Meguriに保存した写真、自分のカテゴリー",
+                    "About: credits with links to every source and licence, and a Privacy page" to "情報：すべての出典とライセンスへのリンク、プライバシー",
+                ),
+            ),
+            Section(
+                "Fixed", "修正",
+                listOf(
+                    "Dates look the same everywhere" to "日付の表示をアプリ全体でそろえました",
+                    "Work started in Settings (backups, card pictures) keeps going when you leave" to "設定で始めた作業（バックアップ・カード画像）は画面を離れても続きます",
+                    "Distances on Nearby update as you move" to "「近く」の距離は移動に合わせて更新",
+                ),
+            )
+            ),
+        ),
     )
 
     fun shouldShow(context: Context): Boolean {
@@ -170,8 +276,9 @@ object WhatsNew {
 }
 
 @Composable
-fun WhatsNewDialog(onDismiss: () -> Unit) {
+fun WhatsNewDialog(onDismiss: () -> Unit, onMore: () -> Unit) {
     val ja = isJapanese()
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     // Laid out like AFinity's changelog (owner, 2026-11-10: "difficult to tell whether the changelog is scrollable"):
     // an icon, the title and the version in a pill, then the notes in an inset box whose rounded edge cuts them off,
     // so it reads as a box that scrolls; Close at the bottom
@@ -188,14 +295,15 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(whatsNewTitle(), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(10.dp))
-                WhatsNewVersion()
-                Spacer(Modifier.height(16.dp))
+                // The recent three versions, then More for the changelog page (owner, 2026-12-01)
+                WhatsNewChips(picked, { picked = it }, onMore)
+                Spacer(Modifier.height(12.dp))
                 androidx.compose.material3.Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                     // A visibly different tone from the dialog (the lowest container was the same white in light mode)
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-                ) { WhatsNewNotes(Modifier.heightIn(max = 440.dp)) }
+                ) { WhatsNewReleases(picked, Modifier.heightIn(max = 440.dp)) }
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = androidx.compose.ui.Alignment.CenterEnd) {
                     TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (ja) "閉じる" else "Close") }
                 }
@@ -232,8 +340,8 @@ fun WhatsNewNotes(modifier: Modifier = Modifier) {
 }
 
 /**
- * The tablet sheet's notes: release [picked] of [WhatsNew.releases], then each earlier one under a line, so the
- * sheet's height is used; scrolls back to the top when another release is picked.
+ * The tablet sheet's notes: only release [picked] of [WhatsNew.releases] (owner, 2026-12-01: a chip shows that
+ * version's notes only); scrolls back to the top when another release is picked.
  */
 @Composable
 fun WhatsNewReleases(picked: Int, modifier: Modifier = Modifier) {
@@ -244,20 +352,34 @@ fun WhatsNewReleases(picked: Int, modifier: Modifier = Modifier) {
         modifier.verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        WhatsNew.releases.drop(picked).forEachIndexed { k, r ->
-            if (k > 0) androidx.compose.material3.HorizontalDivider()
-            r.sections.forEach { s ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (ja) s.ja else s.en, style = MaterialTheme.typography.titleMedium)
-                    s.items.forEach { (en, jp) ->
-                        androidx.compose.foundation.layout.Row {
-                            Text("•", Modifier.width(16.dp), style = MaterialTheme.typography.bodyMedium)
-                            Text(if (ja) jp else en, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
+        WhatsNew.releases.getOrNull(picked)?.sections?.forEach { ReleaseSection(it) }
+    }
+}
+
+/**
+ * What's new's chips (owner, 2026-12-01): the recent three versions, each showing only its own notes, then More,
+ * which opens the changelog page with every version. At the top of the dialog and the tablet's sheet.
+ */
+@Composable
+fun WhatsNewChips(picked: Int, onPick: (Int) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
+    val ja = isJapanese()
+    androidx.compose.foundation.layout.Row(
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        WhatsNew.recent.forEachIndexed { i, r ->
+            androidx.compose.material3.FilterChip(
+                selected = picked == i, onClick = { onPick(i) }, label = { Text(r.version) }, modifier = Modifier.heightIn(min = 48.dp),
+            )
         }
+        androidx.compose.material3.AssistChip(
+            onClick = onMore, label = { Text(if (ja) "もっと見る" else "More") }, modifier = Modifier.heightIn(min = 48.dp),
+            trailingIcon = {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp),
+                )
+            },
+        )
     }
 }
 

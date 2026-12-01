@@ -314,6 +314,14 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         }
     }
     LaunchedEffect(picking) { if (picking) { if (wide != null) wideStop = SheetStop.FULL else runCatching { sheet.bottomSheetState.expand() } } }
+    // Upright on a tablet, searching raises the sheet to full height (above the keyboard), and leaving an empty search
+    // puts it back where it was (owner, 2026-12-01: the search field was hidden behind the keyboard)
+    var raisedFrom by remember { mutableStateOf<SheetStop?>(null) }
+    LaunchedEffect(searchFocused, wide?.portrait) {
+        if (wide?.portrait != true) return@LaunchedEffect
+        if (searchFocused && wideStop != SheetStop.FULL && placeId == null) { raisedFrom = wideStop; wideStop = SheetStop.FULL }
+        else if (!searchFocused && query.isEmpty()) { raisedFrom?.let { wideStop = it }; raisedFrom = null }
+    }
     // Tablets: the onboarding runs in the sheet, so it is never pulled down to its handle meanwhile
     LaunchedEffect(inOnboarding, wide != null) { if (inOnboarding && wide != null && wideStop == SheetStop.STOWED) wideStop = SheetStop.HALF }
     // A hold on Nearby in the bottom bar opens the list to full screen (#223), once per hold
