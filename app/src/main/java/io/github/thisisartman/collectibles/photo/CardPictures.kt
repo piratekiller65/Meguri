@@ -111,4 +111,17 @@ object CardPictures {
     }
 
     fun sizeBytes(context: Context): Long = dir(context).listFiles()?.sumOf { it.length() } ?: 0L
+
+    /** Removes the pictures of [codes] only: one prefecture's cards, from its row in Catalogue (#321). */
+    fun remove(context: Context, codes: Collection<String>) {
+        val gone = codes.filter { validCode(it) }.toSet()
+        gone.forEach { file(context, it).delete() }
+        _have.value = _have.value - gone
+        prefs(context).edit().apply { gone.forEach { remove(it) } }.apply()
+        _none.value = _none.value - gone
+    }
+
+    /** Bytes the pictures of [codes] take on this phone. */
+    fun sizeBytes(context: Context, codes: Collection<String>): Long =
+        codes.filter { validCode(it) && it in _have.value }.sumOf { file(context, it).length() }
 }

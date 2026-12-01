@@ -39,18 +39,29 @@ class SettingsWork @Inject constructor() {
     /** Card pictures being downloaded: done and total, or null when idle. */
     val cardProgress: StateFlow<Pair<Int, Int>?> = _cardProgress.asStateFlow()
 
-    /** Starts the card picture download unless one is already running; [onDone] gets what came of it. */
+    private val _cardRegion = MutableStateFlow<String?>(null)
+
+    /** The prefecture whose card pictures are downloading (#321), or null for every card or when idle. */
+    val cardRegion: StateFlow<String?> = _cardRegion.asStateFlow()
+
+    /**
+     * Starts the card picture download unless one is already running; [onDone] gets what came of it. [region] names
+     * the prefecture when only its cards are fetched, so only its row in Catalogue shows how far.
+     */
     fun downloadCards(
         download: suspend (onProgress: (Int, Int) -> Unit) -> io.github.thisisartman.collectibles.photo.CardPictures.Result,
+        region: String? = null,
         onDone: (io.github.thisisartman.collectibles.photo.CardPictures.Result) -> Unit,
     ) {
         if (_cardProgress.value != null) return
         _cardProgress.value = 0 to 0
+        _cardRegion.value = region
         launch {
             try {
                 onDone(download { d, t -> _cardProgress.value = d to t })
             } finally {
                 _cardProgress.value = null
+                _cardRegion.value = null
             }
         }
     }

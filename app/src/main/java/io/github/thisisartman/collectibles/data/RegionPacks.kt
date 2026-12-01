@@ -83,17 +83,25 @@ class RegionPacks @Inject constructor(
 
     /**
      * Downloads and installs [packs] one by one; [onProgress] gets bytes done and bytes in all. Stops at the first
-     * failure and says which; what was installed before it stays installed.
+     * failure and says which; what was installed before it stays installed. When [stop] turns true (Cancel in the
+     * download queue, #321) it stops within the file it is reading and fails with [Stopped].
      */
-    suspend fun install(packs: List<Pack>, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<Int> = withContext(Dispatchers.IO) {
+    suspend fun install(
+        packs: List<Pack>, stop: () -> Boolean = { false }, onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): Result<Int> = withContext(Dispatchers.IO) {
         val total = packs.sumOf { it.bytes }
         var done = 0L
         var installedNow = 0
         for (p in packs) {
+            if (stop()) {
+                log.i("Packs", "Stopped before ${p.id}")
+                return@withContext Result.failure(Stopped())
+            }
+            val tmp = SafeFiles.child(dir, p.file + ".part")
             val ok = runCatching {
-                val tmp = SafeFiles.child(dir, p.file + ".part") ?: error("bad pack file name")
+                @Suppress("NAME_SHADOWING") val tmp = tmp ?: error("bad pack file name")
                 // No more than the index says the file is (A6): an endless answer can't fill the phone
-                download(BuildConfig.PACKS_URL + p.file, tmp, p.bytes) { n -> onProgress(done + n, total) }
+                download(BuildConfig.PACKS_URL + p.file, tmp, p.bytes, stop) { n -> onProgress(done + n, total) }
                 val sha = sha256(tmp)
                 check(sha == p.sha256) { "checksum differs for ${p.file}" }
                 if (p.isMap) {
@@ -108,8 +116,12 @@ class RegionPacks @Inject constructor(
                 if (p.isMap) io.github.thisisartman.collectibles.ui.OfflineMap.changed()
             }
             if (ok.isFailure) {
-                log.e("Packs", "Installing ${p.id} failed", ok.exceptionOrNull())
-                return@withContext Result.failure(ok.exceptionOrNull()!!)
+                val e = ok.exceptionOrNull()!!
+                // The half-read file goes now, not at the next start
+                runCatching { tmp?.delete() }
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is Stopped) log.i("Packs", "Stopped during ${p.id}") else log.e("Packs", "Installing ${p.id} failed", e)
+                return@withContext Result.failure(e)
             }
             done += p.bytes
             installedNow++
@@ -134,6 +146,20 @@ class RegionPacks @Inject constructor(
         log.i("Packs", "Removed $prefecture: $removed items")
         removed
     }
+
+    /** Takes only a prefecture's offline map off this phone (#321); its cards and stamps stay. */
+    suspend fun removeMap(prefecture: String, index: PackIndex) = withContext(Dispatchers.IO) {
+        for (p in index.of(prefecture).filter { it.isMap && it.id in installed.value }) {
+            SafeFiles.child(dir, p.file)?.delete()
+            prefs.edit().remove(p.id).apply()
+        }
+        _installed.value = readInstalled()
+        io.github.thisisartman.collectibles.ui.OfflineMap.changed()
+        log.i("Packs", "Removed the map of $prefecture")
+    }
+
+    /** A download stopped on purpose (Cancel in the queue), not a failure. */
+    class Stopped : Exception("stopped")
 
     /**
      * After a restore (#209): a catalogue pack marked as installed whose items the backup didn't carry is no longer
@@ -178,13 +204,14 @@ class RegionPacks @Inject constructor(
         return c.inputStream
     }
 
-    private fun download(url: String, to: File, limit: Long, onBytes: (Long) -> Unit) {
+    private fun download(url: String, to: File, limit: Long, stop: () -> Boolean, onBytes: (Long) -> Unit) {
         get(url).use { input ->
             to.outputStream().use { out ->
                 val buf = ByteArray(64 * 1024)
                 var n = 0L
                 var last = 0L
                 while (true) {
+                    if (stop()) throw Stopped()
                     val r = input.read(buf)
                     if (r < 0) break
                     n += r
