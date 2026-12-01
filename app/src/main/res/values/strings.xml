@@ -9,7 +9,6 @@
     <string name="nearby_no_position">No position yet · A to Z</string>
     <string name="nearby_try_again">Try again</string>
     <string name="nearby_from_fix">From your position at %1$s</string>
-    <string name="nearby_empty_book">Nothing logged yet. Tap + to log your first find.</string>
     <string name="nearby_allow_location">Allow location</string>
     <string name="nearby_allow_in_settings">Allow location in Settings</string>
     <string name="nearby_turn_on_location">Turn on location</string>
@@ -24,7 +23,6 @@
 
     <string name="got_it">Collect</string>
     <string name="a11y_got_it">Collect %1$s</string>
-    <string name="a11y_photo">Photo of %1$s</string>
     <string name="a11y_remove_find">Remove the find from %1$s</string>
     <string name="state_collected">Collected</string>
     <string name="state_to_get">Not collected</string>
@@ -78,10 +76,10 @@
     <string name="item_call">Call</string>
     <string name="item_remove_find">Remove</string>
     <string name="item_remove_find_title">Remove this find?</string>
-    <string name="item_remove_find_text">This removes the find from %1$s. If it is the only one, the item goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
+    <string name="item_remove_find_text">This removes the find from %1$s. If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
     <string name="line_nearest">Next: %1$s · %2$s</string>
 
-    <string name="new_title">New item</string>
+    <string name="new_title">New collectible</string>
     <string name="new_save">Collect</string>
 
     <string name="more_title">Settings</string>
@@ -105,15 +103,15 @@
     <string name="photo_file">Add photos from a file</string>
     <string name="photo_file_sub">Adds the photos in a Meguri photo file to your collection. Nothing here is replaced or removed.</string>
     <string name="photo_file_title">Add these photos?</string>
-    <string name="photo_file_body">%1$d photos: %2$d items you have get their photos, and %3$d new items of your own are added. A copy of the current data is saved to Downloads first.</string>
+    <string name="photo_file_body">%1$d photos: %2$d of your collectibles get their photos, and %3$d new ones of your own are added. A copy of the current data is saved to Downloads first.</string>
     <!-- #296: where a Place's stamp or goshuin photo goes, on the review before adding -->
     <string name="import_route_line">%1$s → %2$s</string>
     <string name="import_own_stamp">Add as your own stamp here</string>
     <string name="import_own_goshuin">Add as your own goshuin here</string>
-    <string name="photo_file_missing">%1$d items aren\'t on this phone, so their photos are left out. Download their region, then add the file again.</string>
+    <string name="photo_file_missing">%1$d collectibles aren\'t on this phone, so their photos are left out. Download their region, then add the file again.</string>
     <string name="photo_file_problems">%1$d lines couldn\'t be read and are left out.</string>
     <string name="photo_file_add">Add</string>
-    <string name="photo_file_done">Added %1$d photos, with %2$d new items. %3$d were already here.</string>
+    <string name="photo_file_done">Added %1$d photos, with %2$d new collectibles. %3$d were already here.</string>
     <string name="photo_file_some_failed">%1$d photos couldn\'t be read. The log says which.</string>
     <string name="photo_file_not">This isn\'t a Meguri photo file.</string>
     <string name="photo_file_failed">Couldn\'t add the photos. The log says why.</string>
@@ -133,9 +131,9 @@
     <string name="more_auto_sub_failed">The last weekly backup failed. Tap to choose where again.</string>
     <string name="more_auto_now">Run the weekly backup now</string>
     <string name="more_import">Load catalogue (CSV)</string>
-    <string name="more_import_sub">Adds or updates items and railway lines. Your finds are never removed.</string>
+    <string name="more_import_sub">Adds or updates collectibles and railway lines. Your finds are never removed.</string>
     <string name="more_import_done">Catalogue loaded: %1$d new, %2$d updated, %3$d railway lines</string>
-    <string name="more_import_same">Catalogue already up to date: %1$d items, %2$d railway lines</string>
+    <string name="more_import_same">Catalogue already up to date: %1$d collectibles, %2$d railway lines</string>
     <string name="more_import_none">No catalogue rows found in that file. Is it the catalogue CSV?</string>
     <string name="more_import_failed">Couldn\'t read the catalogue: %1$s</string>
     <string name="more_logs">Logs</string>
@@ -170,7 +168,6 @@
     <string name="setup_sub">Set battery use for Meguri to Unrestricted, so the phone does not stop alerts.</string>
     <string name="setup_sub_samsung">Set battery use for Meguri to Unrestricted and keep it out of Sleeping apps, so the phone does not stop alerts.</string>
     <string name="notif_off">Notifications are off for Meguri. Alerts need them: tap to turn them on.</string>
-    <string name="alerts_channel">Near something to get</string>
     <string name="alerts_channel_sub">When you are close to something you still need</string>
     <string name="trip_channel">Travelling alerts</string>
     <string name="trip_channel_sub">Shown while Travelling alerts are on</string>
@@ -180,7 +177,7 @@
     <string name="alert_dismiss">Dismiss</string>
     <string name="alert_logged">Collected %1$s</string>
     <string name="trip_on_until">Travelling alerts on until %1$s</string>
-    <string name="trip_checking">Looking for things to get nearby</string>
+    <string name="trip_checking">Looking for collectibles nearby</string>
     <string name="trip_nearest">Nearest: %1$s · %2$s</string>
     <string name="trip_stop">Stop</string>
     <string name="trip_quiet">%1$s · quiet until %2$s</string>
@@ -193,7 +190,6 @@
     <string name="map_not_collected">Not collected</string>
     <string name="nearby_tab_stamps">Stamps</string>
     <string name="nearby_tab_cards">Cards</string>
-    <string name="nearby_kind_all">All</string>
     <string name="nearby_sort">Sort</string>
     <string name="nearby_sort_near">Nearest</string>
     <string name="nearby_sort_az">A to Z</string>
@@ -222,7 +218,6 @@
     <string name="a11y_photo_kind">Photo: %1$s. Tap to change or remove.</string>
     <string name="menu_settings">Settings</string>
     <string name="menu_open">More options</string>
-    <string name="nav_log">Log</string>
     <string name="nearby_search">Search stamps and cards</string>
     <string name="nearby_search_clear">Clear search</string>
     <string name="nearby_recenter">My location</string>
@@ -239,7 +234,7 @@
     <string name="item_map_not_saved">The map for this place is not saved on this phone, so it needs internet here.</string>
     <string name="search_show_on_map">Show on map</string>
     <string name="type_custom">Your own category</string>
-    <string name="kind_item">The item</string>
+    <string name="kind_item">The collectible</string>
     <string name="item_place">Where</string>
     <string name="new_where">Where</string>
     <string name="new_use_position">Use my position</string>
@@ -249,7 +244,7 @@
     <string name="new_offline">You\'re offline. Search again when you\'re online.</string>
     <string name="new_position_found">Your position is used, unless you search for the place.</string>
     <string name="new_position_finding">Finding your position…</string>
-    <string name="new_position_none">Your position isn\'t found yet. Without it, the item is saved with no place. You can add one later in Edit details.</string>
+    <string name="new_position_none">Your position isn\'t found yet. Without it, the collectible is saved with no place. You can add one later in Edit details.</string>
     <string name="new_already">Already in Meguri: %1$s</string>
     <string name="new_already_open">Open</string>
     <string name="new_already_use">Use it</string>
@@ -461,7 +456,7 @@
     <plurals name="share_hidden"><item quantity="one">Your gallery hid where %d photo was taken, so it can\'t be grouped by place. Meguri can read it if you allow photo access and photo locations.</item><item quantity="other">Your gallery hid where %d photos were taken, so they can\'t be grouped by place. Meguri can read it if you allow photo access and photo locations.</item></plurals>
     <string name="share_allow_places">Allow</string>
     <!-- My book by type (B1) -->
-    <string name="book_your_collections">Your collections</string>
+    <string name="book_your_collections">Your categories</string>
     <string name="kind_your_own">your own</string>
     <plurals name="kind_lines"><item quantity="one">%d line</item><item quantity="other">%d lines</item></plurals>
     <plurals name="kind_prefectures"><item quantity="one">%d prefecture</item><item quantity="other">%d prefectures</item></plurals>
@@ -470,14 +465,10 @@
     <string name="timeline_empty">Nothing collected yet. Each find keeps the day it was collected.</string>
     <string name="filter_all">All</string>
     <string name="filter_have">Collected</string>
-    <string name="photo_hint_setting">Photo suggestions</string>
-    <string name="photo_hint_setting_sub">When you take a photo with the camera near something you have not collected, Meguri offers to add it. Needs access to your photos.</string>
     <string name="photo_hint_title">Photo near %1$s</string>
     <string name="photo_hint_text">%1$s · %2$s from where it was taken</string>
     <string name="photo_hint_attach">Attach</string>
     <string name="photo_hint_pick">Pick another</string>
-    <string name="photo_hint_channel">Photo suggestions</string>
-    <string name="photo_hint_channel_sub">A new photo taken near something you have not collected</string>
     <string name="photo_view_fullscreen">View full screen</string>
     <string name="photo_view_close">Close</string>
     <string name="photo_edit">Edit</string>
@@ -557,7 +548,6 @@
     <string name="scan_tutorial_text">Every manhole card prints its code in the top right corner, in small letters like 15-202-A001.</string>
     <string name="scan_tutorial_ok">Got it</string>
     <string name="add_scan">Scan</string>
-    <string name="add_search">Search</string>
     <string name="add_new">Add</string>
     <string name="add_name">Name</string>
     <string name="add_other_name">Name in another language (optional)</string>
@@ -572,7 +562,7 @@
     <string name="add_new_kind_note">It becomes a category of its own, with its own place in My book.</string>
     <string name="add_save_photo">Photo</string>
     <string name="scan_reading">Reading the card…</string>
-    <string name="scan_unavailable">The scanner isn\'t available on this phone (it needs Google Play services). Add the photo from the item page instead.</string>
+    <string name="scan_unavailable">The scanner isn\'t available on this phone (it needs Google Play services). Add the photo from the collectible\'s page instead.</string>
     <string name="scan_no_match">Which card is this?</string>
     <string name="scan_found">Code %1$s</string>
     <string name="scan_unknown_code">Read as %1$s, which isn\'t in Meguri. A digit may have been misread: type the code, or pick the card by hand.</string>
@@ -609,7 +599,6 @@
     <string name="alerts_every">All categories</string>
     <string name="alerts_categories">Alert categories</string>
     <string name="alerts_categories_sub">%1$d of %2$d</string>
-    <string name="alerts_same">Default (%1$s)</string>
     <string name="alerts_station_short">Only where you get off today</string>
     <string name="backup_section">Backup</string>
     <string name="photos_section">Photos</string>
@@ -630,7 +619,6 @@
         <item quantity="other">%1$d photos can no longer be found.</item>
     </plurals>
     <string name="weekly_explain">Once a week Meguri saves a backup where you choose.</string>
-    <string name="weekly_folder">Folder</string>
     <string name="weekly_photos">Include photos</string>
     <string name="weekly_photos_sub">Bigger files, and the photos come back on a new phone</string>
     <string name="weekly_keep">Keep</string>
@@ -640,8 +628,8 @@
     <string name="cat_edit_title">Edit category</string>
     <string name="cat_remove">Remove</string>
     <plurals name="cat_remove_blocked">
-        <item quantity="one">It has %1$d item. To remove the category, remove the item first: open it, then More options, Remove item.</item>
-        <item quantity="other">It has %1$d items. To remove the category, remove them first: open each, then More options, Remove item.</item>
+        <item quantity="one">It has %1$d collectible. To remove the category, remove the collectible first: open it, then More options, Remove collectible.</item>
+        <item quantity="other">It has %1$d collectibles. To remove the category, remove them first: open each, then More options, Remove collectible.</item>
     </plurals>
     <string name="cat_empty">No custom types yet.</string>
     <string name="alerts_target_own">Custom distance. The other categories use the default.</string>
@@ -694,7 +682,7 @@
     <string name="credit_osm">Map data, station positions and places</string>
     <string name="credit_openfreemap">Map tiles when online</string>
     <string name="credit_protomaps">Offline map pack</string>
-    <string name="credit_nominatim">Finding a place when you add an item</string>
+    <string name="credit_nominatim">Finding a place when you add a collectible</string>
     <string name="credit_ekikara">Manhole card list and card pictures. Pictures © GKP and each city</string>
     <string name="credit_mlit_dams">Dam card list. 出典：国土交通省ウェブサイト</string>
     <string name="credit_mlit_michi">Roadside station list. 出典：国土交通省ウェブサイト</string>
@@ -720,7 +708,7 @@
     <string name="privacy_online">Online services</string>
     <string name="privacy_online_sub">Meguri connects to these services only when you use the feature listed. Tap a name to open the service, or the button for its privacy policy.</string>
     <string name="privacy_tiles">Map tiles outside the offline pack: the area you look at</string>
-    <string name="privacy_places">Place search, when adding or editing an item and for places in a pasted Google Maps link: the name, and the area around your position (about 50 km, from a position rounded to about 1 km) so nearby places come first</string>
+    <string name="privacy_places">Place search, when adding or editing a collectible and for places in a pasted Google Maps link: the name, and the area around your position (about 50 km, from a position rounded to about 1 km) so nearby places come first</string>
     <string name="privacy_feedback">Send feedback, when you use it: your note, screenshots you add, the app version and phone model, and the app log if you tick it, mailed to the developer from your mail app</string>
     <string name="privacy_exact">Backups, the safety copies Meguri keeps before a restore or import, and the Trip report CSV hold exact positions and times. Share them with care.</string>
     <string name="privacy_cards">Card pictures, when you tap Download: the card codes</string>
@@ -740,8 +728,8 @@
     <string name="check_pick_another">Choose another prefecture</string>
     <string name="remove">Remove</string>
     <string name="more_options">More options</string>
-    <string name="item_remove">Remove item</string>
-    <string name="item_remove_title">Remove this item?</string>
+    <string name="item_remove">Remove collectible</string>
+    <string name="item_remove_title">Remove this collectible?</string>
     <string name="item_remove_text">It leaves Meguri with its finds and photos. Photos you took with the camera stay in your gallery.</string>
     <string name="item_remove_collection">Remove from my collection</string>
     <string name="item_remove_collection_title">Remove from your collection?</string>

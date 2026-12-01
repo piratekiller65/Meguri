@@ -9,7 +9,6 @@
     <string name="nearby_no_position">現在地がまだ取れません・名前順</string>
     <string name="nearby_try_again">もう一度試す</string>
     <string name="nearby_from_fix">%1$s時点の現在地から</string>
-    <string name="nearby_empty_book">まだ記録がありません。＋をタップして最初の記録を。</string>
     <string name="nearby_allow_in_settings">設定で位置情報を許可</string>
     <string name="nearby_turn_on_location">位置情報をオンにする</string>
     <string name="nearby_allow_location">位置情報を許可</string>
@@ -23,7 +22,6 @@
     <string name="type_ekitag_plural">エキタグ</string>
 
     <string name="a11y_got_it">%1$sを集める</string>
-    <string name="a11y_photo">%1$sの写真を撮る</string>
     <string name="a11y_remove_find">%1$sの記録を削除</string>
     <string name="state_collected">取得済み</string>
     <string name="state_to_get">未取得</string>
@@ -81,7 +79,7 @@
     <string name="item_remove_find_text">%1$sの記録を削除します。ほかになければ未取得に戻ります。写真はMeguriから消えます（カメラで撮った写真はギャラリーに残ります）。</string>
     <string name="line_nearest">次：%1$s・%2$s</string>
 
-    <string name="new_title">新しい項目</string>
+    <string name="new_title">新しいアイテム</string>
     <string name="new_save">集める</string>
 
     <string name="more_title">設定</string>
@@ -105,14 +103,14 @@
     <string name="photo_file">ファイルから写真を追加</string>
     <string name="photo_file_sub">Meguriの写真ファイルの写真をコレクションに追加します。今あるデータは置き換えも削除もされません。</string>
     <string name="photo_file_title">この写真を追加しますか？</string>
-    <string name="photo_file_body">写真%1$d枚：持っている項目%2$d件に写真を付け、自分の項目を%3$d件新しく作ります。現在のデータのコピーを先に「ダウンロード」へ保存します。</string>
+    <string name="photo_file_body">写真%1$d枚：持っているアイテム%2$d件に写真を付け、自分のアイテムを%3$d件新しく作ります。現在のデータのコピーを先に「ダウンロード」へ保存します。</string>
     <string name="import_route_line">%1$s → %2$s</string>
     <string name="import_own_stamp">自分のスタンプとしてここに追加</string>
     <string name="import_own_goshuin">自分の御朱印としてここに追加</string>
-    <string name="photo_file_missing">この端末にない項目が%1$d件あるため、その写真は追加しません。地域をダウンロードしてから、もう一度追加してください。</string>
+    <string name="photo_file_missing">この端末にないアイテムが%1$d件あるため、その写真は追加しません。地域をダウンロードしてから、もう一度追加してください。</string>
     <string name="photo_file_problems">読めない行が%1$d行あり、除外しました。</string>
     <string name="photo_file_add">追加</string>
-    <string name="photo_file_done">写真を%1$d枚追加しました（新しい項目%2$d件）。%3$d枚はすでにありました。</string>
+    <string name="photo_file_done">写真を%1$d枚追加しました（新しいアイテム%2$d件）。%3$d枚はすでにありました。</string>
     <string name="photo_file_some_failed">%1$d枚の写真を読めませんでした。詳細はログにあります。</string>
     <string name="photo_file_not">Meguriの写真ファイルではありません。</string>
     <string name="photo_file_failed">写真を追加できませんでした。理由はログにあります。</string>
@@ -132,9 +130,9 @@
     <string name="more_auto_sub_failed">前回の毎週のバックアップに失敗しました。タップして保存先を選び直してください。</string>
     <string name="more_auto_now">毎週のバックアップを今すぐ実行</string>
     <string name="more_import">カタログを読み込む（CSV）</string>
-    <string name="more_import_sub">項目と路線を追加・更新します。記録は削除されません。</string>
+    <string name="more_import_sub">アイテムと路線を追加・更新します。記録は削除されません。</string>
     <string name="more_import_done">カタログを読み込みました：新規%1$d件、更新%2$d件、路線%3$d本</string>
-    <string name="more_import_same">カタログは最新です：項目%1$d件、路線%2$d本</string>
+    <string name="more_import_same">カタログは最新です：アイテム%1$d件、路線%2$d本</string>
     <string name="more_import_none">このファイルにカタログの行がありません。カタログのCSVですか？</string>
     <string name="more_import_failed">カタログを読み込めませんでした：%1$s</string>
     <string name="more_logs">ログ</string>
@@ -169,7 +167,6 @@
     <string name="setup_sub">Meguriの電池の使用を「制限なし」にしてください。</string>
     <string name="setup_sub_samsung">Meguriの電池の使用を「制限なし」にし、「スリープ中のアプリ」に入れないでください。</string>
     <string name="notif_off">Meguriの通知がオフです。タップしてオンにしてください。</string>
-    <string name="alerts_channel">未取得のものが近く</string>
     <string name="alerts_channel_sub">まだ持っていないものの近くに来たとき</string>
     <string name="trip_channel">移動中の通知</string>
     <string name="trip_channel_sub">移動中の通知がオンの間に表示</string>
@@ -192,7 +189,6 @@
     <string name="map_not_collected">未取得</string>
     <string name="nearby_tab_stamps">スタンプ</string>
     <string name="nearby_tab_cards">カード</string>
-    <string name="nearby_kind_all">すべて</string>
     <string name="nearby_sort">並べ替え</string>
     <string name="nearby_sort_near">近い順</string>
     <string name="nearby_sort_az">名前順</string>
@@ -221,7 +217,6 @@
     <string name="a11y_photo_kind">写真：%1$s。タップで変更・削除</string>
     <string name="menu_settings">設定</string>
     <string name="menu_open">その他のオプション</string>
-    <string name="nav_log">記録</string>
     <string name="nearby_search">スタンプやカードを検索</string>
     <string name="nearby_search_clear">検索を消す</string>
     <string name="nearby_recenter">現在地</string>
@@ -395,8 +390,8 @@
     <plurals name="onb_finished_title">
         <item quantity="other">マイブックに%d件追加しました</item>
     </plurals>
-    <string name="onb_finished_how">取得したものは右下の「マイブック」にあります。開いて写真や詳細を追加できます。</string>
-    <string name="onb_finished_profile">マイブックへ</string>
+    <string name="onb_finished_how">取得したものは右下の「コレクション」にあります。開いて写真や詳細を追加できます。</string>
+    <string name="onb_finished_profile">コレクションへ</string>
     <string name="onb_finished_done">完了</string>
     <plurals name="profile_collections">
         <item quantity="other">カテゴリー</item>
@@ -454,8 +449,8 @@
     <plurals name="share_hidden"><item quantity="other">ギャラリーが %d 枚の撮影場所を隠しているため、場所ごとにまとめられません。写真へのアクセスと位置情報を許可すると読み取れます。</item></plurals>
     <string name="share_allow_places">許可する</string>
     <!-- My book as kinds (B1) -->
-    <string name="book_your_collections">コレクション</string>
-    <string name="kind_your_own">自分のコレクション</string>
+    <string name="book_your_collections">カテゴリー</string>
+    <string name="kind_your_own">自分のカテゴリー</string>
     <plurals name="kind_lines"><item quantity="other">%d 路線</item></plurals>
     <plurals name="kind_prefectures"><item quantity="other">%d 都道府県</item></plurals>
     <string name="kind_next">次：%s</string>
@@ -463,14 +458,10 @@
     <string name="timeline_empty">まだ集めたものがありません。集めたものはそれぞれ集めた日に残ります。</string>
     <string name="filter_all">すべて</string>
     <string name="filter_have">取得済み</string>
-    <string name="photo_hint_setting">写真の提案</string>
-    <string name="photo_hint_setting_sub">カメラで未取得のものの近くで撮った写真を、Meguriが追加するよう提案します。写真へのアクセスが必要です。</string>
     <string name="photo_hint_title">%1$sの近くの写真</string>
     <string name="photo_hint_text">%1$s・撮影場所から%2$s</string>
     <string name="photo_hint_attach">追加</string>
     <string name="photo_hint_pick">別のものを選ぶ</string>
-    <string name="photo_hint_channel">写真の提案</string>
-    <string name="photo_hint_channel_sub">未取得のものの近くで撮った新しい写真</string>
     <string name="photo_view_fullscreen">全画面で見る</string>
     <string name="photo_view_close">閉じる</string>
     <string name="photo_edit">編集</string>
@@ -546,7 +537,6 @@
     <string name="scan_tutorial_text">マンホールカードのコードは、右上に小さく「15-202-A001」のように書かれています。</string>
     <string name="scan_tutorial_ok">わかった</string>
     <string name="add_scan">スキャン</string>
-    <string name="add_search">検索</string>
     <string name="add_new">追加</string>
     <string name="add_name">名前</string>
     <string name="add_other_name">別の言語での名前（任意）</string>
@@ -558,7 +548,7 @@
     <string name="add_kind_hint">選ぶか、新しい種類を入力</string>
     <string name="add_new_kind">新しいカテゴリー：%1$s</string>
     <string name="add_new_kind_pick">新しい種類のカード・スタンプ・その他を選んでください。</string>
-    <string name="add_new_kind_note">独立したカテゴリーとして、マイブックに加わります。</string>
+    <string name="add_new_kind_note">独立したカテゴリーとして、コレクションに加わります。</string>
     <string name="add_save_photo">写真</string>
     <string name="scan_reading">カードを読み取り中…</string>
     <string name="scan_unavailable">この端末ではスキャナーを使えません（Google Play開発者サービスが必要）。アイテムのページから写真を追加してください。</string>
@@ -592,12 +582,11 @@
     <string name="alerts_mode_off">オフ</string>
     <string name="alerts_mode_trip">移動中</string>
     <string name="alerts_mode_always">常に</string>
-    <string name="alerts_mode_sub">移動中：深夜0時まで、または旅の間。常に：Meguriを閉じていても。</string>
+    <string name="alerts_mode_sub">移動中：深夜0時まで、またはトリップ中。常に：Meguriを閉じていても。</string>
     <string name="alerts_how_close">距離</string>
     <string name="alerts_every">すべてのカテゴリー</string>
     <string name="alerts_categories">通知カテゴリー</string>
     <string name="alerts_categories_sub">%2$d中%1$d</string>
-    <string name="alerts_same">デフォルト（%1$s）</string>
     <string name="alerts_station_short">今日降りる駅だけ</string>
     <string name="backup_section">バックアップ</string>
     <string name="photos_section">写真</string>
@@ -615,7 +604,6 @@
         <item quantity="other">%1$d枚の写真が見つかりません。</item>
     </plurals>
     <string name="weekly_explain">週に一度、選んだ保存先にバックアップを保存します。</string>
-    <string name="weekly_folder">フォルダー</string>
     <string name="weekly_photos">写真を含める</string>
     <string name="weekly_photos_sub">ファイルは大きくなりますが、新しいスマホで写真も戻ります</string>
     <string name="weekly_keep">残す数</string>
@@ -704,7 +692,7 @@
     <string name="privacy_feedback">フィードバックを送る（使ったとき）：メモ、追加したスクリーンショット、アプリのバージョンと端末名、選んだ場合はアプリのログを、メールアプリから開発者へ送ります</string>
     <string name="privacy_exact">バックアップ、復元や読み込みの前にMeguriが残す控え、トリップレポートのCSVには、正確な位置と日時が入っています。共有するときはご注意ください。</string>
     <string name="privacy_cards">「ダウンロード」を押したときのカード画像：カード番号</string>
-    <string name="privacy_directions">経路はGoogleマップで場所を開きます。旅に貼ったGoogleマップのリンクは、行き先を調べるために一度開きます</string>
+    <string name="privacy_directions">経路はGoogleマップで場所を開きます。トリップに貼ったGoogleマップのリンクは、行き先を調べるために一度開きます</string>
     <string name="privacy_play">通知のための現在地とカードスキャンは、スマホのGoogle Playサービスを使います</string>
     <string name="photo_cover_auto">選ぶまでは最新の写真を表示します。</string>
     <string name="photo_cover_keep">カバー写真のままにする</string>
@@ -770,7 +758,7 @@
     <string name="backup_save">保存</string>
     <!-- 近く：場所とコレクション（#192） -->
     <string name="nearby_view_places">場所</string>
-    <string name="nearby_view_collectibles">コレクション</string>
+    <string name="nearby_view_collectibles">スタンプ・カード</string>
     <string name="nearby_view_count">%1$s・%2$d</string>
     <string name="nearby_help">ヘルプ</string>
     <string name="nearby_help_places">駅、市役所、寺社など、近くで何かを集められる場所。輪は、そこで集めたものを表します。</string>
@@ -795,7 +783,7 @@
     <string name="ring_a11y">%2$d件中%1$d件取得済み</string>
     <string name="look_nearby">近く</string>
     <string name="look_switch_names">切り替えに名前を表示</string>
-    <string name="look_switch_names_sub">2つのアイコンの代わりに、「場所」と「コレクション」を件数つきで表示します</string>
+    <string name="look_switch_names_sub">2つのアイコンの代わりに、「場所」と「スタンプ・カード」を件数つきで表示します</string>
     <string name="settings_list_sep">"、"</string>
     <string name="look_hand">画面の配置</string>
     <string name="look_hand_left">左</string>

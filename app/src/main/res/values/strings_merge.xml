@@ -4,14 +4,14 @@
     <string name="merge_backup">Add from a backup</string>
     <string name="merge_backup_sub">Adds what a backup has and this phone doesn\'t. Where the two differ, you pick.</string>
     <plurals name="merge_fills">
-        <item quantity="one">Fills in what\'s missing on %d of your items and finds.</item>
-        <item quantity="other">Fills in what\'s missing on %d of your items and finds.</item>
+        <item quantity="one">Fills in what\'s missing on %d of your collectibles and finds.</item>
+        <item quantity="other">Fills in what\'s missing on %d of your collectibles and finds.</item>
     </plurals>
     <string name="merge_title">Add from this backup?</string>
     <string name="merge_new_line">New from the backup: %1$s</string>
     <plurals name="merge_differ">
-        <item quantity="one">%d item differs between this phone and the backup. Next, pick which to keep.</item>
-        <item quantity="other">%d items differ between this phone and the backup. Next, pick which to keep.</item>
+        <item quantity="one">%d collectible differs between this phone and the backup. Next, pick which to keep.</item>
+        <item quantity="other">%d collectibles differ between this phone and the backup. Next, pick which to keep.</item>
     </plurals>
     <string name="merge_copy_note">A copy of the current data is saved to Downloads first.</string>
     <string name="merge_nothing">Everything in this backup is already on this phone.</string>
