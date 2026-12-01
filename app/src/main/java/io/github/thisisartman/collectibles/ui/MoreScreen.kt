@@ -119,9 +119,13 @@ class MoreViewModel @Inject constructor(
     /** Queues a prefecture's download: its main catalogue packs, and its map when [withMap] (#321). */
     fun downloadPrefecture(prefecture: String, withMap: Boolean) = downloads.add(listOf(RegionJob(prefecture, withMap)))
 
-    fun removePrefecture(prefecture: String) = run {
+    fun removePrefecture(prefecture: String, context: android.content.Context) = run {
         val index = packIndex.value ?: return@run
+        suspend fun codes() = db.dao().allItems().filter { it.type == ItemType.MANHOLE_CARD && it.prefecture == prefecture }.mapNotNull { it.code }.toSet()
+        val before = codes()
         packs.remove(prefecture, index)
+        // The pictures of cards that went with the region go too; those of cards you kept stay (#321)
+        CardPictures.remove(context.applicationContext, before - codes())
         refresh()
     }
 
@@ -342,6 +346,8 @@ fun MoreScreen(
         vm.run {
             val r = runCatching { vm.io.importCatalog(uri) }
             vm.work.say(catalogueMessage(app, r))
+            // A prefecture the file brought gets its row on Catalogue straight away (#321)
+            vm.refresh()
         }
     }
     var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }

@@ -18,4 +18,6 @@
     <string name="catalogue_map_remove_title">Remove the offline map of %1$s?</string>
     <string name="catalogue_map_remove_text">Its cards and stamps stay. Without the offline map, the map loads online for that area. You can download it again later.</string>
     <string name="catalogue_cards_remove_title">Remove the card pictures of %1$s?</string>
+    <string name="catalogue_remove_all_cards">Remove all card pictures</string>
+    <string name="cards_remove_title">Remove all card pictures?</string>
 </resources>

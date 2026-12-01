@@ -18,4 +18,6 @@
     <string name="catalogue_map_remove_title">%1$sのオフライン地図を削除しますか？</string>
     <string name="catalogue_map_remove_text">カード・スタンプはそのまま残ります。オフライン地図がない地域は、オンラインで地図を読み込みます。あとでまたダウンロードできます。</string>
     <string name="catalogue_cards_remove_title">%1$sのカードの画像を削除しますか？</string>
+    <string name="catalogue_remove_all_cards">カードの画像をすべて削除</string>
+    <string name="cards_remove_title">カードの画像をすべて削除しますか？</string>
 </resources>

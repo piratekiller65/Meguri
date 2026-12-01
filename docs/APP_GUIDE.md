@@ -1025,7 +1025,7 @@ One list of regions (#321). It replaces the three rows "Regions", "Installed cat
 
 **Top of the page**
 - "On this phone: %1$s." The space the region downloads and the card pictures take.
-- "More options" (icon, three dots), with one item: "Load catalogue (CSV)". Tap: Android's file picker, then a snackbar (section 3.16).
+- "More options" (icon, three dots), with "Load catalogue (CSV)" (Android's file picker, then a snackbar, section 3.16; a prefecture the file brings gets its row straight away) and, when any card pictures are on the phone, "Remove all card pictures". That asks "Remove all card pictures?", "The card pictures on this phone are removed. You can download them again later." and removes every picture, also those of cards no longer in any region.
 - "Download all (%1$s)" (filled) when a region in the list is not fully downloaded, and "Update all (%1$s)" (outlined) when a downloaded region has a newer file on the server. Both add regions to the download queue (below). Download all covers the cards and stamps and, off mobile data, the offline map of each region not here yet; on a metered network the maps are left out (RG2). It never includes card pictures, which stay a download you ask for per region. A region that is already queued is not counted in the size or queued again.
 - "%1$s didn't finish downloading. Nothing you collected was touched; try again." (red) after a failed download.
 - "Can't reach the download server. Check your connection and open this page again." when the list of downloads has never been read. Prefectures already on the phone are still listed.
@@ -1050,7 +1050,7 @@ One list of regions (#321). It replaces the three rows "Regions", "Installed cat
   - Part way: "Download the rest (%1$s)".
   - A newer file: "Update available · %1$s", button "Update (%1$s)".
   - Downloaded: "Downloaded · %1$s".
-  - "Remove" when downloaded. It asks "Remove %1$s?", "The map and anything you haven't collected, edited or marked go. Your finds, photos and edits stay."
+  - "Remove" when downloaded. It asks "Remove %1$s?", "The map and anything you haven't collected, edited or marked go. Your finds, photos and edits stay." The card pictures of the cards that go are removed with them; those of cards you kept stay.
 - "Offline map", when the region has one:
   - Before the region's first download: a tick box, the whole row tappable, ticked unless the phone is on mobile data (RG2). It decides whether "Download" in Cards and stamps brings the map too.
   - After it: "Not downloaded · %1$s" with "Download (%1$s)", or "Downloaded · %1$s" with "Remove", or "Update available · %1$s" with "Update (%1$s)". Remove asks "Remove the offline map of %1$s?", "Its cards and stamps stay. Without the offline map, the map loads online for that area. You can download it again later." Only the map goes.

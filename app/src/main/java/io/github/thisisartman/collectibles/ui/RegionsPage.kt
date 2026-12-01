@@ -124,6 +124,7 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
     var askCards by remember { mutableStateOf<String?>(null) }
     var confirmCards by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var confirmAllCards by remember { mutableStateOf(false) }
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
     val pictureBytes = remember(pictures, cardCodes) { cardCodes.mapValues { (_, codes) -> CardPictures.sizeBytes(context, codes) } }
     val onPhoneBytes = remember(installed, pictures) { vm.packs.bytesOnPhone() + CardPictures.sizeBytes(context) }
@@ -147,6 +148,11 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.more_import)) }, onClick = { menu = false; onLoadCsv() })
+                    // Every picture on the phone, also those of cards no longer in any region's list
+                    if (pictures.isNotEmpty()) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.catalogue_remove_all_cards)) },
+                        onClick = { menu = false; confirmAllCards = true }, enabled = cardProgress == null,
+                    )
                 }
             }
         }
@@ -352,7 +358,7 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
             onDismissRequest = { confirmRemove = null },
             title = { Text(stringResource(R.string.regions_remove_title, prefectureName(pref, ja))) },
             text = { Text(stringResource(R.string.regions_remove_text)) },
-            confirmButton = { TextButton(onClick = { confirmRemove = null; vm.removePrefecture(pref) }) { Text(stringResource(R.string.regions_remove)) } },
+            confirmButton = { TextButton(onClick = { confirmRemove = null; vm.removePrefecture(pref, context) }) { Text(stringResource(R.string.regions_remove)) } },
             dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
@@ -395,6 +401,15 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
         )
     }
     // Asks first (finding 39)
+    if (confirmAllCards) AlertDialog(
+        onDismissRequest = { confirmAllCards = false },
+        title = { Text(stringResource(R.string.cards_remove_title)) },
+        text = { Text(stringResource(R.string.cards_remove_text)) },
+        confirmButton = {
+            TextButton(onClick = { confirmAllCards = false; CardPictures.removeAll(context) }) { Text(stringResource(R.string.cards_remove_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = { confirmAllCards = false }) { Text(stringResource(android.R.string.cancel)) } },
+    )
     confirmCards?.let { pref ->
         AlertDialog(
             onDismissRequest = { confirmCards = null },
