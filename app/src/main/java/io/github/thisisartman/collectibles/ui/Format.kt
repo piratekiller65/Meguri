@@ -144,6 +144,9 @@ private val GENERATED_STATION_NOTES = setOf(
 private const val STATION_NOTE_EN = "Not every station has a stamp. If you can't see one, ask at the ticket gate."
 private const val STATION_NOTE_JA = "スタンプがない駅もあります。見当たらないときは改札で聞いてみてください。"
 
+/** The generated "not every station has a stamp" note: a tip for finding one, useless once you have it (review St4, #324). */
+fun isStationTip(note: String?): Boolean = note?.trim() in GENERATED_STATION_NOTES
+
 fun localNote(note: String, japanese: Boolean): String =
     if (note.trim() in GENERATED_STATION_NOTES) (if (japanese) STATION_NOTE_JA else STATION_NOTE_EN) else ekitagNote(note, japanese) ?: note
 

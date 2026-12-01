@@ -3,7 +3,7 @@
 <resources>
     <string name="data_section">データ</string>
     <string name="restore_backup">バックアップを復元</string>
-    <string name="restore_backup_sub">バックアップファイルから復元します</string>
+    <string name="restore_backup_sub">すべて置き換える、足りない分だけ追加する、写真ファイルから追加する</string>
     <string name="restore_replace">すべて置き換える</string>
     <string name="restore_add_missing">ないものだけ追加</string>
     <string name="restore_add_photos">写真ファイルから写真を追加</string>

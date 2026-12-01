@@ -317,7 +317,7 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
 
 /** The categories that can alert, in the order they show. */
 val ALERT_TYPES = listOf(
-    ItemType.EKI_STAMP to R.string.type_eki_plural, ItemType.EKITAG to R.string.type_ekitag, ItemType.MANHOLE_CARD to R.string.type_manhole_plural, ItemType.GOSHUIN to R.string.type_goshuin,
+    ItemType.EKI_STAMP to R.string.type_eki_plural, ItemType.EKITAG to R.string.type_ekitag_plural, ItemType.MANHOLE_CARD to R.string.type_manhole_plural, ItemType.GOSHUIN to R.string.type_goshuin,
     ItemType.DAM_CARD to R.string.type_dam_plural, ItemType.MUSEUM_STAMP to R.string.type_museum_plural, ItemType.ROADSIDE_STATION to R.string.type_roadside_plural,
 )
 

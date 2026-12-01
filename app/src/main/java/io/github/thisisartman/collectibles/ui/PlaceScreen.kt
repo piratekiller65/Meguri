@@ -448,7 +448,7 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
             Column(Modifier.padding(end = 8.dp)) {
                 // Found nothing at the place (owner, 2026-11-07, at Minami-Yoshida): mark it, so it stops being "to get"
                 if (!t.collected) NoneHereRow(item, t.noneHere, onSet = { tick(); vm.setNoneHere(item.id, it) })
-                if (hasFacts(context, item)) Facts(item, Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (hasFacts(context, item, t.collected)) Facts(item, Modifier.fillMaxWidth().padding(top = 8.dp), collected = t.collected)
                 // Standing at the place (a goshuin added where it was logged, say), directions help nobody. Add photo
                 // and Collect are in the page's bottom bar, so they never scroll away (owner rule)
                 val meters = vm.distanceTo(t)

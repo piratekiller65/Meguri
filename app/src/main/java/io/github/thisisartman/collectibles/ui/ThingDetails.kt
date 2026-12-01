@@ -143,8 +143,8 @@ private fun offlineMissing(context: android.content.Context, item: Item): Boolea
     item.lat != null && item.lng != null && !OfflineMap.covers(context, item.lat, item.lng)
 
 /** Whether "Where to get it" has anything to show; a goshuin added by hand often has nothing yet. */
-internal fun hasFacts(context: android.content.Context, item: Item): Boolean =
-    listOfNotNull(item.hoursText, item.closedDays, item.placeName?.takeIf { it != item.nameJa }, item.address, item.notes, item.placePhone).any { it.isNotBlank() } ||
+internal fun hasFacts(context: android.content.Context, item: Item, collected: Boolean = false): Boolean =
+    listOfNotNull(item.hoursText, item.closedDays, item.placeName?.takeIf { it != item.nameJa }, item.address, item.notes?.takeUnless { collected && isStationTip(it) }, item.placePhone).any { it.isNotBlank() } ||
         offlineMissing(context, item)
 
 /**
@@ -153,7 +153,7 @@ internal fun hasFacts(context: android.content.Context, item: Item): Boolean =
  * and a plain line when the map for this spot is not saved on the phone.
  */
 @Composable
-internal fun Facts(item: Item, modifier: Modifier = Modifier) {
+internal fun Facts(item: Item, modifier: Modifier = Modifier, collected: Boolean = false) {
     val context = LocalContext.current
     val placeLabel = placeLabel(item.type)
     val hoursLabel = when (item.type) {
@@ -177,7 +177,7 @@ internal fun Facts(item: Item, modifier: Modifier = Modifier) {
                     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))) }
                 }
             }
-            item.notes?.let { FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Info), "", localNote(it, isJapanese())) }
+            item.notes?.takeUnless { collected && isStationTip(it) }?.let { FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Info), "", localNote(it, isJapanese())) }
             if (offlineMissing(LocalContext.current, item)) {
                 FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Info), "", stringResource(R.string.item_map_not_saved))
             }
