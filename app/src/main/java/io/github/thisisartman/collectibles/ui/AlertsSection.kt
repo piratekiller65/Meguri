@@ -235,8 +235,8 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-    // With alerts Off, what they would use is dimmed (#164); it can still be set up before switching them on
-    androidx.compose.foundation.layout.Column(Modifier.alpha(if (mode == 0) 0.45f else 1f)) {
+    // With alerts Off, the rest is hidden (owner, Al1 C, #324): faded at 45 % it looked disabled but still worked
+    if (mode != 0) androidx.compose.foundation.layout.Column {
     val main = remember(tick) { s.radiusM }
     // A slider with three stops (owner, 2026-11-09: "maybe a slider would help")
     // Owner, 2026-11-09: one slider, and a menu above it says what it sets: every category, or one of them

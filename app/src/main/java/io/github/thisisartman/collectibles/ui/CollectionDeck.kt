@@ -85,9 +85,9 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
     val rows by vm.rows.collectAsStateWithLifecycle()
     val customTypes = LocalCustomTypes.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Only catalogue items (and your own categories) are checked, as before
+    // Everything, as My book counts it (owner, R1 A, #324: catalogue-only counts differed from My book's)
     val categories = remember(rows, customTypes, ja) {
-        val candidates = rows.filter { it.item.origin != Origin.USER || it.item.type == ItemType.CUSTOM }
+        val candidates = rows
         val builtIn = listOf(ItemType.MANHOLE_CARD, ItemType.EKI_STAMP, ItemType.EKITAG, ItemType.GOSHUIN, ItemType.DAM_CARD, ItemType.MUSEUM_STAMP, ItemType.ROADSIDE_STATION)
             .mapNotNull { t -> candidates.filter { it.item.type == t }.takeIf { it.isNotEmpty() }?.let { CheckCategory(t.name, context.getString(t.pluralLabel()), t, it) } }
         val custom = candidates.filter { it.item.type == ItemType.CUSTOM }.groupBy { it.item.customTypeId.orEmpty() }

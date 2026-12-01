@@ -84,8 +84,10 @@ private fun SheetGrip() {
  */
 @Composable
 private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop> {
-    val stop = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(WideLayout.PAGE_OPEN_STOP) }
-    WideLayout.pageBackStep(stop.value)?.let { back -> BackHandler { stop.value = back } }
+    val w = rememberWideLayout()
+    val open = WideLayout.pageOpenStop(w?.oneHanded == true, w?.portrait ?: true)
+    val stop = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(open) }
+    WideLayout.pageBackStep(stop.value, open)?.let { back -> BackHandler { stop.value = back } }
     val board = LocalWideSheet.current
     if (board != null) {
         val raise = board.raise.intValue
@@ -93,7 +95,7 @@ private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop>
         LaunchedEffect(raise) {
             if (raise > seen[0]) {
                 seen[0] = raise
-                if (stop.value == SheetStop.STOWED) stop.value = WideLayout.PAGE_OPEN_STOP
+                if (stop.value == SheetStop.STOWED) stop.value = open
             }
         }
     }
@@ -103,7 +105,7 @@ private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop>
         var left = false
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) left = true
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left) { left = false; stop.value = WideLayout.pageReturnStop(stop.value) }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left) { left = false; stop.value = WideLayout.pageReturnStop(stop.value, open) }
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }

@@ -187,7 +187,6 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 IconButton(onClick = { nav.navigate("trip-report") }) {
                     Icon(painterResource(R.drawable.ic_assessment), contentDescription = stringResource(R.string.trip_report))
                 }
-                IconButton(onClick = { linkOpen = true }) { Icon(painterResource(R.drawable.ic_link), contentDescription = stringResource(R.string.trip_link)) }
                 IconButton(enabled = plan != null, onClick = {
                     val p = plan ?: return@IconButton
                     val l = legs ?: return@IconButton
@@ -207,6 +206,14 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             IconButton(enabled = from != null || to != null, onClick = { val f = from; from = to; to = f }) {
                 Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = stringResource(R.string.trip_swap))
             }
+        }
+        // A Google Maps link fills From and To, so it sits with them (owner, T1 C, #324: a chain icon in the top bar)
+        if (from == null || to == null) androidx.compose.material3.TextButton(
+            onClick = { linkOpen = true }, modifier = Modifier.padding(start = 48.dp).heightIn(min = 48.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_link), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.trip_link_paste))
         }
         if (both) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

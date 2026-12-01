@@ -94,6 +94,14 @@ class WideLayoutTest {
         assertNull(WideLayout.pageBackStep(SheetStop.FULL))
     }
 
+    @Test fun `one-handed sideways opens pages at half, everything else at full`() {
+        assertEquals(SheetStop.HALF, WideLayout.pageOpenStop(oneHanded = true, portrait = false))
+        assertEquals(SheetStop.FULL, WideLayout.pageOpenStop(oneHanded = true, portrait = true))
+        assertEquals(SheetStop.FULL, WideLayout.pageOpenStop(oneHanded = false, portrait = false))
+        assertEquals(SheetStop.HALF, WideLayout.pageBackStep(SheetStop.STOWED, SheetStop.HALF))
+        assertEquals(SheetStop.HALF, WideLayout.pageReturnStop(SheetStop.STOWED, SheetStop.HALF))
+    }
+
     @Test fun `coming back to a page finds a stowed sheet full again, and keeps a half or full one`() {
         assertEquals(SheetStop.FULL, WideLayout.pageReturnStop(SheetStop.STOWED))
         assertEquals(SheetStop.HALF, WideLayout.pageReturnStop(SheetStop.HALF))

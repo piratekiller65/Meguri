@@ -803,4 +803,5 @@
     <string name="settings_sub_help">フィードバック、新機能、ヒント、アップデート、このアプリについて</string>
     <string name="link_copied">リンクを開けるアプリがないため、コピーしました</string>
     <plurals name="check_cards_some"><item quantity="one">カードの画像%d枚がこの端末にありません</item><item quantity="other">カードの画像%d枚がこの端末にありません</item></plurals>
+    <string name="trip_link_paste">Googleマップのリンクを貼り付け</string>
 </resources>

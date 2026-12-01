@@ -12,6 +12,12 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- Rapid check counts everything, as My book does, so the same category shows the same numbers on both (#324)
+- My book: a category with no total (Goshuin, Museum stamps, Spots) shows its count in a plain circle, not a full ring that looked complete (#324)
+- Your own places are called Spots in English (スポット in Japanese, as before); Nearby's Places view keeps its name (#324)
+- Trip: Paste a Google Maps link sits under From and To instead of a chain icon in the top bar (#324)
+- Alerts: with Alert type Off, the settings that only matter when alerts are on are hidden, instead of faded but still working (#324)
+- Tablets, one-handed mode sideways: My book and Settings open at half height, as Nearby does, so the top stays in reach (#306)
 - Tablets, Appearance: the Interface alignment explanation shows once, not again under One-handed mode
 - Trip report: the day's card sits right under the day chips, without a gap above it (#324)
 - Rapid check: Not yet, Undo and Collect sit on one line under their circles (#324)

@@ -173,10 +173,16 @@ object WideLayout {
      * full, where a page lives (owner, 2026-12-01: My book and Settings snap back to full). A half or full sheet leaves
      * Back to the page (it opens at full, so lowering it would cost a second Back everywhere).
      */
-    fun pageBackStep(stop: SheetStop): SheetStop? = if (stop == SheetStop.STOWED) PAGE_OPEN_STOP else null
+    fun pageBackStep(stop: SheetStop, open: SheetStop = PAGE_OPEN_STOP): SheetStop? = if (stop == SheetStop.STOWED) open else null
 
     /** A page's stop when you come back to it from another page (owner, 2026-12-01): a stowed sheet is full again. */
-    fun pageReturnStop(stop: SheetStop): SheetStop = if (stop == SheetStop.STOWED) PAGE_OPEN_STOP else stop
+    fun pageReturnStop(stop: SheetStop, open: SheetStop = PAGE_OPEN_STOP): SheetStop = if (stop == SheetStop.STOWED) open else stop
+
+    /**
+     * Where a page opens: full, except in one-handed mode sideways, where full height works against reaching it, so half,
+     * as Nearby's panel does there (owner, 2026-12-02, #306 option B).
+     */
+    fun pageOpenStop(oneHanded: Boolean, portrait: Boolean): SheetStop = if (oneHanded && !portrait) SheetStop.HALF else PAGE_OPEN_STOP
 
     /**
      * What a page's sheet covers of the map behind it, once settled (#309), for framing pins clear of it. Upright: its

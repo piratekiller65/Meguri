@@ -148,7 +148,9 @@ private fun kindPlural(type: ItemType): Int = when (type) {
 @Composable
 fun ProgressRing(collected: Int, total: Int?, color: Color, size: Dp, modifier: Modifier = Modifier) {
     val track = LocalTypeColors.current.dash.copy(alpha = 0.35f)
-    val sweep = if (total == null) (if (collected > 0) 360f else 0f) else if (total == 0) 0f else 360f * collected / total
+    // A kind with no total (Goshuin, Museum stamps, Spots) gets only the outline, never a full ring that reads as
+    // complete (owner, B1 A, #324)
+    val sweep = if (total == null) 0f else if (total == 0) 0f else 360f * collected / total
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 6.dp.toPx()
