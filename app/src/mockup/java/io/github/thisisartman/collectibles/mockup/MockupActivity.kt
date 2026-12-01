@@ -53,6 +53,10 @@ val MOCKUP_PAGES = listOf(
     "tablet-trip" to "#151 round 5: Trip, Trip report and Collection check on the tablet",
     "tablet-editor" to "#151 round 6: the photo editor on the tablet, A to D",
     "tablet-whatsnew" to "#151 round 7: What's new on the tablet, A to C",
+    "tablet-sheet-height" to "#309: upright sheet height on the tablet: 90%, sized to content, or half with a handle; short or long form",
+    "one-handed" to "#306: one-handed mode on a tall phone, foldable or tablet: bottom taskbar, hand-side rail, or pull-down",
+    "editor-filter-place" to "#308: where Filter goes in the tablet editor: right island, left island, or a chip by the title",
+    "whatsnew-landscape" to "#298 item 5: What's new in landscape: full height, sized to content on the hand's side, or with older releases",
 )
 
 @Composable
@@ -66,6 +70,10 @@ fun MockupPage(page: String, dir: String?, repo: CollectionRepository) {
         "tablet-trip" -> TabletTripPage()
         "tablet-editor" -> TabletEditorPage()
         "tablet-whatsnew" -> TabletWhatsNewPage()
+        "tablet-sheet-height" -> TabletSheetHeightPage()
+        "one-handed" -> OneHandedPage()
+        "editor-filter-place" -> EditorFilterPage()
+        "whatsnew-landscape" -> WhatsNewLandscapePage()
         else -> Column(Modifier.padding(24.dp)) {
             Text(if (page.isEmpty()) "No page given" else "Unknown page: $page", style = MaterialTheme.typography.titleLarge)
             Text("Open one with --es page <name>. Pages:", Modifier.padding(top = 12.dp, bottom = 8.dp))
