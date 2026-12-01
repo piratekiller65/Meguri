@@ -27,10 +27,10 @@ class ReviewRulesTest {
         assertTrue(GetOffAlert.due("nagaoka", 300.0, setOf("urasa")))
     }
 
-    // Finding 10: empty My book opens Regions straight away, once
+    // Finding 10: empty My book opens the regions straight away, once; since #321 they are on Catalogue itself
     @Test fun settingsOpensRegionsOnce() {
         MoreStart.regions()
-        assertEquals(MoreStart.REGIONS, MoreStart.take())
+        assertEquals(MoreStart.CATALOGUE, MoreStart.take())
         assertNull(MoreStart.take())
     }
 }

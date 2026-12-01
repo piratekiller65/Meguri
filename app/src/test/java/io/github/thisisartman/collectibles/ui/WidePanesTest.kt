@@ -44,12 +44,17 @@ class WidePanesTest {
     @Test fun `settings opens on Appearance sideways`() {
         assertEquals("look", WideLayout.paneDetail(null, SettingsPages.all, portrait = false))
         assertNull(WideLayout.paneDetail(null, SettingsPages.all, portrait = true))
-        // Every inner page is a page too (Download a region from an empty My book opens Regions)
-        assertEquals("regions", WideLayout.paneDetail("regions", SettingsPages.all, portrait = false))
+        // Download a region from an empty My book opens Catalogue, where the regions are since #321
+        assertEquals("catalogue", WideLayout.paneDetail(MoreStart.CATALOGUE, SettingsPages.all, portrait = false))
+        // Every inner page is a page too
+        assertEquals("photos", WideLayout.paneDetail("photos", SettingsPages.all, portrait = false))
+        // Regions and Installed catalogues are part of Catalogue now, not pages of their own (#321)
+        assertFalse("regions" in SettingsPages.all)
+        assertFalse("installed" in SettingsPages.all)
     }
 
     @Test fun `an inner settings page highlights its section`() {
-        assertEquals("catalogue", SettingsPages.topOf("regions"))
+        assertEquals("catalogue", SettingsPages.topOf("catalogue"))
         assertEquals("help", SettingsPages.topOf("privacy"))
         assertEquals("help", SettingsPages.topOf("about"))
         assertEquals("data", SettingsPages.topOf("weekly"))

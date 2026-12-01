@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 設定 › カタログを地域の一覧1つに。すべてダウンロードと順番待ち（#321） -->
+<resources>
+    <string name="catalogue_download_all">すべてダウンロード (%1$s)</string>
+    <string name="catalogue_failed">%1$sのダウンロードが完了しませんでした。集めたものはそのままです。もう一度お試しください。</string>
+    <string name="catalogue_show_parts">内訳を表示</string>
+    <string name="catalogue_hide_parts">内訳を閉じる</string>
+    <string name="catalogue_cancel">%1$sのダウンロードをキャンセル</string>
+    <string name="catalogue_state_update">更新あり</string>
+    <string name="catalogue_state_not">未ダウンロード</string>
+    <string name="catalogue_state_on_phone">この端末にあり</string>
+    <string name="catalogue_state_waiting">待機中</string>
+    <string name="catalogue_state_downloading">ダウンロード中… %1$d%%</string>
+    <string name="catalogue_part_cards">カード・スタンプ</string>
+    <string name="catalogue_part_map">オフライン地図</string>
+    <string name="catalogue_update">更新 (%1$s)</string>
+    <string name="catalogue_local_note">アイテムはこの端末にあります（ファイルから、または以前のバージョンから読み込み）。ダウンロードできるものはまだありません。</string>
+    <string name="catalogue_map_remove_title">%1$sのオフライン地図を削除しますか？</string>
+    <string name="catalogue_map_remove_text">カード・スタンプはそのまま残ります。オフライン地図がない地域は、オンラインで地図を読み込みます。あとでまたダウンロードできます。</string>
+    <string name="catalogue_cards_remove_title">%1$sのカードの画像を削除しますか？</string>
+</resources>

@@ -100,52 +100,35 @@ class MoreViewModel @Inject constructor(
     val jobs: DataJobs,
     /** Region packs (0.5): the catalogue and offline map per prefecture, downloaded. */
     val packs: io.github.thisisartman.collectibles.data.RegionPacks,
+    /** Region downloads, one at a time (#321): held for the life of the app, so the queue outlives this page. */
+    val downloads: RegionDownloads,
 ) : ViewModel() {
     fun run(block: suspend () -> Unit) { work.launch(block) }
 
-    /** The pack index: the last one read, then refreshed from the server when Regions opens. */
-    val packIndex = kotlinx.coroutines.flow.MutableStateFlow(packs.cachedIndex())
+    /** The pack index: the last one read, then refreshed from the server when Catalogue opens. */
+    val packIndex = downloads.index
     /** True while the index is being read; false with no index means no connection. */
-    val packIndexLoading = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val packIndexLoading = downloads.indexLoading
     /** The prefecture being downloaded and how far (0 to 1), or null. */
-    val packProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, Float>?>(null)
-    /** A failed download or removal, said once on the Regions page. */
-    val packError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val packProgress = downloads.progress
+    /** A failed download, said once on the Catalogue page. */
+    val packError = downloads.error
 
-    fun refreshPackIndex() = run {
-        packIndexLoading.value = true
-        packs.fetchIndex()?.let { packIndex.value = it }
-        packIndexLoading.value = false
-    }
+    fun refreshPackIndex() = downloads.refreshIndex()
 
-    /** Downloads a prefecture: its main catalogue packs, its map when [withMap], and any [extras] (optional types). */
-    fun downloadPrefecture(prefecture: String, withMap: Boolean, extras: Set<ItemType> = emptySet()) = run {
-        val index = packIndex.value ?: return@run
-        val installed = packs.installed.value
-        // A pack already on the phone at the same version is not fetched again ("Download the rest", #134)
-        val chosen = index.of(prefecture).filter { p ->
-            (if (p.isMap) withMap else p.core || p.type in extras) && installed[p.id] != p.sha256
-        }
-        packProgress.value = prefecture to 0f
-        packs.install(chosen) { done, total -> packProgress.value = prefecture to (if (total > 0) done.toFloat() / total else 1f) }
-            .onFailure { packError.value = prefecture }
-        packProgress.value = null
-    }
-
-    /** Downloads what changed for every prefecture on this phone. */
-    fun updatePacks() = run {
-        val index = packIndex.value ?: return@run
-        val changed = packs.updates(index)
-        if (changed.isEmpty()) return@run
-        packProgress.value = "" to 0f
-        packs.install(changed) { done, total -> packProgress.value = "" to (if (total > 0) done.toFloat() / total else 1f) }
-            .onFailure { packError.value = "" }
-        packProgress.value = null
-    }
+    /** Queues a prefecture's download: its main catalogue packs, and its map when [withMap] (#321). */
+    fun downloadPrefecture(prefecture: String, withMap: Boolean) = downloads.add(listOf(RegionJob(prefecture, withMap)))
 
     fun removePrefecture(prefecture: String) = run {
         val index = packIndex.value ?: return@run
         packs.remove(prefecture, index)
+        refresh()
+    }
+
+    /** Takes only the offline map of [prefecture] off the phone (#321). */
+    fun removeMap(prefecture: String) = run {
+        val index = packIndex.value ?: return@run
+        packs.removeMap(prefecture, index)
     }
 
     /** For the onboarding's region list: counts from the pack index, or the catalogue inside the app without a connection. */
@@ -193,8 +176,14 @@ class MoreViewModel @Inject constructor(
             customNames.value = db.dao().allCollectionTypes().map { it.name }
             findCount.value = db.dao().allFinds().size
             customCounts.value = db.dao().allItems().mapNotNull { it.customTypeId }.groupingBy { it }.eachCount()
+            cardCodesByPrefecture.value = db.dao().allItems()
+                .filter { it.type == ItemType.MANHOLE_CARD && it.prefecture != null && it.code != null }
+                .groupBy({ it.prefecture!! }, { it.code!! })
         }
     }
+
+    /** Prefecture -> the codes of its manhole cards on this phone, for each region's card pictures (#321). */
+    val cardCodesByPrefecture = kotlinx.coroutines.flow.MutableStateFlow<Map<String, List<String>>>(emptyMap())
 
     /** Your own categories, live, and how many items each has (Settings > Categories). */
     val customTypes = db.dao().observeCollectionTypes()
@@ -257,10 +246,17 @@ class MoreViewModel @Inject constructor(
 
     /** Card pictures being downloaded: done and total, or null when idle. Held by [work], so it survives leaving Settings. */
     val cardProgress = work.cardProgress
+    /** The prefecture whose card pictures are downloading, or null (#321). */
+    val cardRegion = work.cardRegion
 
-    fun downloadCards(context: android.content.Context) {
+    /** Downloads the missing card pictures: every card's, or only [prefecture]'s (#321). */
+    fun downloadCards(context: android.content.Context, prefecture: String? = null) {
         val app = context.applicationContext
-        work.downloadCards({ progress -> CardPictures.download(app, cardCodes(), progress) }) { r ->
+        val codes: suspend () -> List<String> = {
+            if (prefecture == null) cardCodes()
+            else db.dao().allItems().filter { it.type == ItemType.MANHOLE_CARD && it.prefecture == prefecture }.mapNotNull { it.code }
+        }
+        work.downloadCards({ progress -> CardPictures.download(app, codes(), progress) }, prefecture) { r ->
             log.i("Cards", "Card pictures: ${r.downloaded} downloaded, ${r.notOnSite} not on the site yet, ${r.failed} failed")
             val text = app.getString(SettingsWork.cardsDoneMessage(r), r.downloaded, r.failed)
             work.say(
@@ -689,9 +685,7 @@ fun MoreScreen(
         S_DATA to stringResource(R.string.settings_data),
         S_LOOK to stringResource(R.string.settings_look),
         S_CATALOGUE to stringResource(R.string.settings_catalogue),
-        S_REGIONS to stringResource(R.string.regions_title),
         S_HELP to stringResource(R.string.settings_help),
-        S_INSTALLED to stringResource(R.string.settings_installed),
         S_ABOUT to stringResource(R.string.more_about),
         S_ALERT_CATS to stringResource(R.string.alerts_categories),
         S_SOURCES to stringResource(R.string.about_sources),
@@ -1000,99 +994,9 @@ fun MoreScreen(
                     if (sum.missing > 0) Note(pluralStringResource(R.plurals.photos_missing, sum.missing, sum.missing))
                 }
             }
-            S_CATALOGUE -> {
-                // Three entries, each saying what it holds (#300): Regions to download, the catalogues on this phone,
-                // and the card pictures. Prefectures sit one tap in, so the page stays short (owner, 2026-11-09)
-                val prefCount = catalogue.size
-                // Region packs (0.5): download a prefecture's catalogue and offline map
-                MoreRow(stringResource(R.string.regions_title), stringResource(R.string.regions_sub)) { section = S_REGIONS }
-                MoreRow(stringResource(R.string.settings_installed), pluralStringResource(R.plurals.settings_installed_sub, prefCount, prefCount)) { section = S_INSTALLED }
-                // Card pictures (#53): onto this phone only, never in the app or backups
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val progress by vm.cardProgress.collectAsState()
-                val have by CardPictures.have.collectAsState()
-                val none by CardPictures.none.collectAsState()
-                var codes by remember { mutableStateOf<List<String>?>(null) }
-                LaunchedEffect(Unit) { codes = vm.cardCodes() }
-                val total = codes?.size
-                // Nothing left to fetch: every card is here, or the site has no picture of it yet (#160)
-                val left = remember(codes, have, none) { codes?.let { CardPictures.toFetch(it).size } }
-                val allHere = total != null && total > 0 && left == 0
-                var askCards by remember { mutableStateOf(false) }
-                MoreRow(
-                    stringResource(R.string.cards_download),
-                    progress?.takeIf { it.second > 0 }?.let { (d, t) -> stringResource(R.string.cards_progress, d, t) }
-                        ?: if (allHere) stringResource(R.string.cards_row_all, have.size)
-                        // No cards to fetch pictures for: say what to do first, not "0 of 0, tap to download" (#142)
-                        else if (total == 0) stringResource(R.string.cards_none)
-                        else stringResource(R.string.cards_download_sub, have.size, total ?: 0),
-                ) {
-                    // Asks first, with how many and about how much, as Regions does (#300); a tap used to start the
-                    // download straight away. While one runs the row shows how far, and a tap does nothing
-                    if (total != null && total > 0 && progress == null) askCards = true
-                }
-                var confirmRemove by remember { mutableStateOf(false) }
-                if (askCards) {
-                    val toFetch = left ?: 0
-                    // The pictures here give the average size; none here yet, only the count
-                    val estimate = remember(have.size, toFetch) {
-                        SettingsWork.cardsEstimateBytes(have.size, CardPictures.sizeBytes(ctx), toFetch)
-                    }
-                    AlertDialog(
-                        onDismissRequest = { askCards = false },
-                        title = { Text(stringResource(if (toFetch > 0) R.string.cards_ask_title else R.string.cards_download)) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (toFetch > 0) Text(
-                                    pluralStringResource(R.plurals.cards_ask_count, toFetch, toFetch) +
-                                        (estimate?.let { " · " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(ctx, it)) } ?: ""),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(if (toFetch > 0) stringResource(R.string.cards_ask_body) else stringResource(R.string.cards_all, have.size))
-                            }
-                        },
-                        confirmButton = {
-                            if (toFetch > 0) TextButton(onClick = { askCards = false; vm.downloadCards(ctx) }) { Text(stringResource(R.string.cards_ask_download)) }
-                            else TextButton(onClick = { askCards = false }) { Text(stringResource(R.string.photo_view_close)) }
-                        },
-                        // Remove sits here, not as a row of its own (#300), and still asks again first (finding 39)
-                        dismissButton = {
-                            Row {
-                                if (have.isNotEmpty()) TextButton(
-                                    onClick = { askCards = false; confirmRemove = true },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                ) { Text(stringResource(R.string.cards_remove_confirm)) }
-                                if (toFetch > 0) TextButton(onClick = { askCards = false }) { Text(stringResource(android.R.string.cancel)) }
-                            }
-                        },
-                    )
-                }
-                // Asks first (finding 39)
-                if (confirmRemove) AlertDialog(
-                    onDismissRequest = { confirmRemove = false },
-                    title = { Text(stringResource(R.string.cards_remove_title)) },
-                    text = { Text(stringResource(R.string.cards_remove_text)) },
-                    confirmButton = {
-                        TextButton(onClick = { confirmRemove = false; CardPictures.removeAll(ctx) }) { Text(stringResource(R.string.cards_remove_confirm)) }
-                    },
-                    dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) } },
-                )
-            }
-            S_REGIONS -> RegionsPage(vm)
-            S_INSTALLED -> {
-                // One block per prefecture: what of each category is in the app
-                catalogue.forEach { (pref, byType) ->
-                    InfoRow(
-                        prefectureName(pref, ja),
-                        byType.toList().sortedBy { it.first.ordinal }
-                            // "Ekitag 20": a name then its count, so names keep their capitals and 1 reads fine
-                            .joinToString(context.getString(R.string.settings_list_sep)) { (t, n) -> context.getString(t.pluralLabel()) + " " + n },
-                    )
-                }
-                MoreRow(stringResource(R.string.more_import), stringResource(R.string.more_import_sub)) {
-                    openCatalog.launch(CATALOGUE_TYPES)
-                }
-            }
+            // One list of regions (#321): each holds its cards and stamps, its offline map and its card pictures. It
+            // replaces the Regions, Installed catalogues and Card pictures rows; Load catalogue (CSV) is in its menu
+            S_CATALOGUE -> CataloguePage(vm, onLoadCsv = { openCatalog.launch(CATALOGUE_TYPES) })
             S_HELP -> {
                 // Feedback by mail to the owner, with screenshots (2026-11-15)
                 MoreRow(stringResource(R.string.feedback_title), stringResource(R.string.feedback_row_sub)) { feedback = true }
@@ -1233,13 +1137,12 @@ internal object SettingsPages {
     /** Every Settings page, Appearance first: the one a tablet held sideways shows until another is chosen. */
     val all = listOf(
         S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
-        S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
+        S_COLLECTIONS, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
         S_SHORTCUTS, S_WHATS_NEW,
     )
 
     /** Inner pages go back to their section; sections go back to the list. */
     fun parentOf(section: String?): String? = when (section) {
-        S_INSTALLED, S_REGIONS -> S_CATALOGUE
         S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW -> S_HELP
         S_ALERT_CATS -> S_ALERTS
         S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
@@ -1276,10 +1179,8 @@ private const val S_ALERTS = "alerts"
 private const val S_NOTIFY = "notifications"
 private const val S_DATA = "data"
 private const val S_LOOK = "look"
-private const val S_CATALOGUE = "catalogue"
-private const val S_REGIONS = "regions"
+private const val S_CATALOGUE = MoreStart.CATALOGUE
 private const val S_HELP = "help"
-private const val S_INSTALLED = "installed"
 private const val S_ABOUT = "about"
 private const val S_ALERT_CATS = "alert_categories"
 private const val S_SOURCES = "sources"
