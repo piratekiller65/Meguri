@@ -7,6 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- Fixed a find collected during a restore being lost: if you collect or change something while Restore saves its safety copy, the restore now stops without replacing anything, keeps what you did and asks you to restore again (#260)
 - Phones: pull Nearby's list down below its resting height and it goes out of the way, leaving only its handle at the bottom so the map has the whole screen; My location and the map's framing follow it down. Drag the handle up, tap it, tap Nearby or press Back to bring it back (#287)
 - The highlight when you tap a row, tile, card or switch is a rounded square, like the one behind My book, instead of a sharp rectangle (#316)
 - Tips grow out of the button or tile they explain and point straight at it, on phones and on both sides of a tablet. They wait until the page and its sheet have stopped moving, never show over What's new, a dialog or the + card, and come one at a time; My book's tip points at the first ring, then a second one at My book itself (#315)

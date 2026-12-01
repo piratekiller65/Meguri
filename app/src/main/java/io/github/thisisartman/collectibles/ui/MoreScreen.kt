@@ -356,6 +356,7 @@ fun MoreScreen(
     val notBackup = stringResource(R.string.more_restore_not_backup)
     val newer = stringResource(R.string.more_restore_newer)
     val damaged = stringResource(R.string.more_restore_damaged)
+    val changedMeanwhile = stringResource(R.string.more_restore_changed)
 
     // The chosen backup's name, for the Restore row's last result (#217)
     var restoreName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -378,7 +379,8 @@ fun MoreScreen(
                 .onFailure {
                     vm.log.e("Restore", "Restore failed", it)
                     restoreFailedAt(name)
-                    vm.work.say(restoreFailed)
+                    // Something collected or changed while the safety copy was saved (#260): kept, and nothing replaced
+                    vm.work.say(if (it is BackupError.ChangedMeanwhile) changedMeanwhile else restoreFailed)
                 }
         }
     }

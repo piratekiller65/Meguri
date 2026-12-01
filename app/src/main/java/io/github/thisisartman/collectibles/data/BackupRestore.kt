@@ -31,6 +31,20 @@ sealed class BackupError(message: String) : Exception(message) {
     class NotABackup : BackupError("not a backup file")
     class NewerVersion(val schema: Int) : BackupError("made by a newer version of the app (schema $schema)")
     class Damaged(reason: String) : BackupError("damaged: $reason")
+    /** #260: something was collected, added or changed on the phone while the safety copy was saved; nothing was replaced. */
+    class ChangedMeanwhile : BackupError("changed on the phone while restoring")
+}
+
+/**
+ * #260: whether the phone changed between the start of a restore's safety copy and the moment its rows are replaced.
+ * A find, an item, a photo or a custom type added, taken off or edited meanwhile is in neither the safety copy nor the
+ * backup, so the restore stops instead. Photos count by id only: Meguri moves a photo to its own copy by itself.
+ */
+internal object RestoreGuard {
+    fun changed(before: AllRows, now: AllRows): Boolean =
+        before.items.toSet() != now.items.toSet() || before.finds.toSet() != now.finds.toSet() ||
+            before.photos.map { it.id }.toSet() != now.photos.map { it.id }.toSet() ||
+            before.collectionTypes.toSet() != now.collectionTypes.toSet()
 }
 
 /** A checked backup, ready to restore. [dir] holds its extracted database until [BackupRestore.discard]. */
@@ -186,9 +200,12 @@ class BackupRestore @Inject constructor(
             val rows = readBackup(info)
             val safety = backup.lock.withLock {
                 onProgress(DataStep.COPY, 0, 0)
+                // A find logged while the copy is saved doesn't wait for the lock (#260): what is here now is checked
+                // again in the transaction that replaces it
+                val before = phoneRows()
                 val copy = saveSafetyCopy { done, total -> onProgress(DataStep.COPY, done, total) }
                 onProgress(DataStep.WORKING, 0, 0)
-                replaceAll(rows)
+                replaceAll(rows, before)
                 prefs.edit().putBoolean(KEY_RELINK, rows.photos.isNotEmpty()).commit()
                 // Regions whose items the backup didn't carry no longer show as installed, so they can be downloaded again
                 runCatching { packs.forgetEmpty(dao.catalogueRegions()) }.onFailure { log.w("Restore", "Could not check the installed regions: $it") }
@@ -234,9 +251,13 @@ class BackupRestore @Inject constructor(
         }
     }
 
-    /** One transaction: on any failure, including a failed check here, the old rows stay. */
-    internal suspend fun replaceAll(rows: AllRows) {
+    /**
+     * One transaction: on any failure, including a failed check here, the old rows stay. With [before], the rows the
+     * safety copy was saved from, it stops with [BackupError.ChangedMeanwhile] when the phone has changed since (#260).
+     */
+    internal suspend fun replaceAll(rows: AllRows, before: AllRows? = null) {
         db.withTransaction {
+            if (before != null && RestoreGuard.changed(before, phoneRows())) throw BackupError.ChangedMeanwhile()
             dao.deleteAllPhotos()
             dao.deleteAllFinds()
             dao.deleteAllLineStations()

@@ -179,6 +179,8 @@ class EditQuadTest {
         assertFalse(EditFilter.startsOn(cleanable = true, stored = false, cutToStamp = true))
         assertTrue(EditFilter.startsOn(cleanable = true, stored = true, cutToStamp = false))
         // A card or a goshuin page is never cleaned
-        assertFalse(EditFilter.startsOn(cleanable = false, stored = true, cutToStamp = true))
+        // Every photo has the switch now (owner, 2026-12-01): one you saved filtered opens filtered, any other starts off
+        assertTrue(EditFilter.startsOn(cleanable = false, stored = true, cutToStamp = false))
+        assertFalse(EditFilter.startsOn(cleanable = false, stored = null, cutToStamp = true))
     }
 }

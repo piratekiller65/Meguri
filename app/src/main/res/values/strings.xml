@@ -122,6 +122,7 @@
     <string name="more_restore_not_backup">That file isn\'t a backup from this app. Your data is unchanged.</string>
     <string name="more_restore_newer">That backup is from a newer version of the app. Update the app first. Your data is unchanged.</string>
     <string name="more_restore_damaged">That backup is damaged. Your data is unchanged.</string>
+    <string name="more_restore_changed">Something was collected or changed while restoring, so nothing was replaced. Your data is unchanged. Restore again to replace it.</string>
     <string name="more_relink">Find my photos again</string>
     <string name="more_relink_sub">Needs access to all photos, to match them to your finds.</string>
     <string name="more_auto">Weekly backup</string>
