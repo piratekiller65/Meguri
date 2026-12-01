@@ -27,8 +27,17 @@ object NameGap {
         }
     }
 
-    /** What the search starts from: the name it has. */
-    fun query(item: Item): String = item.nameRomaji?.trim()?.takeIf { it.isNotEmpty() } ?: item.nameJa.trim()
+    /**
+     * What the search starts from: the name it has, without any part in brackets. OpenStreetMap finds nothing for
+     * "八海神社 (八海山ロープウェー)" but finds "八海神社" (checked on the Poco, 2026-12-01).
+     */
+    fun query(item: Item): String = searchable(item.nameRomaji?.trim()?.takeIf { it.isNotEmpty() } ?: item.nameJa.trim())
+
+    /** [name] without bracketed parts, (…) or （…）, and the spaces they leave; the whole name if nothing would be left. */
+    fun searchable(name: String): String {
+        val cut = name.replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").trim().replace(Regex("\\s{2,}"), " ")
+        return cut.ifEmpty { name.trim() }
+    }
 
     /** A result's name in the missing language: its own Japanese or English name on OpenStreetMap, else its name when written in that script. */
     fun nameFrom(hit: PlaceHit, missing: MissingName): String? = when (missing) {

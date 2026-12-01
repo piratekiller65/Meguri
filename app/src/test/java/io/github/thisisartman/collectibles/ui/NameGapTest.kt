@@ -54,4 +54,11 @@ class NameGapTest {
         // Its plain name counts when written in that script
         assertEquals("八海山" to "Hakkaisan", NameGap.fill(MissingName.JAPANESE, "Hakkaisan", "", hit("八海山")))
     }
+
+    @Test fun `the search leaves out a part in brackets`() {
+        assertEquals("八海神社", NameGap.searchable("八海神社 (八海山ロープウェー)"))
+        assertEquals("長谷寺", NameGap.searchable("長谷寺（鎌倉）"))
+        assertEquals("Tokyo Station", NameGap.searchable("Tokyo Station"))
+        assertEquals("(only)", NameGap.searchable("(only)"))
+    }
 }
