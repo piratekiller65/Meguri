@@ -38,6 +38,28 @@ object WhatsNew {
     /** Notes for this version; empty means nothing to show. */
     val current: List<Section> = listOf(
         Section(
+            "New in 0.8.1", "0.8.1の新機能",
+            listOf(
+                "Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands" to "タブレットと折りたたみ端末：地図が画面いっぱいに。どのページも角のボタンの横のシートに開きます",
+                "Tablets: One-handed mode in Settings, Appearance puts every button and the sheet on one side" to "タブレット：設定の「外観」の「片手モード」で、ボタンとシートを片側にまとめられます",
+                "Tablets: My book and Settings open full; stow them to see the map, and they come back full" to "タブレット：コレクションと設定は全画面で開きます。しまうと地図が見え、戻すと全画面に戻ります",
+            ),
+        ),
+        Section(
+            "Fixed in 0.8.1", "0.8.1の修正",
+            listOf(
+                "Rapid check asks before downloading card pictures, and says how many are missing" to "クイックチェックで、カードの画像をダウンロードする前に確認し、足りない枚数を表示します",
+                "Prefectures in the usual order, Hokkaido to Okinawa" to "都道府県は北海道から沖縄の順に並びます",
+                "A failed weekly backup shows in red" to "毎週のバックアップに失敗したときは赤で表示します",
+                "Edit details no longer undoes a display picture set meanwhile" to "詳細の編集で、その間に設定した表示画像が元に戻らなくなりました",
+                "Search results show the category and prefecture in full" to "検索結果にカテゴリーと都道府県が最後まで表示されます",
+            ),
+        ),
+    )
+
+    /** 0.8.0's notes as it shipped, for the version chips and Changelog. */
+    private val v080: List<Section> = listOf(
+        Section(
             "New in 0.8.0", "0.8.0の新機能",
             listOf(
                 "Nearby: pull the list down to its handle and the map has the whole screen. Tap Nearby or the handle to bring it back" to "近く：リストを下に引くとハンドルだけ残り、地図が画面いっぱいに。「近く」かハンドルをタップで戻ります",
@@ -96,6 +118,7 @@ object WhatsNew {
      */
     val releases: List<Release> = listOf(
         Release(BuildConfig.VERSION_NAME.substringBefore('-'), current),
+        Release("0.8.0", v080),
         Release("0.7.4", v074),
         Release(
             "0.7.3",

@@ -1,0 +1,1 @@
+New: tablets and foldables get their own layout, with the map full screen and every page in a sheet beside the corner buttons, and an optional one-handed mode. Fixed: Rapid check asks before downloading card pictures; prefectures in the usual order; a failed backup shows in red; Edit details keeps a display picture set meanwhile.
