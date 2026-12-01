@@ -60,9 +60,9 @@ fun BoxScope.LogSheet(
 ) {
     if (open) BackHandler(onBack = onDismiss)
     AnimatedVisibility(open, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.matchParentSize()) {
-        // A light dim over the page only; a tap on it closes the card
+        // No dim (owner, 2026-12-01): the card carries its own shadow; a tap anywhere else still closes it
         Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
+            Modifier.fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
     }
@@ -99,7 +99,7 @@ fun BoxScope.LogSheet(
             TipLine(Icons.Filled.TouchApp, null, stringResource(R.string.tip_plus_hold)),
         )
         FirstTip(TipId.PLUS, tip, above = true, enabled = open) {
-            Surface(shape = RoundedCornerShape(if (wide?.oneHanded == true) 28.dp else 24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+            Surface(shape = RoundedCornerShape(if (wide != null) 28.dp else 24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 16.dp) {
                 if (wide?.oneHanded == true) {
                     // One-handed (owner, 2026-12-01): a column beside the +, Add level with it, Trip above and Scan below
                     // As wide as the island beside it (owner, 2026-12-01): 6 dp edge and 76 dp buttons make its 88 dp
@@ -110,10 +110,11 @@ fun BoxScope.LogSheet(
                     }
                 } else if (wide != null) {
                     // Tablet (owner, 2026-12-01): a list rising straight up out of the +, Scan nearest it, Trip at the top
-                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SquareAction(R.drawable.ic_route, stringResource(R.string.menu_trip), onTrip)
-                        SquareAction(R.drawable.ic_collect, stringResource(R.string.add_new), onAdd)
-                        SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan)
+                    // As wide as the island under it (owner, 2026-12-01)
+                    Column(Modifier.width(CORNER_W - 16.dp).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SquareAction(R.drawable.ic_route, stringResource(R.string.menu_trip), onTrip, ONE_HAND_ACTION)
+                        SquareAction(R.drawable.ic_collect, stringResource(R.string.add_new), onAdd, ONE_HAND_ACTION)
+                        SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan, ONE_HAND_ACTION)
                     }
                 } else Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan)
