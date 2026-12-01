@@ -41,6 +41,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+import kotlinx.coroutines.ensureActive
 
 /** One item on a map. */
 data class MapPin(
@@ -108,11 +109,13 @@ fun MeguriMap(
     val dark = LocalAppDark.current
     val japanese = isJapanese()
     // Offline inside the trip area, online elsewhere; decided from where you are or the first pin, again when the
-    // maps on this phone change
+    // maps on this phone change, and again once a position or pin comes (#266: a cold start had none, so any
+    // downloaded map was picked wherever you were, until you left Nearby)
     val mapsVersion by OfflineMap.version.collectAsState()
-    val offline = remember(mapsVersion) {
-        val c = here ?: pins.firstOrNull()?.let { it.lat to it.lng }
-        OfflineMap.available(context) && (c == null || OfflineMap.covers(context, c.first, c.second))
+    val at = here ?: pins.firstOrNull()?.let { it.lat to it.lng }
+    val spot = MapStyleRules.rough(at)
+    val offline = remember(mapsVersion, spot) {
+        MapStyleRules.offline(OfflineMap.available(context), at) { lat, lng -> OfflineMap.covers(context, lat, lng) }
     }
     val types = LocalTypeColors.current
     val hollow = androidx.compose.material3.MaterialTheme.colorScheme.surface.toArgb()
@@ -170,10 +173,12 @@ fun MeguriMap(
     }
     // The listeners added below, so a change of theme, language or maps replaces them instead of adding more (#173)
     val listeners = remember { MapListeners() }
-    LaunchedEffect(mapView, dark, japanese, mapsVersion) {
+    LaunchedEffect(mapView, dark, japanese, mapsVersion, offline) {
         val offlineStyle = if (offline) {
-            runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OfflineMap.styleJson(context, dark, japanese) } }.getOrNull()
+            MapStyleRules.loadOrNull { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { OfflineMap.styleJson(context, dark, japanese) } }
         } else null
+        // Cancelled meanwhile (#266: scrolled past, or the theme changed): the newer style is the one to set
+        ensureActive()
         mapView.getMapAsync { m ->
             map = m
             listeners.removeFrom(m)
