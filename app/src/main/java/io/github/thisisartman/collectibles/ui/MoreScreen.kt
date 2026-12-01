@@ -831,7 +831,12 @@ fun MoreScreen(
                         ToggleRow(
                             stringResource(R.string.look_one_handed), stringResource(R.string.look_one_handed_sub),
                             OneHandedMode.on(context),
-                        ) { OneHandedMode.set(context, it) }
+                        ) {
+                            // Sideways Appearance may be showing only as the first page; one pane at a time would
+                            // otherwise drop back to the Settings list, so it is chosen first
+                            if (section == null) section = S_LOOK
+                            OneHandedMode.set(context, it)
+                        }
                     }
                 }
                 SectionTitle(stringResource(R.string.more_language))
