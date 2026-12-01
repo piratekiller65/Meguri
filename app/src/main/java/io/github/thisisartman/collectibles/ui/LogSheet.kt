@@ -1,5 +1,6 @@
 package io.github.thisisartman.collectibles.ui
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
@@ -70,13 +71,22 @@ fun BoxScope.LogSheet(
     // One-handed mode (#306): the one island may be on the right, with + at its top; the card grows up out of it there
     val onRight = wide?.oneHanded == true && wide.hand == Hand.RIGHT
     val islandBottom = with(LocalDensity.current) { WideLayout.plusCardBottomDp((if (onRight) Islands.rightPx else Islands.leftPx).intValue.toDp().value).dp }
-    val grow = TransformOrigin(if (onRight) 1f else 0f, 1f)
+    // Grows out of the +: from below it, or one-handed from its side, level with it
+    val grow = TransformOrigin(if (onRight) 1f else 0f, if (wide?.oneHanded == true) 0.5f else 1f)
     AnimatedVisibility(
         open,
         enter = if (wide == null) fadeIn() + slideInVertically { it / 2 } else fadeIn() + scaleIn(initialScale = 0.6f, transformOrigin = grow),
         exit = if (wide == null) fadeOut() + slideOutVertically { it / 2 } else fadeOut() + scaleOut(targetScale = 0.6f, transformOrigin = grow),
         modifier = when {
             wide == null -> Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+            // One-handed (owner, 2026-12-01): beside the island, the column's middle (Add) level with the + at its top
+            wide.oneHanded -> {
+                val plusMid = islandBottom - PLUS_BELOW_ISLAND_TOP
+                val half = ONE_HAND_COLUMN_H / 2
+                val side = CORNER_W + 4.dp
+                Modifier.align(if (onRight) Alignment.BottomEnd else Alignment.BottomStart)
+                    .padding(start = if (onRight) 0.dp else side, end = if (onRight) side else 0.dp, bottom = (plusMid - half).coerceAtLeast(8.dp))
+            }
             onRight -> Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = islandBottom)
             else -> Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = islandBottom)
         },
@@ -89,8 +99,23 @@ fun BoxScope.LogSheet(
             TipLine(Icons.Filled.TouchApp, null, stringResource(R.string.tip_plus_hold)),
         )
         FirstTip(TipId.PLUS, tip, above = true, enabled = open) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
-                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = RoundedCornerShape(if (wide?.oneHanded == true) 28.dp else 24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                if (wide?.oneHanded == true) {
+                    // One-handed (owner, 2026-12-01): a column beside the +, Add level with it, Trip above and Scan below
+                    // As wide as the island beside it (owner, 2026-12-01): 6 dp edge and 76 dp buttons make its 88 dp
+                    Column(Modifier.width(CORNER_W - 16.dp).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SquareAction(R.drawable.ic_route, stringResource(R.string.menu_trip), onTrip, ONE_HAND_ACTION)
+                        SquareAction(R.drawable.ic_collect, stringResource(R.string.add_new), onAdd, ONE_HAND_ACTION)
+                        SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan, ONE_HAND_ACTION)
+                    }
+                } else if (wide != null) {
+                    // Tablet (owner, 2026-12-01): a list rising straight up out of the +, Scan nearest it, Trip at the top
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SquareAction(R.drawable.ic_route, stringResource(R.string.menu_trip), onTrip)
+                        SquareAction(R.drawable.ic_collect, stringResource(R.string.add_new), onAdd)
+                        SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan)
+                    }
+                } else Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SquareAction(R.drawable.ic_scan, stringResource(R.string.add_scan), onScan)
                     SquareAction(R.drawable.ic_collect, stringResource(R.string.add_new), onAdd)
                     // Trip from anywhere in two taps (#239); My book's menu keeps its entry
@@ -101,12 +126,19 @@ fun BoxScope.LogSheet(
     }
 }
 
+/** How far the + button's middle sits below the top of the one-handed island (its top padding and half the +). */
+private val PLUS_BELOW_ISLAND_TOP = 44.dp
+/** One-handed: each action as wide as the island allows. */
+private val ONE_HAND_ACTION = CORNER_W - 16.dp - 12.dp
+/** The one-handed column's height: three actions, two 6 dp gaps, 6 dp padding top and bottom. */
+private val ONE_HAND_COLUMN_H = ONE_HAND_ACTION * 3 + 6.dp * 2 + 6.dp * 2
+
 @Composable
-private fun SquareAction(icon: Int, label: String, onClick: () -> Unit) {
+private fun SquareAction(icon: Int, label: String, onClick: () -> Unit, side: androidx.compose.ui.unit.Dp = 84.dp) {
     val tick = rememberTick()
     Surface(
         onClick = { tick(); onClick() },
-        modifier = Modifier.widthIn(min = 84.dp).heightIn(min = 84.dp),
+        modifier = if (side < 84.dp) Modifier.size(side) else Modifier.widthIn(min = side).heightIn(min = side),
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
