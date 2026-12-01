@@ -50,6 +50,16 @@ fun CatalogueMap(vm: MoreViewModel) {
     val shown = remember(prefectures, catalogue, downloading) { prefectures.filter { it.ja in catalogue || it.ja == downloading } }
     // Only a prefecture that is new to the phone fills in; one already here (adding its map) stays as it is
     val level = prefectures.firstOrNull { it.ja == downloading && it.ja !in catalogue }?.let { mapOf(it.code to (progress?.second ?: 0f)) }.orEmpty()
+    // On a tablet the one map behind every page shows it (#309); a second map here drew over it in a box (0.8.1)
+    if (onWideMap()) {
+        ShowOnWideMap(
+            MapSpec(
+                "catalogue", emptyList(), interactive = false, startOnJapan = true, holdOnJapan = true,
+                highlight = shown, highlightLevel = level, frameHighlight = false,
+            ),
+        )
+        return
+    }
     MeguriMap(
         emptyList(), null, Modifier.fillMaxSize(), interactive = false,
         startOnJapan = true, holdOnJapan = true, highlight = shown, highlightLevel = level, frameHighlight = false,

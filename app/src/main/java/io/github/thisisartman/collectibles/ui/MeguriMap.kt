@@ -463,6 +463,8 @@ fun MeguriMap(
         fittedRoute = route
         val saved = viewCams[key]
         if (saved != null) { m.cameraPosition = saved; placed = true; return@LaunchedEffect }
+        // A view of all Japan (Catalogue, 0.8.1): there are no pins to frame, so the map would stay where the last page left it
+        if (startOnJapan) { m.moveCamera(CameraUpdateFactory.newLatLngBounds(JAPAN, 0)); placed = true; return@LaunchedEffect }
         val d = context.resources.displayMetrics.density
         val focus = framing(pins, here, fitAllPins)
         when {
