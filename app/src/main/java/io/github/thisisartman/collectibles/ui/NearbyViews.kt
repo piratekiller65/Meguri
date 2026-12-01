@@ -253,7 +253,8 @@ fun KindHeading(kind: PlaceKind, count: Int, folded: Boolean, onToggle: () -> Un
 fun MoreTile(size: Dp, hidden: Int, onOpen: () -> Unit) {
     val label = stringResource(R.string.nearby_more_tile, hidden)
     Column(
-        Modifier.clickable(onClickLabel = stringResource(R.string.nearby_more_tile_action), onClick = onOpen)
+        // The whole cell wide, centred like the tiles beside it (#298)
+        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.nearby_more_tile_action), onClick = onOpen)
             .padding(vertical = 6.dp, horizontal = 2.dp)
             .semantics(mergeDescendants = true) { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,

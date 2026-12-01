@@ -593,7 +593,8 @@ fun NearbyScreen(
             // On a tablet, the sheet's own width (#151)
             val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
             val sheetWidth = (wide?.let { if (it.oneHanded) OneHanded.sheetWidthDp(screenW) else WideLayout.sheetWidthDp(screenW, it.portrait) } ?: minOf(screenW, 640)).dp
-            val tile = ((sheetWidth - 16.dp - 10.dp * (columns - 1)) / columns - 20.dp).coerceIn(36.dp, 120.dp)
+            val cell = SheetLayout.cellWidth(sheetWidth.value, columns, gap = SHEET_GAP.value, padding = SHEET_SIDE.value * 2).dp
+            val tile = (cell - 20.dp).coerceIn(36.dp, 120.dp)
             // Each Group by type section shows the nearest few, about half the screen, so the next title stays in view
             val budgetPx = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.5f).roundToPx() }
             // A station's stamp and its Ekitag are one tile (owner, 2026-11-09); an Ekitag shows on its own
@@ -1004,7 +1005,12 @@ fun NearbyScreen(
     }
 }
 
-/** The sheet's tile grid, [columns] per row; a change in [resetKeys] (sort, filter, tile size) starts from the top. */
+/** The gap between the sheet grid's columns, so two one-line names never read as one. */
+private val SHEET_GAP = 10.dp
+/** The sheet grid's padding at each side. */
+private val SHEET_SIDE = 8.dp
+
+/** The sheet's tile grid, [columns] equal columns per row; a change in [resetKeys] (sort, filter, tile size) starts from the top. */
 @Composable
 private fun SheetGrid(columns: Int, resetKeys: List<Any?>, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -1012,9 +1018,8 @@ private fun SheetGrid(columns: Int, resetKeys: List<Any?>, content: androidx.com
     LazyVerticalGrid(
         state = grid,
         columns = GridCells.Fixed(columns),
-        // A gap between columns, so two one-line names never read as one
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 96.dp),
+        horizontalArrangement = Arrangement.spacedBy(SHEET_GAP),
+        contentPadding = PaddingValues(start = SHEET_SIDE, end = SHEET_SIDE, top = 4.dp, bottom = 96.dp),
         modifier = Modifier.fillMaxWidth().heightIn(max = 2000.dp),
         content = content,
     )
@@ -1082,8 +1087,11 @@ internal fun TileFrame(
         androidx.compose.runtime.DisposableEffect(demo) { Tour.demoTiles += demo; onDispose { Tour.demoTiles -= demo } }
     }
     Column(
-        // A tap opens; a hold opens the fan of Collect buttons round the ring, chosen by dragging (#227)
+        // The whole cell wide, so the ring is centred in its column and lines up row to row, and the name centres
+        // and wraps under it, whatever its length (#298). A tap opens; a hold opens the fan of Collect buttons round
+        // the ring, chosen by dragging (#227)
         Modifier
+            .fillMaxWidth()
             .tileGestures(onTap = onOpen, items = quick, onCollect = onCollect, ring = ring.get, mark = mark)
             .semantics(mergeDescendants = true) {
                 role = androidx.compose.ui.semantics.Role.Button

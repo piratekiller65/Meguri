@@ -171,7 +171,8 @@ fun ProgressRing(collected: Int, total: Int?, color: Color, size: Dp, modifier: 
 @Composable
 fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController, selected: String? = null, onOpen: ((String) -> Unit)? = null) {
     val ja = isJapanese()
-    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // 16 dp at the sides, the same as "Your collections" above, so the tiles' edges line up with the text (#298)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val perRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 2 else 3
         kinds.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

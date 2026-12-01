@@ -165,13 +165,16 @@ private fun BookHome(
                 ),
             ) { Text(stringResource(R.string.book_title), style = if (inSheet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false) }
             Spacer(Modifier.width(8.dp))
-            // Rapid check moved into "Your collections" (#301); the header keeps only Cancel while marking
-            // 48 dp tall like every other control (it measured 32 dp in the 2026-11-06 Poco review)
-            if (marking) TextButton(onClick = { marking = false; selected = emptySet() }, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.cancel), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The actions sit together at the end, like a top app bar's, not floating mid-row (#298)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                // Rapid check moved into "Your collections" (#301); the header keeps only Cancel while marking
+                // 48 dp tall like every other control (it measured 32 dp in the 2026-11-06 Poco review)
+                if (marking) TextButton(onClick = { marking = false; selected = emptySet() }, modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.cancel), textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // The same top-right menu as Nearby: Settings and Logs
+                if (!marking) MenuButton(nav)
             }
-            // The same top-right menu as Nearby: Settings and Logs
-            if (!marking) MenuButton(nav)
         }
         // Sections fold on a tap, so a long book stays easy to get around (overnight review round 8)
         var folded by remember { mutableStateOf(setOf<String>()) }
@@ -450,7 +453,8 @@ fun LineScreen(
         ) {
             items(stations, key = { it.item.id }) { r ->
                 val state = stringResource(if (r.collected) R.string.state_collected else R.string.state_to_get)
-                Column(Modifier.clickable { open(BookPage.Item(r.item.id)) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The whole cell wide, so the marks line up in columns whatever the names' lengths (#298)
+                Column(Modifier.fillMaxWidth().clickable { open(BookPage.Item(r.item.id)) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
                     val isNearest = r.item.id == nearest?.item?.id
                     Box(contentAlignment = Alignment.Center) {
                         Mark(r, 72.dp)
