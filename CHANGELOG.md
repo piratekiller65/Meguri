@@ -12,6 +12,7 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- Rapid check: the card pictures banner says how many are missing (not that none are here), and Download asks first with how many and about how big, as Settings does (#324)
 - Smoother first open: the prefectures and the downloaded maps' list are read in the background as Meguri starts, not while Nearby or a map first draws (#269)
 - Sharing photos: your ticks on the suggestions stay while Meguri fills in a find's position or other data in the background (#269)
 - The notebook closes its text reader after each page, instead of keeping its memory until Meguri closes (#269)

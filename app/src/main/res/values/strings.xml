@@ -826,4 +826,5 @@
     <string name="settings_sub_catalogue">Regions, card pictures, installed catalogues</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
     <string name="link_copied">No app here can open this link, so it was copied</string>
+    <plurals name="check_cards_some"><item quantity="one">%d card picture isn\'t on this phone</item><item quantity="other">%d card pictures aren\'t on this phone</item></plurals>
 </resources>
