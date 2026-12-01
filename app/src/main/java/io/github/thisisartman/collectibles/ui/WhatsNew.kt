@@ -366,11 +366,13 @@ fun WhatsNewReleases(picked: Int, modifier: Modifier = Modifier, scroll: Boolean
  * which opens the changelog page with every version. At the top of the dialog and the tablet's sheet.
  */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 fun WhatsNewChips(picked: Int, onPick: (Int) -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
     val ja = isJapanese()
-    androidx.compose.foundation.layout.Row(
-        modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    // Wraps to a second line rather than running off a phone's dialog (phone pass, 2026-12-01: More was cut off)
+    androidx.compose.foundation.layout.FlowRow(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         WhatsNew.recent.forEachIndexed { i, r ->
             androidx.compose.material3.FilterChip(
