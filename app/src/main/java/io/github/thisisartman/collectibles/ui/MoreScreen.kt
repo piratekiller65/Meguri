@@ -191,7 +191,7 @@ class MoreViewModel @Inject constructor(
                 .groupBy { it.prefecture!! }.toSortedMap()
                 .mapValues { (_, l) -> l.groupingBy { it.type }.eachCount() }
             customNames.value = db.dao().allCollectionTypes().map { it.name }
-            findCount.value = db.dao().allFinds().size
+            findCount.value = db.dao().findTotal()
             customCounts.value = db.dao().allItems().mapNotNull { it.customTypeId }.groupingBy { it }.eachCount()
         }
     }

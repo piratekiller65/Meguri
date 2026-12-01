@@ -230,8 +230,8 @@ class CollectionRepository @Inject constructor(
      * you added yourself goes too; a catalogue item stays, back to not collected (owner, 2026-11-09: "yes. or remove").
      */
     suspend fun removeItem(itemId: String, alsoItem: Boolean) {
-        val findIds = dao.allFinds().filter { it.itemId == itemId }.map { it.id }.toSet()
-        val photos = dao.allPhotos().filter { it.acquisitionId in findIds }
+        val findIds = dao.findIdsOfItem(itemId).toSet()
+        val photos = dao.photosOfItem(itemId)
         db.withTransaction {
             // Cleared whether the item goes or stays: its photos are all gone either way (#168)
             dao.setCover(itemId, null, now())
@@ -506,11 +506,11 @@ class CollectionRepository @Inject constructor(
         dao.setPhotoRole(photoId, kind)
         log.i("Photo", "Kind of $photoId is now $kind")
         // Marking a photo as the item's main kind can make it the display picture too
-        dao.allPhotos().firstOrNull { it.id == photoId }?.let { autoCover(photoId, it.acquisitionId) }
+        dao.photo(photoId)?.let { autoCover(photoId, it.acquisitionId) }
     }
 
     suspend fun removePhoto(photoId: String) {
-        val p = dao.allPhotos().firstOrNull { it.id == photoId }
+        val p = dao.photo(photoId)
         db.withTransaction { dao.deletePhoto(photoId); dao.clearMissingCovers() }
         p?.let { io.github.thisisartman.collectibles.photo.PhotoStore.delete(context, it.contentUri, it.originalUri) }
         log.i("Photo", "Removed photo $photoId from its find, with Meguri's copy (a camera original stays in the gallery)")
@@ -526,7 +526,7 @@ class CollectionRepository @Inject constructor(
         val store = io.github.thisisartman.collectibles.photo.PhotoStore
         // The backup lock, so a backup never zips a photo halfway through being replaced
         backup.lock.withLock {
-            val p = dao.allPhotos().firstOrNull { it.id == photoId } ?: return@withLock false
+            val p = dao.photo(photoId) ?: return@withLock false
             val plan = io.github.thisisartman.collectibles.photo.EditOriginal.plan(
                 p.contentUri, p.originalUri, p.originalUri?.let { store.exists(context, it) } == true, store.isApp(p.contentUri),
             )
@@ -600,7 +600,7 @@ class CollectionRepository @Inject constructor(
     private suspend fun autoCover(photoId: String, findId: String) {
         val item = dao.itemOfFind(findId) ?: return
         if (item.coverPhotoId != null) return
-        val role = dao.allPhotos().firstOrNull { it.id == photoId }?.role ?: return
+        val role = dao.photo(photoId)?.role ?: return
         if (AutoCover.makesCover(item.type, role)) {
             dao.setCover(item.id, photoId, now())
             log.i("Photo", "Photo $photoId is now the display picture of ${item.id}")

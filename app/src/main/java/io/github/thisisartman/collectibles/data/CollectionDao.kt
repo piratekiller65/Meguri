@@ -209,6 +209,14 @@ interface CollectionDao {
     @Query("SELECT * FROM photo ORDER BY created_at")
     suspend fun allPhotos(): List<Photo>
 
+    /** One photo by id (#269 P1: single-photo actions read one row, not every photo). */
+    @Query("SELECT * FROM photo WHERE id = :id")
+    suspend fun photo(id: String): Photo?
+
+    /** An item's finds' ids (#269 P1). */
+    @Query("SELECT id FROM acquisition WHERE item_id = :itemId")
+    suspend fun findIdsOfItem(itemId: String): List<String>
+
     @Query("SELECT * FROM line ORDER BY id")
     suspend fun allLines(): List<Line>
 
