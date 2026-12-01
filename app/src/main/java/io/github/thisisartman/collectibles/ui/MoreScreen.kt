@@ -741,7 +741,7 @@ fun MoreScreen(
                 ) { section = S_NOTIFY }
                 // What is inside, unless the weekly backup failed: that still shows here, as it needs doing something
                 val dataLine = if (autoOn && autoFailed) autoSub else stringResource(R.string.settings_sub_data)
-                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA) { section = S_DATA }
+                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA, error = autoOn && autoFailed) { section = S_DATA }
                 SectionLine(
                     titles.getValue(S_CATALOGUE), stringResource(R.string.settings_sub_catalogue),
                     R.drawable.ic_settings_catalogue, selected = highlight == S_CATALOGUE,
@@ -917,7 +917,7 @@ fun MoreScreen(
                 FirstTip(TipId.BACKUP, modifier = Modifier.tourTarget(TourStep.BACKUP), lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Backup, stringResource(R.string.more_backup), stringResource(R.string.tip_backup)))) {
                     JobRow(stringResource(R.string.more_backup), stringResource(R.string.backup_now_sub), DataJob.BACKUP, running, jobResults) { askBackup = true }
                 }
-                SplitSwitchRow(stringResource(R.string.more_auto), autoSub, autoOn, onOpen = { section = S_WEEKLY }) { on ->
+                SplitSwitchRow(stringResource(R.string.more_auto), autoSub, autoOn, onOpen = { section = S_WEEKLY }, error = autoOn && autoFailed) { on ->
                     if (on) askWhere = true else { vm.auto.disable(); autoTick++ }
                 }
                 // Restore, Add from a backup and Add photos from a file in one row (#300): it shows whichever of the
@@ -1295,7 +1295,7 @@ private const val S_WHATS_NEW = "whats_new"
 
 /** One section on the Settings list: its name, what is set now, and an arrow. */
 @Composable
-private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, selected: Boolean = false, onClick: () -> Unit) {
+private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, selected: Boolean = false, error: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             // The section shown beside the list on a tablet held sideways (#151)
@@ -1318,7 +1318,8 @@ private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = f
         androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            // A problem that needs doing something (a failed weekly backup) in the error colour (review Se1, #324)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -1419,11 +1420,11 @@ private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (
 
 /** Words that open a page, a thin line, then a switch (Android's own settings pattern; owner, 2026-11-09). */
 @Composable
-private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen: () -> Unit, onChange: (Boolean) -> Unit) {
+private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen: () -> Unit, error: Boolean = false, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Column(Modifier.weight(1f).tapShape(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.VerticalDivider(Modifier.height(32.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Box(

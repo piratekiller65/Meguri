@@ -12,6 +12,7 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- A failed weekly backup reads in red in Settings and on Data & backup, instead of grey text that looked like any other line (#324)
 - Prefectures are listed in Japan's usual order (Hokkaido to Okinawa) in My book and Rapid check, instead of an order that looked random (#324)
 - A collection page's title reads category first, "Manhole cards · Niigata", as Rapid check does (#324)
 - Rapid check: the card pictures banner says how many are missing (not that none are here), and Download asks first with how many and about how big, as Settings does (#324)
