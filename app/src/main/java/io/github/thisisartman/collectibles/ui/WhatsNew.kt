@@ -53,6 +53,8 @@ object WhatsNew {
                 "A failed weekly backup shows in red" to "毎週のバックアップに失敗したときは赤で表示します",
                 "Edit details no longer undoes a display picture set meanwhile" to "詳細の編集で、その間に設定した表示画像が元に戻らなくなりました",
                 "Search results show the category and prefecture in full" to "検索結果にカテゴリーと都道府県が最後まで表示されます",
+                "Rapid check counts the same as My book; your own places are called Spots" to "クイックチェックの数がコレクションと同じになりました",
+                "Trip: Paste a Google Maps link is under From and To" to "トリップ：「Googleマップのリンクを貼り付け」は出発・到着の下にあります",
             ),
         ),
     )
