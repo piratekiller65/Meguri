@@ -183,11 +183,59 @@ object StampFind {
     }
 
     /**
-     * A stamp cleaned (owner, 2026-11-09: cleaned by default, "too contrasty is fine, too faint is the problem"):
-     * the paper goes white, the ink goes to full strength in its own colour made vivid; grey or black ink goes black.
-     * [argb] is the stamp's box only. Returns new pixels, same size.
+     * A photo cleaned for looking at: the paper goes white, every colour keeps its own hue made more vivid, and the ink
+     * gets stronger; a faint print is strengthened until its strongest ink reads solid. (Owner, 2026-11-09: "too
+     * contrasty is fine, too faint is the problem"; 2026-12-01: "the colors pretty much disappear", picked keeping each
+     * colour.) Seals on a goshuin and the colours of a manhole card survive. [cleanForReading] keeps the one-ink version
+     * that reading text wants. Returns new pixels, same size.
      */
     fun clean(argb: IntArray, w: Int, h: Int): IntArray {
+        val p = paper(argb, w, h, pct = 0.95f, blocks = 5)
+        val ink = ink(argb, p)
+        // The paper's tint once for the whole photo; only its brightness varies by patch (a patch's own tint turns pale
+        // paper beside red ink cyan)
+        fun median(a: FloatArray) = a.copyOf().also { it.sort() }[a.size / 2]
+        val mr = median(p.rr); val mg = median(p.gg); val mb = median(p.bb); val mm = max(1f, (mr + mg + mb) / 3f)
+        val tr = max(0.2f, mr / mm); val tg = max(0.2f, mg / mm); val tb = max(0.2f, mb / mm)
+        val sorted = ink.sortedArray()
+        fun pctl(q: Float) = sorted[(sorted.size * q).toInt().coerceIn(0, sorted.size - 1)]
+        val lo = pctl(0.40f); val fade = max(1e-3f, lo * 0.6f); val strong = pctl(0.93f)
+        val nr = FloatArray(argb.size); val ng = FloatArray(argb.size); val nb = FloatArray(argb.size)
+        val darks = ArrayList<Float>()
+        for (i in argb.indices) {
+            val c = argb[i]; val pl = max(1f, p.l(i))
+            val r0 = (r(c) / (pl * tr) * 255f).coerceIn(0f, 255f)
+            val g0 = (g(c) / (pl * tg) * 255f).coerceIn(0f, 255f)
+            val b0 = (b(c) / (pl * tb) * 255f).coerceIn(0f, 255f)
+            val grey = (r0 + g0 + b0) / 3f
+            // Near-grey (the paper's cast) goes neutral; real colour is made more vivid
+            val k = ((max(r0, max(g0, b0)) - min(r0, min(g0, b0)) - 12f) / 24f).coerceIn(0f, 1f) * SATURATION
+            nr[i] = (grey + (r0 - grey) * k).coerceIn(0f, 255f)
+            ng[i] = (grey + (g0 - grey) * k).coerceIn(0f, 255f)
+            nb[i] = (grey + (b0 - grey) * k).coerceIn(0f, 255f)
+            if (ink[i] >= strong) darks += 255f - (nr[i] + ng[i] + nb[i]) / 3f
+        }
+        // At least DARKEN; more for a faint print, so its strongest ink reaches SOLID
+        val strongDark = if (darks.isEmpty()) SOLID else darks.sorted()[darks.size / 2]
+        val dk = (SOLID / max(1f, strongDark)).coerceIn(DARKEN, 3f)
+        return IntArray(argb.size) { i ->
+            val m = ((ink[i] - lo) / fade).coerceIn(0f, 1f)     // the faintest paper texture fades to white
+            fun ch(v: Float) = (255f - (255f - (255f - (255f - v) * dk).coerceIn(0f, 255f)) * m).roundToInt().coerceIn(0, 255)
+            (0xFF shl 24) or (ch(nr[i]) shl 16) or (ch(ng[i]) shl 8) or ch(nb[i])
+        }
+    }
+
+    private const val SATURATION = 1.4f
+    private const val DARKEN = 1.3f
+    /** The darkness (255 less brightness) a print's strongest ink reaches at least. */
+    private const val SOLID = 150f
+
+    /**
+     * A stamp cleaned for reading its text (the filter before 2026-12-01): the paper goes white and all ink goes to
+     * full strength in ONE colour, the stamp's own made vivid; grey or black ink goes black. Good for reading, poor for
+     * looking at (a goshuin's red seals and a card's colours are lost), so pictures use [clean].
+     */
+    fun cleanForReading(argb: IntArray, w: Int, h: Int): IntArray {
         // Big blocks: a stamp's crop is mostly stamp, and a small block could sit wholly on a thick stroke
         val p = paper(argb, w, h, pct = 0.95f, blocks = 5)
         val ink = ink(argb, p)
