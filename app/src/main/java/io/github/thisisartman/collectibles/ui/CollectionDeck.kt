@@ -243,6 +243,7 @@ private fun ChoiceList(
             val have = list.count { it.collected }
             Row(
                 Modifier.fillMaxWidth()
+                    .tapShape()
                     .then(if (key == selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
                     .clickable { onPick(key) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

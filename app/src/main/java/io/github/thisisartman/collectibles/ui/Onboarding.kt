@@ -193,7 +193,7 @@ fun OnboardingSheet(
                 val maps = mapBytes(state.chosen)
                 if (maps != null && maps > 0) Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(value = state.withMap, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { state.withMap = it }),
+                        .tapShape().toggleable(value = state.withMap, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = { state.withMap = it }),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = state.withMap, onCheckedChange = null)
@@ -258,7 +258,7 @@ private fun Group(text: String) {
 
 @Composable
 private fun Region(p: Prefecture, counts: Map<ItemType, Int>?, ja: Boolean, on: Boolean, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).tapShape(onClick = onToggle), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Start) {
         Checkbox(checked = on, onCheckedChange = { onToggle() })
         Column(Modifier.weight(1f)) {
             Text(p.name(ja), style = MaterialTheme.typography.bodyLarge)

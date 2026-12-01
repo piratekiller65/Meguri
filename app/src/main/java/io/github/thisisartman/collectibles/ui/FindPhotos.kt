@@ -326,7 +326,7 @@ fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPi
                         }
                     }
                 },
-                modifier = Modifier.clickable { onDismiss(); onPick(k) }.padding(horizontal = 8.dp),
+                modifier = Modifier.tapShape { onDismiss(); onPick(k) }.padding(horizontal = 8.dp),
                 colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         }
@@ -338,7 +338,7 @@ fun PhotoKindMenu(type: ItemType, expanded: Boolean, onDismiss: () -> Unit, onPi
 private fun PhotoSquare(p: Photo, label: String, onClick: () -> Unit) {
     val SLOT = LocalSlot.current
     Column(
-        Modifier.width(SLOT).clickable(onClick = onClick).spoken(stringResource(R.string.a11y_photo_kind, label)),
+        Modifier.width(SLOT).tapShape(onClick = onClick).spoken(stringResource(R.string.a11y_photo_kind, label)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PhotoThumb(p.contentUri, SLOT, fallback = { MissingPhoto(SLOT) })
@@ -353,7 +353,7 @@ private fun EmptySquare(label: String, onClick: () -> Unit) {
     val SLOT = LocalSlot.current
     val add = stringResource(R.string.photo_add_kind, label)
     Column(
-        Modifier.width(SLOT).clickable(onClick = onClick).spoken(add),
+        Modifier.width(SLOT).tapShape(onClick = onClick).spoken(add),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(SLOT), contentAlignment = Alignment.Center) {

@@ -246,7 +246,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
                 OutlinedButton(onClick = onChange, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.share_choose)) }
             } else {
                 Row(
-                    Modifier.fillMaxWidth().clickable(onClick = onChange).heightIn(min = 48.dp),
+                    Modifier.fillMaxWidth().tapShape(onClick = onChange).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Mark(row, 32.dp)
@@ -317,7 +317,7 @@ private fun PickSheet(
                 LazyVerticalGrid(GridCells.Adaptive(84.dp), Modifier.heightIn(max = 340.dp).padding(top = 6.dp)) {
                     items(shown, key = { it.item.id }) { r ->
                         Column(
-                            Modifier.clickable { onPick(r.item.id) }.padding(4.dp).width(84.dp),
+                            Modifier.tapShape { onPick(r.item.id) }.padding(4.dp).width(84.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Mark(r, 52.dp)

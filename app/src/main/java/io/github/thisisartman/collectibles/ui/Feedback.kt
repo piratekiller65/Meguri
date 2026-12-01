@@ -135,14 +135,14 @@ fun FeedbackSheet(logFiles: () -> List<File>, onDismiss: () -> Unit) {
             if (pictures.isNotEmpty()) LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(pictures.toList()) { uri ->
                     // Tap a picture to take it out again
-                    Box(Modifier.clickable { pictures.remove(uri) }) { PhotoThumb(uri.toString(), 72.dp) }
+                    Box(Modifier.tapShape { pictures.remove(uri) }) { PhotoThumb(uri.toString(), 72.dp) }
                 }
             }
             OutlinedButton(
                 onClick = { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp),
             ) { Text(stringResource(if (pictures.isEmpty()) R.string.feedback_add_screenshots else R.string.feedback_more_screenshots, pictures.size)) }
-            Row(Modifier.fillMaxWidth().clickable { withLog = !withLog }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().tapShape { withLog = !withLog }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(withLog, { withLog = it })
                 Text(stringResource(R.string.feedback_with_log), style = MaterialTheme.typography.bodyMedium)
             }

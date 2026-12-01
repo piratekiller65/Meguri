@@ -417,7 +417,8 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                 val openPicture = stringResource(R.string.item_picture_open)
                 Mark(
                     t, 84.dp,
-                    if (picture != null) Modifier.clickable(onClickLabel = openPicture) { big = true }
+                    // The press in the picture's own corners (#316)
+                    if (picture != null) Modifier.tapShape(RoundedCornerShape(84.dp * 0.22f), onClickLabel = openPicture) { big = true }
                         .semantics { contentDescription = openPicture } else Modifier,
                 )
                 if (big && picture != null) FullscreenPhoto(picture, onClose = { big = false })

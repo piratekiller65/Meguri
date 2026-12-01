@@ -69,7 +69,7 @@ fun TimelineScreen(vm: MainViewModel, nav: NavHostController, onBack: () -> Unit
             days.forEach { (day, list) ->
                 item(key = "d$day") {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { nav.navigate("trip-report?day=$day") }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).tapShape { nav.navigate("trip-report?day=$day") }.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(dateText(day), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
@@ -87,7 +87,7 @@ fun TimelineScreen(vm: MainViewModel, nav: NavHostController, onBack: () -> Unit
 @Composable
 private fun TimelineRow(row: ItemRow, time: String?, ja: Boolean, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).tapShape(onClick = onOpen).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Mark(row, 40.dp)

@@ -284,6 +284,8 @@ fun Modifier.tileGestures(onTap: () -> Unit, items: List<QuickItem>, onCollect: 
 
     return this
         .onGloballyPositioned { tileOrigin[0] = it.positionInRoot() }
+        // The press shows as a rounded square, as everywhere (#316)
+        .tapShape()
         .indication(source, ripple())
         .pointerInput(canHold) {
             awaitEachGesture {

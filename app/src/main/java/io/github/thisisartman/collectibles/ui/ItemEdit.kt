@@ -157,7 +157,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit) {
                 ) { Text(stringResource(R.string.edit_find)) }
             }
             hits.take(5).forEach { h ->
-                Column(Modifier.fillMaxWidth().clickable { lat = h.lat; lng = h.lng; if (place.isBlank()) place = h.name; hits = emptyList() }.padding(vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().tapShape { lat = h.lat; lng = h.lng; if (place.isBlank()) place = h.name; hits = emptyList() }.padding(vertical = 8.dp)) {
                     Text(h.name, style = MaterialTheme.typography.bodyMedium)
                     h.address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }

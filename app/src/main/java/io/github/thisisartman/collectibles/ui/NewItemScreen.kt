@@ -235,7 +235,7 @@ fun NewItemScreen(
                 // One switch for the whole row, read with its words (as in New category)
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(value = newKindCost, role = androidx.compose.ui.semantics.Role.Switch) { newKindCost = it },
+                        .tapShape().toggleable(value = newKindCost, role = androidx.compose.ui.semantics.Role.Switch) { newKindCost = it },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.collection_has_cost), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -308,7 +308,7 @@ fun NewItemScreen(
                     if (list.isEmpty()) Text(stringResource(if (offline) R.string.new_offline else R.string.new_no_place), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     list.forEach { h ->
                         Column(
-                            Modifier.fillMaxWidth().clickable {
+                            Modifier.fillMaxWidth().tapShape {
                                 place = h; hits = null
                                 // Fill only an empty name, so nothing you typed is overwritten
                                 if (name.isBlank()) name = (if (ja) h.nameJa else h.nameEn) ?: h.name

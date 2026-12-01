@@ -387,7 +387,7 @@ private fun StopRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // At least 48 dp tall, so the name is as easy to tap as the chip beside it (#275)
                 Column(
-                    Modifier.weight(1f).heightIn(min = 48.dp).then(if (own != null) Modifier.clickable(role = Role.Button) { onOpen(stop.stationId) } else Modifier),
+                    Modifier.weight(1f).heightIn(min = 48.dp).then(if (own != null) Modifier.tapShape(role = Role.Button) { onOpen(stop.stationId) } else Modifier),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
@@ -420,7 +420,7 @@ private fun StopRow(
             stop.things.filter { it !== own }.forEach { t ->
                 val r = t.row
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable(role = Role.Button) { onOpen(r.item.id) }.alpha(if (t.counts || r.collected) 1f else 0.6f),
+                    Modifier.fillMaxWidth().heightIn(min = 40.dp).tapShape(role = Role.Button) { onOpen(r.item.id) }.alpha(if (t.counts || r.collected) 1f else 0.6f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Mark(r, 24.dp)
@@ -482,7 +482,7 @@ private fun StationPicker(stations: List<ItemRow>, here: Pair<Double, Double>?, 
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(shown, key = { it.item.id }) { r ->
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(r.item.id) }.padding(vertical = 6.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).tapShape { onPick(r.item.id) }.padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {

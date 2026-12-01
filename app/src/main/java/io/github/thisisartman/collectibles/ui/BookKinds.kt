@@ -176,7 +176,7 @@ fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController, selected: Str
                 row.forEach { k ->
                     val isSelected = k.key == selected
                     Surface(
-                        Modifier.weight(1f).clickable { if (onOpen != null) onOpen(k.key) else nav.openKind(k.key) }
+                        Modifier.weight(1f).tapShape { if (onOpen != null) onOpen(k.key) else nav.openKind(k.key) }
                             .then(if (isSelected) Modifier.semantics { this.selected = true } else Modifier),
                         shape = RoundedCornerShape(16.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
@@ -252,7 +252,7 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { g ->
                                 Surface(
-                                    Modifier.weight(1f).clickable {
+                                    Modifier.weight(1f).tapShape {
                                         if (g.key.startsWith("l:")) nav.openLine(g.lineId.orEmpty()) else nav.openGroup(key, g.key)
                                     },
                                     shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
@@ -276,7 +276,7 @@ fun KindScreen(vm: MainViewModel, key: String, nav: NavHostController, onBack: (
                 SectionTitle(stringResource(R.string.profile_recent))
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     items(recent, key = { it.item.id }) { r ->
-                        Column(Modifier.width(80.dp).clickable { nav.openItem(r.item.id) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.width(80.dp).tapShape { nav.openItem(r.item.id) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Mark(r, 52.dp)
                             Text(tileName(r.item.tileLabel(ja)), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
