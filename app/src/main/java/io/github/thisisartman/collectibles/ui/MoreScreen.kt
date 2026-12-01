@@ -885,7 +885,6 @@ fun MoreScreen(
                             OneHandedMode.set(context, it)
                         }
                     }
-                    Note(stringResource(R.string.look_hand_sub))
                 }
                 SectionTitle(stringResource(R.string.more_language))
                 Choice(listOf(stringResource(R.string.more_english), stringResource(R.string.more_japanese)), if (ja) 1 else 0) {
