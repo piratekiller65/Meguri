@@ -300,10 +300,13 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
     // Tablets (#309): one map behind every page, which each page tells what to show; none on phones
     val wideMap = remember { WideMapBoard() }
+    // and one sheet, which each page's sheet tells where it sits
+    val wideSheet = remember { WideSheetBoard() }
     // The hold-and-drag fan of Collect buttons draws over every page, the bottom bar too (#227)
     CompositionLocalProvider(
         LocalPhoto provides photo, LocalCustomTypes provides customTypes.associateBy { it.id },
         LocalWideMap provides (if (wide != null) wideMap else null),
+        LocalWideSheet provides (if (wide != null) wideSheet else null),
     ) { QuickFanHost {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
@@ -347,16 +350,20 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     ownView = here == NEARBY || here == WideRoutes.MAP || (here == TRIP && wide.portrait),
                     fallback = collectedView(vm, nav, interactive = here == BOOK),
                 )
+                // The one sheet over it (#309): the pages draw only what is in it, so a change of page changes its
+                // content while the surface stays, moving and resizing to the next page's sheet. None on a full map
+                if (wide != null) WideSheetHost(wideSheet, entry?.id, show = here != WideRoutes.MAP)
                 // No crossfade between pages: the map draws on its own surface and stayed on screen for the fade
                 // before the next page's background appeared (owner, 2026-11-07). Pages slide in opaque instead, so a
                 // change of page is seen, not jumped to (owner, 2026-11-10)
                 NavHost(
                     // Tablets: full width, so Nearby's map fills the window; every other page keeps 640 dp (Narrow)
                     nav, startDestination = NEARBY, modifier = if (wide != null) Modifier.fillMaxSize() else Modifier.widthIn(max = 640.dp).fillMaxSize(),
-                    enterTransition = { Motion.pageEnter },
-                    exitTransition = { Motion.pageExit },
-                    popEnterTransition = { Motion.pagePopEnter },
-                    popExitTransition = { Motion.pagePopExit },
+                    // Tablets (#309): the map and the sheet stay, so only what is in the sheet changes, in a quick crossfade
+                    enterTransition = { if (wide != null) Motion.sheetIn else Motion.pageEnter },
+                    exitTransition = { if (wide != null) Motion.sheetOut else Motion.pageExit },
+                    popEnterTransition = { if (wide != null) Motion.sheetIn else Motion.pagePopEnter },
+                    popExitTransition = { if (wide != null) Motion.sheetOut else Motion.pagePopExit },
                 ) {
                     composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation) }
                     // Every page but the maps sits on a solid background: the item page had none, so for a moment

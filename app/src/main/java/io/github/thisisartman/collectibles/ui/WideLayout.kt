@@ -375,11 +375,8 @@ fun WideNearbySheet(
         }
         val handleLabel = stringResource(R.string.wide_sheet_handle)
         val showLabel = stringResource(R.string.wide_sheet_show)
-        Surface(
-            place.onSizeChanged { shownPx = it.height },
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface,
-        ) {
+        // The app's one sheet (#309): the same surface as My book's and Settings', so a change of tab keeps it
+        SheetSurface(place.onSizeChanged { shownPx = it.height }) {
             Column {
                 // The handle: drag up or down; let go and it settles at the nearest stop. Upright, a sheet shorter than
                 // its stop drags from where it shows

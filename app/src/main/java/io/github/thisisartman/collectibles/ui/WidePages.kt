@@ -46,6 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import io.github.thisisartman.collectibles.R
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import kotlin.math.roundToInt
 
 /** The gap above My book's and Settings' sheet when it goes nearly to the top (landscape, from the mockup). */
 private val PAGE_TOP = 64.dp
@@ -86,10 +96,8 @@ fun WidePanes(
         } else {
             Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
         }
-        Surface(
-            place.onSizeChanged { onSheetHeight(it.height) }, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface,
-        ) {
+        // The app's one sheet on a tablet (#309): its surface stays as the pages change
+        SheetSurface(place.onSizeChanged { onSheetHeight(it.height) }) {
             Column {
                 SheetGrip()
                 // A little room at the sides inside the sheet (owner, 2026-12-01), on both panes
@@ -138,10 +146,7 @@ fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit = 
             }
             else -> Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
         }
-        Surface(
-            place, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface,
-        ) {
+        SheetSurface(place) {
             Column {
                 SheetGrip()
                 content()
@@ -214,10 +219,7 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
                 .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
                 .width(PANEL_W).fillMaxHeight()
         }
-        Surface(
-            place, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface,
-        ) {
+        SheetSurface(place) {
             Column {
                 SheetGrip()
                 WideSheetTitle(whatsNewTitle(), onBack = onClose)
@@ -227,3 +229,89 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
         }
     }
 }
+
+
+/** A tablet sheet's rounded top. */
+private val SHEET_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
+/**
+ * The tablet's one sheet (#309): where each page's sheet is, by back stack entry, so a single surface drawn behind the
+ * pages ([WideSheetHost]) stays put while they change and only moves or resizes to the next page's sheet.
+ */
+class WideSheetBoard {
+    /** The host's own place, which the pages' sheets are measured against. */
+    internal var host: androidx.compose.ui.layout.LayoutCoordinates? = null
+    internal val frames = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
+}
+
+/** Set by App on a tablet only; null on phones (no sheets) and outside the pages (a scan's result, What's new). */
+val LocalWideSheet = androidx.compose.runtime.staticCompositionLocalOf<WideSheetBoard?> { null }
+
+/**
+ * A tablet sheet's surface. On a page in the app's NavHost it is the one sheet behind the pages ([WideSheetHost]): this
+ * draws only the content, clipped to the sheet's shape, and tells the host where the sheet is. Elsewhere (over the
+ * pages) a sheet of its own as before.
+ */
+@Composable
+fun SheetSurface(modifier: Modifier, content: @Composable () -> Unit) {
+    val board = LocalWideSheet.current
+    val id = (androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current as? androidx.navigation.NavBackStackEntry)?.id
+    if (board == null || id == null) {
+        Surface(modifier, shape = SHEET_SHAPE, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) { content() }
+        return
+    }
+    androidx.compose.runtime.DisposableEffect(board, id) { onDispose { board.frames.remove(id) } }
+    Box(
+        modifier
+            .onGloballyPositioned { c -> board.host?.takeIf { it.isAttached }?.let { h -> board.frames[id] = h.localBoundingBoxOf(c, clipBounds = false) } }
+            .clip(SHEET_SHAPE)
+            .semantics(mergeDescendants = false) { isTraversalGroup = true },
+        propagateMinConstraints = true,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+        ) { content() }
+    }
+}
+
+/**
+ * The one sheet behind a tablet's pages (#309): drawn where the page on top ([entryId]) has its sheet. Within a page it
+ * follows the sheet at once (Nearby's drag); to another page's sheet it moves and resizes in a short glide, so the
+ * surface is never rebuilt. Hidden on a page with no sheet ([show], a full map).
+ */
+@Composable
+fun WideSheetHost(board: WideSheetBoard, entryId: String?, show: Boolean) {
+    val target = entryId?.let { board.frames[it] }
+    val rect = remember { androidx.compose.animation.core.Animatable(androidx.compose.ui.geometry.Rect.Zero, androidx.compose.ui.geometry.Rect.VectorConverter) }
+    var shownFor by remember { mutableStateOf<String?>(null) }
+    var movedAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var drawn by remember { mutableStateOf(false) }
+    LaunchedEffect(target, entryId) {
+        val t = target ?: return@LaunchedEffect
+        val now = android.os.SystemClock.uptimeMillis()
+        val first = !drawn
+        val newPage = entryId != shownFor
+        shownFor = entryId
+        drawn = true
+        if (newPage && !first) movedAt = now
+        when {
+            first -> rect.snapTo(t)
+            newPage -> rect.animateTo(t, androidx.compose.animation.core.tween(SHEET_MOVE_MS))
+            // The new page's sheet still settling (its content measured late): keep gliding to where it ends up
+            now - movedAt < SHEET_MOVE_MS -> rect.animateTo(t, androidx.compose.animation.core.tween((SHEET_MOVE_MS - (now - movedAt)).toInt().coerceAtLeast(60)))
+            else -> rect.snapTo(t)
+        }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(Modifier.fillMaxSize().onGloballyPositioned { board.host = it }) {
+        val r = rect.value
+        if (show && drawn && r.width > 0f && r.height > 0f) Surface(
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(r.left.roundToInt(), r.top.roundToInt()) }
+                .size(with(density) { r.width.toDp() }, with(density) { r.height.toDp() }),
+            shape = SHEET_SHAPE, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface,
+        ) {}
+    }
+}
+
+private const val SHEET_MOVE_MS = 250
