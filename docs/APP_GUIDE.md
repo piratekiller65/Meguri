@@ -225,6 +225,11 @@ Not confirmed from code: "showing recent items" does not match what the grid sho
 - "Collect" (icon, a filled round button), only while the item is uncollected. Tap: logs a find now, closes the card and shows the "Collected" snackbar with "Undo" (section 3.1).
 
 **Sheet.** Drag the handle to pull it up or down. At rest it shows its header and one whole row of tiles, measured, between 220 dp and 480 dp tall (`ui/NearbyScreen.kt:170-194`). It tucks away while the search bar is in use.
+- Pull it down below its resting height and let go (or swipe the handle down) and it stows: only its handle stays at the bottom, about 56 dp (the handle's height plus 8 dp), so the map has the screen. "My location" and the map's framing move down with it, so pins and your position stay in view (`ui/PhoneSheet.kt`).
+- To bring it back to its resting height: drag the handle up, tap it, tap "Nearby" in the bottom bar, or press Back. With the sheet showing, tapping "Nearby" again opens search as before. Holding "Nearby" opens it to full height.
+- With TalkBack the stowed handle reads "Show list" (「一覧を表示」); a double tap brings the sheet back.
+- It never stows during the onboarding or while search results are open.
+- Back, one step at a time: closes a pin's card, then leaves the search, then lowers a full sheet to its resting height, then brings a stowed sheet back; after that it leaves the app.
 
 Top to bottom:
 

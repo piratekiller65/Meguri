@@ -7,6 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- Phones: pull Nearby's list down below its resting height and it goes out of the way, leaving only its handle at the bottom so the map has the whole screen; My location and the map's framing follow it down. Drag the handle up, tap it, tap Nearby or press Back to bring it back (#287)
 - The highlight when you tap a row, tile, card or switch is a rounded square, like the one behind My book, instead of a sharp rectangle (#316)
 - Tips grow out of the button or tile they explain and point straight at it, on phones and on both sides of a tablet. They wait until the page and its sheet have stopped moving, never show over What's new, a dialog or the + card, and come one at a time; My book's tip points at the first ring, then a second one at My book itself (#315)
 - A Place no longer has its own Stamp and Goshuin squares: what is handed out there is a thing of its own at the place. In a photo file, a stamp or goshuin filed for your Place goes to the stamp or goshuin at that place, and the dialog says where ("Stamp → Mt. Hakkai Ropeway stamp"); with none there, tick "Add as your own stamp here" (or goshuin) to make one, or it stays on the Place as an Other photo. Stamp and Goshuin photos a Place already has stay as they are, shown after its Location square (#296)

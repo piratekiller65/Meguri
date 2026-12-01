@@ -60,6 +60,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
@@ -131,6 +133,8 @@ fun NearbyScreen(
     val wide = rememberWideLayout()
     val hand = Handedness.hand(ctx)
     var wideStop by rememberSaveable { mutableStateOf(SheetStop.HALF) }
+    // Phones (#287): the bottom sheet pulled down to its handle, so the map has the screen
+    var phoneStowed by rememberSaveable { mutableStateOf(false) }
     // Tablets (#151, option A): a place opens in the sheet over the list, which stays as it was underneath (scroll,
     // tabs, search). Its thing and open card are saved, so a turn of the tablet keeps it open; Back returns the sheet
     // to the height it had before
@@ -175,6 +179,8 @@ fun NearbyScreen(
             // Tablets: Nearby brings a sheet pulled down to its handle back up first (owner, 2026-11-30), and leaves a
             // place open in the sheet for the list, whose search bar it was covering
             if (wide != null && wideStop == SheetStop.STOWED) { wideStop = SheetStop.HALF; return@LaunchedEffect }
+            // Phones the same (#287): a tap on Nearby brings the stowed sheet back; the next one opens search
+            if (wide == null && phoneStowed) { phoneStowed = false; return@LaunchedEffect }
             if (wide != null && placeId != null) { leavePlace(); return@LaunchedEffect }
             // One-handed upright (#306) the bar shows only once opened
             if (wide != null && wide.oneHanded && wide.portrait) searchOpen = true
@@ -247,7 +253,6 @@ fun NearbyScreen(
     val loadedRows by vm.rowsOrNull.collectAsStateWithLifecycle()
     val tick = rememberTick()
     val noCatalogue = loadedRows?.none { it.item.origin != Origin.USER } ?: false
-    val sheet = rememberBottomSheetScaffoldState()
     // The resting sheet shows the header and one whole row of tiles (name lines and distance too),
     // measured, so it fits at any text size and tile size. 300 dp until the first measure.
     val density = LocalDensity.current
@@ -286,23 +291,74 @@ fun NearbyScreen(
     val onbPeek = if (onbContentPx > 0 && onboarding.step != OnboardingStep.HAVE) with(density) { (handlePx + onbContentPx).toDp() } + 16.dp else onbMax
     // The resting height eases to its new size, so the sheet no longer jumps when the Stamps / Cards tabs come and
     // go with Places and Collectibles (#225)
-    val restingEased by androidx.compose.animation.core.animateDpAsState(restingPeek.coerceIn(220.dp, 480.dp), Motion.sheetSpec, label = "peek")
+    // Phones (#287): pulled below its resting height the sheet stows to its handle, a little over the handle's height.
+    // Never during the onboarding, nor while search's results own the screen
+    val stowedPeek = if (handlePx > 0) with(density) { handlePx.toDp() } + PhoneSheet.STOWED_EXTRA_DP.dp else PhoneSheet.STOWED_FALLBACK_DP.dp
+    val canStowNow = wide == null && PhoneSheet.canStow(inOnboarding, dropdownShown)
+    val stowedNow = wide == null && phoneStowed && !inOnboarding
+    // Stowing jumps the sheet's resting place, so Material's own settle carries a let-go sheet straight down to it;
+    // coming back eases up as the resting height always has (#225)
+    val restingEased by androidx.compose.animation.core.animateDpAsState(
+        if (stowedNow) stowedPeek else restingPeek.coerceIn(220.dp, 480.dp),
+        if (stowedNow) androidx.compose.animation.core.snap() else Motion.sheetSpec, label = "peek",
+    )
     val peek = if (dropdownShown && !inOnboarding) 0.dp else if (inOnboarding) onbPeek.coerceAtMost(onbMax) else restingEased
+    // The sheet can be pulled below its resting height (Material's hidden stop), but never hides: a let-go there, or
+    // TalkBack's dismiss, stows it to its handle instead. Read through state, so the one remembered check stays current
+    val canStowState = androidx.compose.runtime.rememberUpdatedState(canStowNow)
+    val stowedState = androidx.compose.runtime.rememberUpdatedState(phoneStowed)
+    val confirmSheet = remember {
+        { v: androidx.compose.material3.SheetValue ->
+            if (v != androidx.compose.material3.SheetValue.Hidden) true
+            else {
+                if (PhoneSheet.stowsOnHide(stowedState.value, canStowState.value)) phoneStowed = true
+                false
+            }
+        }
+    }
+    val sheet = rememberBottomSheetScaffoldState(
+        bottomSheetState = androidx.compose.material3.rememberStandardBottomSheetState(skipHiddenState = false, confirmValueChange = confirmSheet),
+    )
     // The picker (#81 O3) opens expanded; pulled down, the map shows what it lists and frames it (idle while covered)
     val picking = onboarding.step == OnboardingStep.HAVE
-    // Back lowers a full-screen sheet before it leaves the app (review B1, 2026-11-29: the #248 pattern). Composed
-    // first, so a tapped pin and the search below still take Back before it
     val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
-    androidx.activity.compose.BackHandler(
-        enabled = wide == null && !inOnboarding && sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
-    ) { sheetScope.launch { runCatching { sheet.bottomSheetState.partialExpand() } } }
-    // Back closes a tapped pin's card first (seen on the Poco, 2026-11-09: Back left the app with the card open)
-    androidx.activity.compose.BackHandler(enabled = wide == null && picked != null) { picked = null }
-    // Back clears a search before it leaves the app (S23 run, 2026-11-09: Back with "urasa" in the bar left Meguri)
-    // Back leaves the search, empty or not: tapping Nearby again focuses an empty search, which hides the sheet; Back
-    // only closed the keyboard, the next Back closed Meguri (owner, 2026-11-29)
+    // Stowed from full height, the sheet would settle back to full: lower it to its new resting place, the handle
+    LaunchedEffect(phoneStowed) { if (phoneStowed && wide == null) runCatching { sheet.bottomSheetState.partialExpand() } }
+    // Opened to full in any way (a hold on Nearby, dragged up), the sheet is no longer stowed: lowering it comes back to
+    // the resting height. Hidden should never be reached; if it is, it becomes the handle
+    LaunchedEffect(sheet.bottomSheetState.currentValue) {
+        when (sheet.bottomSheetState.currentValue) {
+            androidx.compose.material3.SheetValue.Expanded -> phoneStowed = false
+            androidx.compose.material3.SheetValue.Hidden -> {
+                if (canStowState.value) phoneStowed = true
+                runCatching { sheet.bottomSheetState.partialExpand() }
+            }
+            else -> {}
+        }
+    }
+    // Never stowed during the onboarding, which runs in this sheet
+    LaunchedEffect(inOnboarding) { if (inOnboarding) phoneStowed = false }
+    // The tour's Nearby and hold steps point into the list, so it comes back up for them
+    LaunchedEffect(Tour.step) { if (Tour.step == TourStep.NEARBY || Tour.step == TourStep.HOLD) phoneStowed = false }
+    // Back, one step at a time (PhoneSheet.backStep): a tapped pin's card (seen on the Poco, 2026-11-09: Back left the
+    // app with the card open); the search, empty or not (S23 run, 2026-11-09; owner, 2026-11-29: tapping Nearby again
+    // focuses an empty search, which hides the sheet, and Back only closed the keyboard); a full-screen sheet down to
+    // its resting height (review B1, 2026-11-29: the #248 pattern); a stowed sheet back up (#287). Then it leaves
     val clearSearch = { query = ""; listOpen = false; focus.clearFocus(); searchOpen = false }
-    androidx.activity.compose.BackHandler(enabled = wide == null && picked == null && (searching || searchFocused)) { clearSearch() }
+    val phoneBack = if (wide != null) null else PhoneSheet.backStep(
+        pinOpen = picked != null, searching = searching || searchFocused,
+        full = sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
+        stowed = stowedNow, inOnboarding = inOnboarding,
+    )
+    androidx.activity.compose.BackHandler(enabled = phoneBack != null) {
+        when (phoneBack) {
+            PhoneBack.PIN -> picked = null
+            PhoneBack.SEARCH -> clearSearch()
+            PhoneBack.LOWER -> sheetScope.launch { runCatching { sheet.bottomSheetState.partialExpand() } }
+            PhoneBack.SHOW -> phoneStowed = false
+            null -> {}
+        }
+    }
     // Tablets (#151, #288): one step at a time, in WideLayout.backStep's order: the pin's card, the place in the
     // sheet, the search, then a full sheet down to half
     val wideBack = if (wide == null) null else WideLayout.backStep(
@@ -382,12 +438,13 @@ fun NearbyScreen(
     val helpBlocked = TipGate.blocked(TipId.NEARBY_HELP)
     val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
     val tipShowing = Tips.log(ctx).showing
-    LaunchedEffect(inOnboarding, loadedRows != null, helpSettled, helpBlocked, windowFocused, tipShowing) {
-        if (!helpOpen && !inOnboarding && loadedRows != null && !NearbyPrefs.helpSeen(ctx) && helpSettled && !helpBlocked && windowFocused && tipShowing == null) {
+    LaunchedEffect(inOnboarding, loadedRows != null, helpSettled, helpBlocked, windowFocused, tipShowing, stowedNow) {
+        if (!helpOpen && !inOnboarding && !stowedNow && loadedRows != null && !NearbyPrefs.helpSeen(ctx) && helpSettled && !helpBlocked && windowFocused && tipShowing == null) {
             helpOpen = Tips.claim(ctx, TipId.NEARBY_HELP)
         }
     }
-    val helpShown = helpOpen && !dropdownShown && !inOnboarding && !helpBlocked
+    // Not over a sheet stowed to its handle (#287): what it points at is out of sight
+    val helpShown = helpOpen && !dropdownShown && !inOnboarding && !helpBlocked && !stowedNow
     val closeHelp = { helpOpen = false; NearbyPrefs.setHelpSeen(ctx); Tips.release(ctx, TipId.NEARBY_HELP) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Tips.release(ctx, TipId.NEARBY_HELP) } }
     // The list, the same in the phone's bottom sheet and in the tablet's sheet beside the islands (#151)
@@ -902,7 +959,27 @@ fun NearbyScreen(
         scaffoldState = sheet,
         sheetPeekHeight = peek,
         sheetDragHandle = {
-            Box(Modifier.onSizeChanged { handlePx = it.height }) { BottomSheetDefaults.DragHandle() }
+            // Stowed (#287): the handle's whole width brings the sheet back, by a tap or a drag up, and reads "Show
+            // list". Its drags are its own meanwhile, so a short one up returns to the resting height, never to full
+            val showLabel = stringResource(R.string.wide_sheet_show)
+            Box(
+                Modifier.fillMaxWidth().onSizeChanged { handlePx = it.height }
+                    .then(
+                        if (stowedNow) Modifier
+                            .pointerInput(Unit) {
+                                var up = 0f
+                                detectVerticalDragGestures(onDragStart = { up = 0f }) { change, dy ->
+                                    change.consume()
+                                    up -= dy
+                                    if (PhoneSheet.showsOnDrag(up.toDp().value)) phoneStowed = false
+                                }
+                            }
+                            .clickable(onClickLabel = showLabel) { phoneStowed = false }
+                            .clearAndSetSemantics { contentDescription = showLabel; onClick(showLabel) { phoneStowed = false; true } }
+                        else Modifier,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) { BottomSheetDefaults.DragHandle() }
         },
         sheetContainerColor = MaterialTheme.colorScheme.surface,
         sheetContent = { sheetBody() },
