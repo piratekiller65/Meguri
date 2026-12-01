@@ -71,13 +71,13 @@ object EditOriginal {
 }
 
 /**
- * The edit screen's Filter (#295; owner, 2026-11-30), pure for tests. Every photo has the switch (owner, 2026-12-01:
- * "option available for all"). It starts as last saved ([stored]); a photo never saved with it starts on only where
- * the app cleans a stamp on the way in ([cleanable]: [io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp])
- * and cut it to its stamp ([cutToStamp]). Cards and goshuin start off, so nothing changes until you turn it on.
+ * The edit screen's Filter (#295; owner, 2026-11-30), pure for tests: shown only where the app cleans a stamp on the
+ * way in ([cleanable]: [io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp]; never a card, which
+ * cleaning would repaint in one colour, or a goshuin page). It starts as last saved ([stored]); a photo never saved
+ * with it starts as it was cut: on when the app cut it to its stamp ([cutToStamp]), which also cleaned it.
  */
 object EditFilter {
-    fun startsOn(cleanable: Boolean, stored: Boolean?, cutToStamp: Boolean): Boolean = stored ?: (cleanable && cutToStamp)
+    fun startsOn(cleanable: Boolean, stored: Boolean?, cutToStamp: Boolean): Boolean = cleanable && (stored ?: cutToStamp)
 }
 
 /** Which part of the crop box a finger holds. */

@@ -294,7 +294,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         val b = bmp
         // The live Filter preview: the whole preview cleaned once, off the main thread
         LaunchedEffect(b, filter, cleanable) {
-            if (b == null || !filter || cleanBmp != null) return@LaunchedEffect
+            if (b == null || !cleanable || !filter || cleanBmp != null) return@LaunchedEffect
             cleanBmp = withContext(Dispatchers.Default) {
                 runCatching {
                     val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
@@ -302,7 +302,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                 }.getOrNull()
             }
         }
-        val shownBmp = if (filter) cleanBmp ?: b else b
+        val shownBmp = if (cleanable && filter) cleanBmp ?: b else b
         val (fw, fh) = if (b != null) EditGeometry.turnedSize(b.width.toFloat(), b.height.toFloat(), turns) else (1f to 1f)
         val minSide = max(32f, min(fw, fh) * 0.05f)
         val bounds = EditGeometry.allowed(fw, fh, degrees)
@@ -380,7 +380,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             }
             val edit = PhotoEdit(
                 turns, if (q != null) 0f else degrees, EditGeometry.toShares(c, fw, fh), circle, fromOriginal,
-                quad = q, clean = if (cleanable || filter || photo.cleaned != null) filter else null,
+                quad = q, clean = if (cleanable) filter else null,
             )
             onSave(edit) { ok ->
                 saving = false
@@ -436,7 +436,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                     for ((f, icon, label) in frames) IslandToggle(icon, stringResource(label), frame == f, enabled) { pick(f) }
                 }
                 EditIsland(Modifier.align(Alignment.BottomEnd)) {
-                    run {
+                    if (cleanable) {
                         val name = stringResource(R.string.photo_edit_filter)
                         Switch(checked = filter, onCheckedChange = { filter = it }, enabled = enabled, modifier = Modifier.semantics { contentDescription = name })
                         Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {})
@@ -505,9 +505,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                 )
                 Text("%+.1f°".format(degrees), color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp).padding(start = 8.dp))
             }
-            // Filter (#295): on every photo (owner, 2026-12-01: "option available for all"). It starts on only for a stamp
-            // the app cleaned on the way in ([cleanable]) or a photo saved with it on
-            Row(
+            // Filter (#295): only for a stamp the app cleans
+            if (cleanable) Row(
                 Modifier.fillMaxWidth().toggleable(value = filter, enabled = enabled, role = Role.Switch) { filter = it }
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
