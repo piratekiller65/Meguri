@@ -196,7 +196,8 @@ fun TripReportScreen(
     // the height; without it an upright tablet's sheet is only as tall as the report
     @Composable
     fun ColumnScope.Report(fill: Boolean) {
-        Box(Modifier.weight(1f, fill = fill).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        // Top-aligned under the day chips: centred, a short report left a gap that looked like a failed load (review TR1, #324)
+        Box(Modifier.weight(1f, fill = fill).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.TopCenter) {
             image?.let { bmp ->
                 Image(bmp.asImageBitmap(), contentDescription = spec?.let { it.title + ", " + it.countText },
                     // An outline, so the card reads as a card when its colour matches the page (light mode review)
