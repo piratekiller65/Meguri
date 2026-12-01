@@ -805,7 +805,7 @@
     <string name="look_hand">Interface alignment</string>
     <string name="look_hand_left">Left</string>
     <string name="look_hand_right">Right</string>
-    <string name="look_hand_sub">Which side of the screen Nearby\'s list sits on. Pick the side your hand holds the tablet from; My location moves to the other side.</string>
+    <string name="look_hand_sub">Which side the panel opens on.</string>
     <string name="wide_sheet_handle">Drag handle</string>
     <string name="wide_sheet_show">Show list</string>
     <!-- Settings rows: what is inside each section, like Android's own Settings (owner, 2026-12-01) -->

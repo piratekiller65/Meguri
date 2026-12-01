@@ -785,7 +785,7 @@
     <string name="look_hand">画面の配置</string>
     <string name="look_hand_left">左</string>
     <string name="look_hand_right">右</string>
-    <string name="look_hand_sub">「近く」の一覧を画面のどちら側に置くか。タブレットを持つ手の側を選ぶと、現在地ボタンは反対側に移ります。</string>
+    <string name="look_hand_sub">パネルを開く側。</string>
     <string name="wide_sheet_handle">ドラッグハンドル</string>
     <string name="wide_sheet_show">一覧を表示</string>
     <string name="settings_sub_look">テーマ、色、近く、言語</string>
