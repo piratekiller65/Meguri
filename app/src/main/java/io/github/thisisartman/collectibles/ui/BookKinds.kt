@@ -117,7 +117,7 @@ object BookKinds {
                 Group("l:$line", line.ifEmpty { null }, null, list, list.count { it.collected }, list.size)
             }
         }
-        return of.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it })
+        return of.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER)
             .map { (pref, list) -> Group("p:$pref", null, pref.ifEmpty { null }, list, list.count { it.collected }, if (openEnded(type)) null else list.size) }
             // Started ones first, like stamp lines (Saitama's 0/73 sat ahead of Niigata's 15/48, 2026-11-13)
             .sortedBy { it.collected == 0 }
@@ -327,7 +327,8 @@ fun GroupScreen(
     val lineOf = remember(lineStations) { val m = lineStations.groupBy({ it.itemId }, { it.lineId }); { id: String -> m[id].orEmpty().toSet() } }
     val kind = remember(rows, lineStations) { BookKinds.kinds(rows, lineOf).firstOrNull { it.key == kindKey } }
     val group = remember(rows, lineStations) { BookKinds.groups(kindKey, rows, lineOf).firstOrNull { it.key == groupKey } }
-    val title = group?.let { groupTitle(it, kind, lines, ja, customTypes) + (kind?.takeIf { it.type != ItemType.CUSTOM }?.let { sep() + kindTitle(it) } ?: "") } ?: ""
+    // Category first, then the group, as Rapid check's deck says it ("Manhole cards · Niigata"; review Co1, #324)
+    val title = group?.let { (kind?.takeIf { it.type != ItemType.CUSTOM }?.let { kindTitle(it) + sep() } ?: "") + groupTitle(it, kind, lines, ja, customTypes) } ?: ""
     Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
         // In My book's tablet sheet (#301): the sheet's compact title row
         if (inSheet) WideSheetTitle(title, onBack)

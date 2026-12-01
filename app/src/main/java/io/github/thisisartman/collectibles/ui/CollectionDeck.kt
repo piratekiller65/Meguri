@@ -131,7 +131,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
             categories.isEmpty() -> Text(stringResource(R.string.check_nothing), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             category == null -> CategoryList()
             pref == null -> ChoiceList(
-                category.rows.groupBy { it.item.prefecture.orEmpty() }.toSortedMap().map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) },
+                category.rows.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER).map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) },
             ) { prefecture = it }
             else -> Deck(vm, category.rows.filter { it.item.prefecture.orEmpty() == pref }, category.key + "|" + pref, history, made) { prefecture = null }
         }
@@ -150,7 +150,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
         androidx.activity.compose.BackHandler { wideBack() }
         // Sideways: the categories, then a category's prefectures, on the left; the deck of the chosen prefecture (the
         // first until you pick) on the right. Upright: the same steps as a phone, in a sheet between the islands
-        val prefs = category?.rows?.groupBy { it.item.prefecture.orEmpty() }?.toSortedMap()?.map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) }.orEmpty()
+        val prefs = category?.rows?.groupBy { it.item.prefecture.orEmpty() }?.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER)?.map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) }.orEmpty()
         val shownPref = if (category == null) null else WideLayout.paneDetail(prefecture, prefs.map { it.first }, wide.singlePane)
         WidePanes(
             wide, pageOpen = false, backdrop = backdrop,

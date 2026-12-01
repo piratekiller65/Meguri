@@ -104,7 +104,7 @@ fun CollectionCheckScreen(
         val candidates = rows.filter { it.item.origin != Origin.USER || it.item.type == ItemType.CUSTOM }
             .filter { only == null || it.item.id in only }
         val out = mutableListOf<CheckGroup>()
-        candidates.filter { it.item.type == ItemType.MANHOLE_CARD }.groupBy { it.item.prefecture.orEmpty() }.toSortedMap().forEach { (p, l) ->
+        candidates.filter { it.item.type == ItemType.MANHOLE_CARD }.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER).forEach { (p, l) ->
             out += CheckGroup("m:$p", manholeLabel + (if (p.isNotEmpty()) " · " + prefectureName(p, ja) else ""), l.sortedBy { it.item.code ?: it.item.nameJa })
         }
         val eki = candidates.filter { it.item.type == ItemType.EKI_STAMP || it.item.type == ItemType.EKITAG }
