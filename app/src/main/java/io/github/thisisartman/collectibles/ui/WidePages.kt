@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -207,10 +208,10 @@ fun WideSheetTitle(title: String, onBack: (() -> Unit)?) {
 /**
  * What's new on a tablet (#151, option B): in a sheet where Nearby's sheet sits, like a place, with a back arrow and the
  * map still in view; sideways on the hand's side at full height, upright between the islands and only as tall as the
- * notes. Back and the arrow close it. Only this version's notes are in the app, so there are no version chips yet.
+ * notes. Back and the arrow close it, and so does going to another page. Version chips at the bottom show earlier releases.
  */
 @Composable
-fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
+fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit, onMore: () -> Unit) {
     val hand = Handedness.hand(LocalContext.current)
     BackHandler(onBack = onClose)
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -224,12 +225,15 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
                 .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
                 .width(PANEL_W).fillMaxHeight()
         }
+        // Version chips at the top: the recent three, each showing only its own notes, then More for the changelog
+        // page (owner, 2026-12-01)
+        var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         SheetSurface(place) {
             Column {
                 SheetGrip()
                 WideSheetTitle(whatsNewTitle(), onBack = onClose)
-                WhatsNewVersion(Modifier.padding(start = 16.dp, top = 4.dp))
-                WhatsNewNotes(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
+                WhatsNewChips(picked, { picked = it }, onMore, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+                WhatsNewReleases(picked, Modifier.weight(1f, fill = false))
             }
         }
     }

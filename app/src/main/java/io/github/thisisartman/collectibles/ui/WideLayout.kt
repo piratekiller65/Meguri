@@ -1,5 +1,10 @@
 package io.github.thisisartman.collectibles.ui
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.imePadding
 import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -474,7 +479,10 @@ fun WideNearbySheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // imePadding: with the keyboard up, the sheet's stops are measured over the room above it, so the search field and
+    // its results sit on the keyboard instead of behind it (owner, 2026-12-01, portrait search)
+    // Less the navigation bar the sheet already keeps clear of, so it sits on the keyboard with no gap
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.ime.exclude(androidx.compose.foundation.layout.WindowInsets.navigationBars))) {
         val density = LocalDensity.current
         val scope = rememberCoroutineScope()
         val peekPx = with(density) { PEEK.toPx() }

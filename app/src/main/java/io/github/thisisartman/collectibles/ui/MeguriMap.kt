@@ -562,7 +562,8 @@ fun MeguriMap(
         if (recenter == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val h = here ?: return@LaunchedEffect
-        m.animateCamera(to(LatLng(h.first, h.second), 15.0, bottomPx = if (padMoves) insetPx else 0), 600)
+        // In the middle of the map you can see: above the sheet, beside it sideways (owner, 2026-12-01)
+        m.animateCamera(to(LatLng(h.first, h.second), 15.0, fitInsetPx), 600)
     }
     // A place opened in the tablet's sheet: to it, at street level or closer, mid-way across the uncovered map (above
     // the sheet upright). Waits for the style, so a place open across a turn of the tablet is shown again
