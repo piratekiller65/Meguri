@@ -52,6 +52,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -242,6 +244,8 @@ class WideSheetBoard {
     /** The host's own place, which the pages' sheets are measured against. */
     internal var host: androidx.compose.ui.layout.LayoutCoordinates? = null
     internal val frames = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
+    /** The surface's place while it glides to another page's sheet, else null; read while drawing. */
+    internal var glide: () -> androidx.compose.ui.geometry.Rect? = { null }
 }
 
 /** Set by App on a tablet only; null on phones (no sheets) and outside the pages (a scan's result, What's new). */
@@ -261,9 +265,18 @@ fun SheetSurface(modifier: Modifier, content: @Composable () -> Unit) {
         return
     }
     androidx.compose.runtime.DisposableEffect(board, id) { onDispose { board.frames.remove(id) } }
+    // This sheet's place in the host, for clipping to the one sheet while it glides here
+    val own = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
     Box(
         modifier
-            .onGloballyPositioned { c -> board.host?.takeIf { it.isAttached }?.let { h -> board.frames[id] = h.localBoundingBoxOf(c, clipBounds = false) } }
+            .onGloballyPositioned { c ->
+                board.host?.takeIf { it.isAttached }?.let { h -> h.localBoundingBoxOf(c, clipBounds = false).also { own[0] = it; board.frames[id] = it } }
+            }
+            .drawWithContent {
+                val g = board.glide()
+                if (g == null) drawContent()
+                else clipRect(g.left - own[0].left, g.top - own[0].top, g.right - own[0].left, g.bottom - own[0].top) { this@drawWithContent.drawContent() }
+            }
             .clip(SHEET_SHAPE)
             .semantics(mergeDescendants = false) { isTraversalGroup = true },
         propagateMinConstraints = true,
@@ -302,6 +315,8 @@ fun WideSheetHost(board: WideSheetBoard, entryId: String?, show: Boolean) {
             else -> rect.snapTo(t)
         }
     }
+    // While it glides to a new page's sheet, that page's content shows only inside it, never over the bare map
+    board.glide = if (show && drawn) { { if (rect.isRunning) rect.value else null } } else { { null } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     Box(Modifier.fillMaxSize().onGloballyPositioned { board.host = it }) {
         val r = rect.value
