@@ -1,5 +1,7 @@
 package io.github.thisisartman.collectibles.mockup
 
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -201,7 +203,8 @@ internal fun CornerPad(modifier: Modifier, content: @Composable () -> Unit) {
 @Composable
 internal fun CornerItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.padding(top = 10.dp).clickable(onClick = onClick).padding(4.dp),
+        // A rounded tap highlight, like the rest of the app (owner, 2026-12-01)
+        Modifier.padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
