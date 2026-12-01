@@ -1,5 +1,7 @@
 package io.github.thisisartman.collectibles.mockup
 
+import androidx.compose.foundation.background
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -135,7 +137,7 @@ fun EditorFilterPage() {
             }
 
             // Mockup switch only
-            Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).padding(horizontal = 10.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Surface(color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
                     SingleChoiceSegmentedButtonRow {
                         listOf("A", "B", "C").forEachIndexed { i, l -> SegmentedButton(selected = opt == i, onClick = { opt = i }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(l) } }
