@@ -80,7 +80,7 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
 **Collected and uncollected.** An item with at least one find is "Collected"; with none it is "Uncollected" (`data/Entities.kt:194`, `state_collected`, `state_to_get`).
 
-**Every find has a date (#194).** There is no "had before Meguri" any more. The onboarding picker, Collection check, My book's marking and the deck make a find dated the moment you add it, with no place or photo (`markOn`, via `BULK`); notebook stamps are dated on the day picked, or today. Schema v5 gave every older undated find its `created_at` and cleared `before_app`; the column stays so older backups still read, and they migrate the same way on restore. These finds show on the item page as a day without a time and appear on the Timeline and Trip reports.
+**Every find has a date (#194).** There is no "had before Meguri" any more. The onboarding picker, Rapid check, My book's marking and the deck make a find dated the moment you add it, with no place or photo (`markOn`, via `BULK`); notebook stamps are dated on the day picked, or today. Schema v5 gave every older undated find its `created_at` and cleared `before_app`; the column stays so older backups still read, and they migrate the same way on restore. These finds show on the item page as a day without a time and appear on the Timeline and Trip reports.
 
 **No stamp here / None here.** You can mark an uncollected item as checked and empty (`noneHereAt`, `data/Entities.kt:99-100`). Such an item is left out of "uncollected" counts, alerts, map pins on Nearby and My book totals, and is shown faded and last on Nearby (`data/Entities.kt:196-197`). Stamps use "No stamp here", everything else "None here" (`ui/ItemScreen.kt:439-441`).
 
@@ -96,7 +96,7 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
 - A bottom bar with three places: "Nearby" (pin icon), a gold + circle in the middle (read as "Scan, search or add"), and "My book" (list icon) (`ui/App.kt:212-263`). The bar shows only on Nearby and My book (`ui/App.kt:205`).
 - The + circle opens the + card with "Scan", "Search" and "Add" (section 2.5).
-- My book has a "Menu" (icon) at the top right with "Trip", "Collection check", "Settings" and "Logs" (`ui/MenuButton.kt:32-61`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
+- My book has a "Menu" (icon) at the top right with "Trip" and "Settings" (`ui/MenuButton.kt`). Nearby has no menu; its top is the search bar only (`ui/NearbyScreen.kt:454`).
 - Every other page opens on top, with a "Back" (icon) arrow at the top left. Page changes have no animation (`ui/App.kt:270-276`).
 - Phones in landscape: page content keeps a width of at most 640 dp, centred (`ui/App.kt`).
 - Tablets (the screen's short side is 600 dp or more, `ui/WideLayout.kt`, `WideLayout.isWide`): the bottom bar becomes two corner islands, like the grips of a game controller. Bottom left: "Nearby" with the gold + above it. Bottom right: "My book" with "Settings" above it. They work like the bar's buttons, holds included, and stay on screen on every page ("Settings" lit while it is open); from any page, "Nearby" or "My book" closes the open pages and goes to that tab. On "New item", adding shared photos or notebook stamps with unsaved changes, any island ("Nearby", "My book", "Settings", +) first asks the page's own "Discard changes?"; "Keep editing" stays on the page (`ui/Discard.kt`, `LeaveGuard`). Nearby's list is a sheet beside the islands (section 2.3, Tablets). My book and Settings are sheets between the islands over a map of where you collected (`ui/WidePages.kt`, `WidePanes`): in landscape the sheet reaches nearly to the top, with the list on the left and the chosen page on the right, the same way round for either hand; in portrait the sheet is only as tall as its content (at most 90 % of the screen) and a chosen page opens in it with a "Back" (icon) arrow (sections 2.12 and 2.21). What's new opens in a sheet where Nearby's sits (section 2.23). No page opens full screen or in the old 640 dp column (`WideRoutes.sheetOf` lists each page's sheet):
@@ -555,12 +555,11 @@ Two views of one picture, used on the item page, in the photo dialog and in the 
 
 **Top row.**
 - "My book" as the title.
-- Text button "Collection check", shown while any catalogue item is uncollected. Tap: opens Collection check (section 2.17).
-- "Menu" (icon, three dots). Tap: a menu with "Trip" (Trip page), "Collection check", "Settings" (Settings page) and "Logs" (Logs page). (Figure 11)
+- "Menu" (icon, three dots). Tap: a menu with "Trip" (Trip page) and "Settings" (Settings page) (`ui/MenuButton.kt`). (Figure 11)
 
 <p><img src="guide-media/shots/17-menu.png" width="300" alt="The My book menu"></p>
 
-*Figure 11. The menu under the three dots on My book: "Trip", "Collection check", "Settings" and "Logs".*
+*Figure 11. The menu under the three dots on My book. The picture is older: the menu now has only "Trip" and "Settings".*
 
 **Totals card** (`ui/ProfileScreen.kt:41-100`), three numbers:
 - "find" / "finds": the number of finds (each time you collected something; "How many" is not added in).
@@ -576,17 +575,20 @@ Two views of one picture, used on the item page, in the photo dialog and in the 
 - Items marked "None here" are left out of the counts.
 - Tap: opens the category page.
 
-**"Timeline".** A row "Timeline", "Everything you collected, by day". Tap: opens the Timeline.
+**"Rapid check".** A row under the tiles, part of "Your collections" (#301; it was the "Collection check" button in the top row). Shown while any catalogue item is uncollected. Tap: opens Rapid check (section 2.17).
+
+**"Timeline".** A row "Timeline" under Rapid check. Tap: opens the Timeline (section 2.16).
 
 **Empty.** With no items at all: "Nothing logged yet. Tap + to log your first find."
 
 **Back.** Goes to Nearby.
 
 **On a tablet** (`ui/BookScreen.kt`, `WideBook`). The bottom bar's place is taken by the corner islands (section 1.5), and My book sits in a sheet over a map of everything you collected; tap a pin on that map to open its place.
-- Landscape: My book (top row, totals, "Your collections", "Timeline") on the left, and a category page on the right, side by side. At first the right side shows the first tile's category; tap another tile to show it there instead. The tile shown is highlighted. The category page has its name at the top and no "Back" arrow. Its collections, line stamp books and items still open as full pages.
-- Portrait: My book in the sheet, only as tall as it needs. Tap a tile: its category page opens in the same sheet, with a "Back" (icon) arrow and its name at the top.
-- Back: in portrait, from a category to My book, then to Nearby. In landscape, straight to Nearby.
-- The chosen category is kept when you turn the tablet; if none was chosen, portrait shows My book and landscape the first category.
+- Landscape: My book (top row, totals, "Your collections", "Rapid check", "Timeline") on the left, and a page on the right, side by side. At first the right side shows the first tile's category; tap another tile, or "Timeline", to show it there instead. The tile or row shown is highlighted. That first page has its name at the top and no "Back" arrow.
+- Portrait: My book in the sheet, only as tall as it needs. Tap a tile or "Timeline": it opens in the same sheet, with a "Back" (icon) arrow and its name at the top.
+- Everything opened from there stays in the sheet (#301): a category's collection pages (section 2.14), line stamp books (section 2.15), and an item opened from a category, a collection page, a stamp book or the Timeline (the place page with a compact row: "Back" and its kind). Each has a "Back" arrow. Rapid check, the Trip report from a Timeline day, and "Where you collected" from a category's map still open as full pages.
+- Back: one level at a time (item, then collection page, then category). In portrait the last step goes back to My book, then to Nearby. In landscape it stops at the page beside My book; Back from there goes to Nearby.
+- The open pages are kept when you turn the tablet; if none was chosen, portrait shows My book and landscape the first category. A category of your own removed while open falls back the same way.
 
 Not confirmed from code: `ui/BookScreen.kt` also holds a "marking" mode (a long list with checkboxes and "Mark %1$d as collected"). Nothing sets it on, so it never shows (section 3.21).
 
@@ -606,7 +608,7 @@ Not confirmed from code: `ui/BookScreen.kt` also holds a "marking" mode (a long 
 
 **What is on it.**
 - "Back" (icon), and the title "prefecture · category" (for example "Niigata · Manhole cards"), or your category's name.
-- Two chips, "Have" and "To get", both on to start with. Tap to switch one off or on. The last one on cannot be switched off.
+- "Collected" and "All", one choice of two (a segmented button), "Collected" chosen to start with (#301). "All" adds what is still to get. With "Collected" and nothing collected here: "Nothing collected here yet".
 - A grid of round tiles (64 dp), ordered by card code or name, with short names (a manhole card drops the part in brackets, section 3.5) and distances. Items marked "None here" are faded. Tap: item page.
 
 ### 2.15 Line stamp book
@@ -623,41 +625,40 @@ Not confirmed from code: `ui/BookScreen.kt` also holds a "marking" mode (a long 
 
 ### 2.16 Timeline
 
-**How you get there.** "Timeline" on My book (route `timeline`, `ui/Timeline.kt`).
+**How you get there.** "Timeline" on My book (route `timeline`, `ui/Timeline.kt`). On a tablet it opens in My book's sheet (section 2.12).
 
 **What is on it.**
 - "Back" (icon) and "Timeline".
 - Empty: "Nothing collected yet. Each find keeps the day it was logged."
-- One block per day, newest first. The day header shows the full date and "%d find(s)" (finds, not quantities). Tap the header: opens the Trip report.
-- Under each header, that day's finds, newest first: the mark, the name, the category, and the time (HH:mm). Finds made with "Already went" have no time shown (`data/TripReport.kt:28-32`). Tap: item page.
+- A vertical line down the left of the page (the right in a right-to-left language) through the days, newest day first (#301). Each day is a dot on the line with the full date and "%d find(s)" (finds, not quantities) beside it. Tap the day: opens the Trip report for that day.
+- Beside the line under each day, that day's finds, newest first: the mark, the name, the category, and the time (HH:mm). Finds made with "Already went" have no time shown (`data/TripReport.kt:28-32`). Tap: item page. The line ends at the last find.
+- Everything sits on one side of the line: alternating sides leaves too little room for names on a phone.
 
-Not confirmed from code: tapping a day header opens the Trip report on the newest day, not the day tapped, because the day is not passed (`ui/Timeline.kt:74`).
+### 2.17 Rapid check, and Already went
 
-### 2.17 Collection check, and Already went
-
-Two screens share a route family: Collection check is a card deck (`ui/CollectionDeck.kt`); Already went keeps a page of tiles (`ui/CollectionCheck.kt`).
+Two screens share a route family: Rapid check (called Collection check before #301; Japanese クイックチェック) is a quick pass to tick what you already have, so your numbers are right. It is a card deck (`ui/CollectionDeck.kt`); Already went keeps a page of tiles (`ui/CollectionCheck.kt`).
 
 **How you get there.**
-- "Collection check": the text button on My book, or "Collection check" in the My book menu (route `check`).
+- "Rapid check": the row under "Your collections" on My book (route `check`).
 - "Already went": the button on the Trip page (route `trip-check`). It shows only what today's route counts (`ui/App.kt`).
 
-**Collection check: three steps.**
+**Rapid check: three steps.**
 
 **Step 1, categories.** Intro: "Choose a category, then a prefecture. Then swipe right for each one you have, left to skip." One row per category that has catalogue items: Manhole cards, Station stamps, Ekitag, Goshuin, Dam cards, Museum stamps, Roadside stations, then your own categories. Each row shows its icon, its name, "%d to check" and "have / total". Tap a row for step 2. (Figure 12)
 
-<p><img src="guide-media/shots/11-check.png" width="300" alt="Collection check, step 1"></p>
+<p><img src="guide-media/shots/11-check.png" width="300" alt="Rapid check, step 1"></p>
 
 *Figure 12. Step 1: every category with how many are left to check and how many you have.*
 
 **Step 2, prefectures.** "Choose a prefecture." One row per prefecture with the same counts ("No prefecture" for items without one). Tap a row for step 3. (Figure 13)
 
-<p><img src="guide-media/shots/12-check-prefs.png" width="300" alt="Collection check, step 2"></p>
+<p><img src="guide-media/shots/12-check-prefs.png" width="300" alt="Rapid check, step 2"></p>
 
 *Figure 13. Step 2, for Manhole cards: each prefecture with what is left to check and what you have (Niigata: 37 to check, 11 of 48).*
 
 **Step 3, the deck.** The title reads "<category> · <prefecture>"; under it, "%d to check". One card at a time, in code order, only what you don't have yet: (Figure 14)
 
-<p><img src="guide-media/shots/13-check-deck.png" width="300" alt="Collection check, step 3"></p>
+<p><img src="guide-media/shots/13-check-deck.png" width="300" alt="Rapid check, step 3"></p>
 
 *Figure 14. Step 3, the deck: one card at a time, the whole card large, with "Not yet", "Undo" and "Have it" under it.*
 
@@ -666,7 +667,7 @@ Two screens share a route family: Collection check is a card deck (`ui/Collectio
 - Swipe right, or tap "Have it": the item is saved as collected today (no place) and the next one shows; Undo removes that find. While dragging right, a "Have it" label in the category colour fades in.
 - Swipe left, or tap "Not yet": nothing is saved; the next one shows. While dragging left, "Not yet" fades in. (Figure 15)
 - A short drag springs back.
-- "Undo" takes back the last swipe: a saved one is taken off again. Undo history lasts while the Collection check screen is open, including after going back to the prefecture list and opening another.
+- "Undo" takes back the last swipe: a saved one is taken off again. Undo history lasts while the Rapid check screen is open, including after going back to the prefecture list and opening another.
 
 <p><img src="guide-media/deck-swipe.gif" width="300" alt="Swiping a card and Undo"></p>
 
@@ -1115,7 +1116,7 @@ A dialog on phones, a sheet on tablets; not a page (`ui/WhatsNew.kt`).
 
 **Collect again.** Each "Collect again" adds another find. Duplicates of one find are counted with "How many" on the find instead (section 2.10).
 
-**Taking a find back.** "Undo" on the snackbar, "Undo" on a Collection check snackbar, or "Remove" on the item page. An item you added yourself stays in the app as uncollected when its last find is removed. The app has no way to delete an item (section 3.21).
+**Taking a find back.** "Undo" on the snackbar, "Undo" on a Rapid check snackbar, or "Remove" on the item page. An item you added yourself stays in the app as uncollected when its last find is removed. The app has no way to delete an item (section 3.21).
 
 ### 3.2 Photos and Meguri's own copies
 
@@ -1320,7 +1321,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 - **Look.** Six colours (#7A5AA8, #2F6F8F, #A8611F, #4F7A2E, #A83A6E, #5A6470) and nine icons (`ui/CustomTypes.kt:53-57`).
 - **Card, stamp or other.** Taken from the icon: card, manhole and dam icons make a card category; stamp, museum, station, goshuin and Ekitag icons a stamp category; the general icon "other" (`ui/CustomTypes.kt:71-75`). Nearby lists card categories under "Cards", stamp categories under "Stamps", and others under "Other".
 - **"Note what I paid".** Adds "What you paid" to the Add form and to each find's dialog. On by default in the category dialog; off for a category made from the Add form.
-- **Where they show.** A tile on My book (always "your own", counted against the items in it), a page in Collection check, a heading on Photos kept in Meguri, the share pick sheet, and notebook stamp matching for stamp categories.
+- **Where they show.** A tile on My book (always "your own", counted against the items in it), a page in Rapid check, a heading on Photos kept in Meguri, the share pick sheet, and notebook stamp matching for stamp categories.
 - **Limits.** Your own categories never alert. A category can be removed only when it holds no items.
 
 ### 3.16 Loading a catalogue (CSV)
@@ -1397,7 +1398,7 @@ Geofences and Proximity mode both go through the same rules, so they never disag
 ### 3.21 Parts of the code the screens never reach
 
 These are in the code but no control leads to them, or they cannot do what their text says:
-- The "marking" mode of My book (`ui/BookScreen.kt:71-210`), with "Mark %1$d as collected", "Choose the ones you have" and "Marked %1$d". The button that would start it opens Collection check instead (`ui/BookScreen.kt:90`).
+- The "marking" mode of My book (`ui/BookScreen.kt:71-210`), with "Mark %1$d as collected", "Choose the ones you have" and "Marked %1$d". Nothing starts it; the "Rapid check" row opens Rapid check instead (`ui/BookScreen.kt`).
 - The map sections "Map", "Stamps on the map", "Cards on the map" and the MINE map ("Categories"); only "Where you collected" is opened (`ui/App.kt:67`, `ui/ProfileScreen.kt:87-89`, `ui/BookKinds.kt:211`).
 - The welcome card and its buttons "Load the Niigata catalogue" and "Load a CSV file" (`ui/WelcomeCard.kt`), replaced by the onboarding.
 - The Nearby card tile with "Collect" and "Photo" buttons (`ui/NearbyScreen.kt:671-690`), the item page's `NameBlock` (`ui/ItemScreen.kt:217-220`) and the alert distance menu with "Default (%1$s)" (`ui/AlertsSection.kt:317-345`).
@@ -1592,7 +1593,7 @@ From `ui/App.kt:62-78` and `ui/App.kt:276-353`.
 | `stamps` | "Stamps on this page" | A scanned notebook page |
 | `stamps-match` | "Which station?" | "Next" on `stamps` |
 | `new` | "New item" | + then "Add"; "Not in Meguri? Add it" |
-| `check` | Collection check | My book button and menu |
+| `check` | Rapid check | "Rapid check" row on My book |
 | `trip` | Trip | My book menu "Trip" |
 | `trip-report` | Trip report | Trip; Timeline day headers |
 | `timeline` | Timeline | My book |

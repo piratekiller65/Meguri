@@ -42,7 +42,7 @@
     <string name="complete">Complete</string>
     <string name="book_other_stations">Other stations</string>
     <string name="book_no_prefecture">No prefecture</string>
-    <string name="book_mark_owned">Collection check</string>
+    <string name="book_mark_owned">Rapid check</string>
     <string name="book_mark_done">Mark %1$d as collected</string>
     <string name="book_marked">Marked %1$d</string>
     <string name="cancel">Cancel</string>
@@ -263,7 +263,7 @@
     <string name="a11y_less">Decrease</string>
     <string name="a11y_more">Increase</string>
     <string name="nearby_tab_mine">Other</string>
-    <string name="check_title">Collection check</string>
+    <string name="check_title">Rapid check</string>
     <string name="check_hint">Tick what you already have. Swipe left or right for the next group.</string>
     <string name="check_nothing">Load a catalogue first; then you can tick what you already have.</string>
     <string name="check_tick_some">Tick the ones you have</string>
@@ -342,7 +342,7 @@
     <string name="settings_collections_sub">None yet</string>
     <string name="photo_kind_label">Type</string>
     <string name="profile_today">today</string>
-    <string name="profile_open_map">Where you collected</string>
+    <string name="profile_open_map">Open map</string>
     <string name="profile_collections">Collections</string>
     <string name="map_title_collected">Where you collected</string>
     <plurals name="profile_finds">
@@ -454,7 +454,7 @@
     <string name="kind_next">Next: %s</string>
     <string name="timeline_title">Timeline</string>
     <string name="timeline_empty">Nothing collected yet. Each find keeps the day it was collected.</string>
-    <string name="filter_to_get">Not collected</string>
+    <string name="filter_all">All</string>
     <string name="filter_have">Collected</string>
     <string name="photo_hint_setting">Photo suggestions</string>
     <string name="photo_hint_setting_sub">When you take a photo with the camera near something you have not collected, Meguri offers to add it. Needs access to your photos.</string>
@@ -770,7 +770,6 @@
     <string name="item_picture_open">Open cover photo</string>
     <plurals name="no_stamp_count"><item quantity="one">%d has no stamp</item><item quantity="other">%d have no stamp</item></plurals>
     <string name="filter_empty_have">Nothing collected here yet</string>
-    <string name="filter_empty_to_get">Everything here is collected</string>
     <string name="backup_include_photos">Include photos</string>
     <string name="backup_include_photos_sub">The file is larger with them</string>
     <string name="backup_save">Save</string>
