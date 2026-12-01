@@ -61,14 +61,14 @@ import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
 
 /** The gap above My book's and Settings' sheet when it goes nearly to the top (landscape, from the mockup). */
-private val PAGE_TOP = 64.dp
+private val PAGE_TOP = WideLayout.PAGE_TOP_DP.dp
 
 /** Room at the left and right inside a tablet sheet, before each pane's own padding. */
 private val SHEET_SIDE = 16.dp
 
 /**
- * The space at the top of a sheet that stays where it is. No grip: these sheets can't be dragged, and a grip that does
- * nothing reads as broken (layout pass, 2026-12-01).
+ * The space at the top of a sheet that stays where it is (a scan's result, which can't be put away). No grip: it can't
+ * be dragged, and a grip that does nothing reads as broken (layout pass, 2026-12-01).
  */
 @Composable
 private fun SheetGrip() {
@@ -76,11 +76,46 @@ private fun SheetGrip() {
 }
 
 /**
+ * A page's sheet stop on a tablet (#309): opens at [WideLayout.PAGE_OPEN_STOP], kept when the tablet turns. Back on a
+ * stowed sheet brings it back first ([WideLayout.pageBackStep]); its handler is composed only while stowed, so it is
+ * the newest and comes before the page's own (Back inside My book or Settings, "Discard changes?"). A tap on the
+ * page's island while it is stowed brings it back too, as Nearby's does.
+ */
+@Composable
+private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop> {
+    val stop = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(WideLayout.PAGE_OPEN_STOP) }
+    WideLayout.pageBackStep(stop.value)?.let { back -> BackHandler { stop.value = back } }
+    val board = LocalWideSheet.current
+    if (board != null) {
+        val raise = board.raise.intValue
+        val seen = remember { intArrayOf(raise) }
+        LaunchedEffect(raise) {
+            if (raise > seen[0]) {
+                seen[0] = raise
+                if (stop.value == SheetStop.STOWED) stop.value = SheetStop.HALF
+            }
+        }
+    }
+    return stop
+}
+
+/** Tells the one map behind the pages what this page's sheet covers (#309), for framing pins clear of it. */
+@Composable
+private fun rememberCoverPublisher(): (SheetCover) -> Unit {
+    val board = LocalWideSheet.current
+    val id = (androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current as? androidx.navigation.NavBackStackEntry)?.id
+    if (board == null || id == null) return {}
+    androidx.compose.runtime.DisposableEffect(board, id) { onDispose { board.covers.remove(id) } }
+    return remember(board, id) { { c: SheetCover -> board.covers[id] = c } }
+}
+
+/**
  * My book and Settings on a tablet (#151, owner 2026-11-30): a sheet between the corner islands, over [backdrop].
  * Sideways it goes nearly to the top, the list on the left and the chosen page on the right, whichever hand holds the
  * tablet (only Nearby follows the hand). Upright it is only as tall as what is in it (up to 90 %), and a chosen page
  * ([pageOpen]) shows in place of the list, with its own back arrow. In the sheet a page's scrolling part takes
- * `weight(1f, fill = false)`, so an upright sheet stays as short as its content.
+ * `weight(1f, fill = false)`, so an upright sheet stays as short as its content. Dragged by its handle like Nearby's
+ * (#309): stowed to the handle, half or full, sideways too.
  */
 @Composable
 fun WidePanes(
@@ -88,29 +123,30 @@ fun WidePanes(
     backdrop: @Composable () -> Unit = {},
     list: @Composable ColumnScope.() -> Unit,
     page: @Composable ColumnScope.() -> Unit,
-    /** The sheet's height as drawn, in px (Trip frames its route above an upright sheet). */
+    /** The sheet's height as drawn once settled, in px (Trip frames its route above an upright sheet). */
     onSheetHeight: (Int) -> Unit = {},
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val hand = Handedness.hand(LocalContext.current)
+    var stop by rememberPageStop()
+    val publish = rememberCoverPublisher()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    Box(Modifier.fillMaxSize()) {
         backdrop()
-        val place = if (wide.portrait) {
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
-                .heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
-        } else {
-            Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
-        }
-        // The app's one sheet on a tablet (#309): its surface stays as the pages change
-        SheetSurface(place.onSizeChanged { onSheetHeight(it.height) }) {
-            Column {
-                SheetGrip()
-                // A little room at the sides inside the sheet (owner, 2026-12-01), on both panes
-                if (wide.portrait) {
-                    Column(Modifier.padding(horizontal = SHEET_SIDE)) { if (pageOpen) page() else list() }
-                } else Row(Modifier.fillMaxSize()) {
-                    Column(Modifier.width(PANEL_W).fillMaxHeight().padding(start = SHEET_SIDE, end = SHEET_SIDE / 2)) { list() }
-                    VerticalDivider()
-                    Column(Modifier.weight(1f).fillMaxHeight().padding(start = SHEET_SIDE / 2, end = SHEET_SIDE)) { page() }
-                }
+        WideDragSheet(
+            wide, hand, side = false, stop, onStop = { stop = it }, canStow = true,
+            showLabel = stringResource(R.string.wide_sheet_show_page), keepContent = true,
+            onSettled = { px ->
+                onSheetHeight(px)
+                publish(WideLayout.pageCover(wide.portrait, side = false, stop, with(density) { px.toDp() }, WideLayout.sheetOnLeft(hand)))
+            },
+        ) {
+            // A little room at the sides inside the sheet (owner, 2026-12-01), on both panes
+            if (wide.portrait) {
+                Column(Modifier.padding(horizontal = SHEET_SIDE)) { if (pageOpen) page() else list() }
+            } else Row(Modifier.fillMaxSize()) {
+                Column(Modifier.width(PANEL_W).fillMaxHeight().padding(start = SHEET_SIDE, end = SHEET_SIDE / 2)) { list() }
+                VerticalDivider()
+                Column(Modifier.weight(1f).fillMaxHeight().padding(start = SHEET_SIDE / 2, end = SHEET_SIDE)) { page() }
             }
         }
     }
@@ -121,20 +157,43 @@ fun WidePanes(
  * collected (My book upright = layout A). A tap on a pin opens its place when [interactive] (My book).
  */
 @Composable
-fun collectedView(vm: MainViewModel, nav: NavHostController, interactive: Boolean): MapSpec {
+fun collectedView(vm: MainViewModel, nav: NavHostController, interactive: Boolean, cover: SheetCover? = null): MapSpec {
     val rows by vm.rows.collectAsStateWithLifecycle()
     val pins = remember(rows) { rows.filter { it.collected }.mapNotNull { it.toPin() } }
-    return MapSpec("collected", pins, interactive = interactive, onPinTap = { if (interactive) nav.openItem(it) }, fitAllPins = true)
+    // [cover]: what the page's sheet covers once settled (#309), so the camera keeps pins clear of it as Nearby's does
+    return MapSpec(
+        "collected", pins, interactive = interactive, onPinTap = { if (interactive) nav.openItem(it) }, fitAllPins = true,
+        bottomInset = cover?.bottom ?: 0.dp, sideInset = cover?.side ?: 0.dp, sideLeft = cover?.sideLeft ?: false,
+    )
 }
 
 /**
  * A page in a tablet sheet (#302), over [backdrop]. Upright: between the islands, only as tall as the page (up to 90 %),
  * as WidePanes. Sideways, [side]: where Nearby's sheet sits, on the hand's side at full height (a page laid out like a
- * phone's, so the map stays beside it); otherwise between the islands nearly to the top (a photo, long lines).
+ * phone's, so the map stays beside it); otherwise between the islands nearly to the top (a photo, long lines). Dragged
+ * by its handle like Nearby's (#309); [stowable] false (a scan's result, over a dim) keeps it where it is.
  */
 @Composable
-fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+fun WidePageSheet(
+    wide: Wide, side: Boolean, backdrop: @Composable () -> Unit = {}, stowable: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val hand = Handedness.hand(LocalContext.current)
+    if (stowable) {
+        var stop by rememberPageStop()
+        val publish = rememberCoverPublisher()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        Box(Modifier.fillMaxSize()) {
+            backdrop()
+            WideDragSheet(
+                wide, hand, side, stop, onStop = { stop = it }, canStow = true,
+                showLabel = stringResource(R.string.wide_sheet_show_page), keepContent = true,
+                onSettled = { px -> publish(WideLayout.pageCover(wide.portrait, side, stop, with(density) { px.toDp() }, WideLayout.sheetOnLeft(hand))) },
+                content = content,
+            )
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         backdrop()
         val place = when {
@@ -144,7 +203,7 @@ fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit = 
                 val left = WideLayout.sheetOnLeft(hand)
                 // Nearby's sheet at full height: 72 dp below the top
                 Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
-                    .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
+                    .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = WideLayout.SIDE_TOP_DP.dp)
                     .width(PANEL_W).fillMaxHeight()
             }
             else -> Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
@@ -170,7 +229,7 @@ fun ScanReviewSheet(
 ) {
     BackHandler(onBack = onDismiss)
     WidePageSheet(
-        wide, side = true,
+        wide, side = true, stowable = false,
         backdrop = {
             Box(
                 Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
@@ -211,28 +270,18 @@ fun WideSheetTitle(title: String, onBack: (() -> Unit)?) {
 fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit, onMore: () -> Unit) {
     val hand = Handedness.hand(LocalContext.current)
     BackHandler(onBack = onClose)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val place = if (wide.portrait) {
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
-                .heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
-        } else {
-            val left = WideLayout.sheetOnLeft(hand)
-            // Nearby's sheet at full height: 72 dp below the top
-            Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
-                .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
-                .width(PANEL_W).fillMaxHeight()
-        }
-        // Version chips at the top: the recent three, each showing only its own notes, then More for the changelog
-        // page (owner, 2026-12-01)
-        var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
-        SheetSurface(place) {
-            Column {
-                SheetGrip()
-                WideSheetTitle(whatsNewTitle(), onBack = onClose)
-                WhatsNewChips(picked, { picked = it }, onMore, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-                WhatsNewReleases(picked, Modifier.weight(1f, fill = false))
-            }
-        }
+    // Dragged by its handle like every sheet (#309); Back on it stowed brings it back first
+    var stop by rememberPageStop()
+    // Version chips at the top: the recent three, each showing only its own notes, then More for the changelog
+    // page (owner, 2026-12-01)
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    WideDragSheet(
+        wide, hand, side = true, stop, onStop = { stop = it }, canStow = true,
+        showLabel = stringResource(R.string.wide_sheet_show_page), keepContent = true,
+    ) {
+        WideSheetTitle(whatsNewTitle(), onBack = onClose)
+        WhatsNewChips(picked, { picked = it }, onMore, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        WhatsNewReleases(picked, Modifier.weight(1f, fill = false))
     }
 }
 
@@ -250,6 +299,10 @@ class WideSheetBoard {
     internal val frames = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.geometry.Rect>()
     /** The surface's place while it glides to another page's sheet, else null; read while drawing. */
     internal var glide: () -> androidx.compose.ui.geometry.Rect? = { null }
+    /** What each page's sheet covers of the map once settled, by back stack entry, for the one map's framing. */
+    val covers = androidx.compose.runtime.mutableStateMapOf<String, SheetCover>()
+    /** Counts taps on the island of the page already shown; a page stowed to its handle comes back up on one. */
+    val raise = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 /** Set by App on a tablet only; null on phones (no sheets) and outside the pages (a scan's result, What's new). */

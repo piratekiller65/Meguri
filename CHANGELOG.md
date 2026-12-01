@@ -7,6 +7,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 The story and highlights are written at release time; this list grows with each merged change.
 
 ### Everything in this release
+- Tablets: every page's sheet has a handle like Nearby's. Drag it to full or half height, or down to the handle so the map shows; tap the handle or press Back to bring it up again (on My book and Settings, their island does it too). Turned sideways, the side panel stows to a strip at the bottom the same way (#309)
 - Tablets: one map and one sheet for the whole app. Going between Nearby, My book, Settings, Trip and any other page no longer reloads the map; each page gets its own view back as it left it, and the sheet stays on screen, moving to where the next page needs it while its content fades over (#309)
 - What's new has chips for the three latest versions at the top, each showing only that version's notes, and More, which opens the new Changelog page (Help and about): every version Meguri carries with its date and notes, and a button to all releases on GitHub. On tablets, going to another page puts What's new away instead of leaving it over My book or Settings (#309)
 - Tablets, upright: Nearby's search bar is at the bottom of the sheet, in thumb reach. Tapping it raises the sheet to full height, sitting on the keyboard, with the results above the bar and the best match nearest it; leaving an empty search puts the sheet back (#309)

@@ -86,6 +86,28 @@ class WideLayoutTest {
         assertEquals(0.dp, wideMapSideInset(Wide(portrait = false), SheetStop.STOWED))
     }
 
+    @Test fun `a page's sheet opens at full, which upright is only as tall as the page`() {
+        assertEquals(SheetStop.FULL, WideLayout.PAGE_OPEN_STOP)
+    }
+
+    @Test fun `back on a page's sheet brings a stowed sheet back first, and leaves the rest to the page`() {
+        assertEquals(SheetStop.HALF, WideLayout.pageBackStep(SheetStop.STOWED))
+        // Half and full: the page's own Back (inside My book or Settings, Discard changes?, leave)
+        assertNull(WideLayout.pageBackStep(SheetStop.HALF))
+        assertNull(WideLayout.pageBackStep(SheetStop.FULL))
+    }
+
+    @Test fun `a page's sheet covers the map below it upright and beside it sideways`() {
+        // Upright: its drawn height, whatever the stop (a short page at full is only as tall as the page)
+        assertEquals(SheetCover(300.dp, 0.dp, false), WideLayout.pageCover(portrait = true, side = false, SheetStop.FULL, 300.dp, sideLeft = false))
+        assertEquals(SheetCover(PEEK, 0.dp, true), WideLayout.pageCover(portrait = true, side = true, SheetStop.STOWED, PEEK, sideLeft = true))
+        // Sideways on the hand's side: that side, as Nearby's; nothing once stowed
+        assertEquals(SheetCover(0.dp, CORNER_W + PANEL_W, true), WideLayout.pageCover(portrait = false, side = true, SheetStop.HALF, 400.dp, sideLeft = true))
+        assertEquals(SheetCover(0.dp, 0.dp, false), WideLayout.pageCover(portrait = false, side = true, SheetStop.STOWED, PEEK, sideLeft = false))
+        // Sideways between the islands (My book, Settings): it covers nearly all of the map, so no framing room asked
+        assertEquals(SheetCover(0.dp, 0.dp, false), WideLayout.pageCover(portrait = false, side = false, SheetStop.FULL, 700.dp, sideLeft = false))
+    }
+
     @Test fun `upright, the map leaves room for the sheet at its height`() {
         assertEquals(0.dp, wideMapInset(Wide(portrait = false), SheetStop.FULL, 1000))
         assertEquals(450.dp, wideMapInset(Wide(portrait = true), SheetStop.HALF, 1000))

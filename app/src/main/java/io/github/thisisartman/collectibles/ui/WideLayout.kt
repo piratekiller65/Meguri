@@ -157,8 +157,37 @@ object WideLayout {
         else -> CheckBack.LEAVE
     }
 
+    /**
+     * Where every page's sheet opens on a tablet (#309, owner 2026-12-01): full, which upright is still only as tall as
+     * the page (up to 90 %). So a page opens at the height it had before it could be dragged: a short page as tall as
+     * its content, a long one at full; sideways at full height, as before.
+     */
+    val PAGE_OPEN_STOP = SheetStop.FULL
+
+    /**
+     * What Back does to a page's sheet before the page gets it (#309): a sheet stowed to its handle comes back to half
+     * first, as on Nearby. A half or full sheet leaves Back to the page (it opens at full, so lowering it would cost a
+     * second Back everywhere).
+     */
+    fun pageBackStep(stop: SheetStop): SheetStop? = if (stop == SheetStop.STOWED) SheetStop.HALF else null
+
+    /**
+     * What a page's sheet covers of the map behind it, once settled (#309), for framing pins clear of it. Upright: its
+     * height as drawn, from the bottom. Sideways, a sheet on the hand's side ([side]) covers that side as Nearby's does,
+     * nothing once stowed; a sheet between the islands covers nearly all of the map, so it asks for nothing (a fit into
+     * the strip above it would not fit at all).
+     */
+    fun pageCover(portrait: Boolean, side: Boolean, stop: SheetStop, shown: Dp, sideLeft: Boolean): SheetCover = when {
+        portrait -> SheetCover(bottom = shown, side = 0.dp, sideLeft = sideLeft)
+        side && stop != SheetStop.STOWED -> SheetCover(bottom = 0.dp, side = CORNER_W + PANEL_W, sideLeft = sideLeft)
+        else -> SheetCover(bottom = 0.dp, side = 0.dp, sideLeft = sideLeft)
+    }
+
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
+    /** Sideways, the gap above a full sheet on the hand's side (Nearby's) and above one between the islands. */
+    const val SIDE_TOP_DP = 72
+    const val PAGE_TOP_DP = 64
 
     /** Where the + card sits above the left island (#302): its height, or a height that clears it until measured. */
     fun plusCardBottomDp(islandDp: Float): Float = if (islandDp > 0f) islandDp else 200f
@@ -218,6 +247,10 @@ val PEEK = 36.dp
 
 /** The sheet's resting heights: pulled down to its handle, half, or full. */
 enum class SheetStop { STOWED, HALF, FULL }
+
+/** What a page's sheet covers of the map: from the bottom (upright) or on one side (sideways), in [WideLayout.pageCover]. */
+@Immutable
+data class SheetCover(val bottom: Dp, val side: Dp, val sideLeft: Boolean)
 
 /** Which hand holds the tablet's controls (Settings › Appearance). */
 enum class Hand { LEFT, RIGHT }
@@ -356,6 +389,21 @@ private fun IslandPlus(label: String, onClick: () -> Unit, onHold: () -> Unit, h
 fun WideNearbySheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     content: @Composable ColumnScope.() -> Unit,
+) = WideDragSheet(wide, hand, side = true, stop, onStop, canStow, showLabel = stringResource(R.string.wide_sheet_show), content = content)
+
+/**
+ * A tablet sheet you drag by its handle (#151, #309): Nearby's, and every page's since the owner asked for them all to
+ * stow (2026-12-01). Upright: between the islands, only as tall as its content up to the stop's height. Sideways: on the
+ * hand's side ([side], Nearby's panel) or between the islands, at the stop's height. Stops: the handle alone, half,
+ * full; let go and it settles at the nearest; a tap on a stowed handle brings it back to half. [keepContent]: the
+ * content stays composed while stowed (pages: a draft and its "Discard changes?" guard must outlive a stow), only
+ * squeezed out of sight under the handle. [onSettled]: the sheet's drawn height once it stops moving, in px.
+ */
+@Composable
+fun WideDragSheet(
+    wide: Wide, hand: Hand, side: Boolean, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
+    showLabel: String, keepContent: Boolean = false, onSettled: (Int) -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     // imePadding: with the keyboard up, the sheet's stops are measured over the room above it, so the search field and
     // its results sit on the keyboard instead of behind it (owner, 2026-12-01, portrait search)
@@ -365,24 +413,37 @@ fun WideNearbySheet(
         val scope = rememberCoroutineScope()
         val peekPx = with(density) { PEEK.toPx() }
         val halfPx = with(density) { (maxHeight * 0.45f).toPx() }
-        val fullPx = with(density) { (if (wide.portrait) maxHeight * 0.9f else maxHeight - 72.dp).toPx() }
+        val top = (if (side) WideLayout.SIDE_TOP_DP else WideLayout.PAGE_TOP_DP).dp
+        val fullPx = with(density) { (if (wide.portrait) maxHeight * 0.9f else maxHeight - top).toPx() }
         fun px(s: SheetStop) = when (s) { SheetStop.STOWED -> peekPx; SheetStop.HALF -> halfPx; SheetStop.FULL -> fullPx }
         val sheetH = remember { Animatable(px(stop)) }
         // A new stop, or a new window size (turned, resized): settle at that stop's height
         LaunchedEffect(stop, peekPx, halfPx, fullPx) { sheetH.animateTo(px(stop), spring(stiffness = 500f)) }
         var shownPx by remember { mutableIntStateOf(0) }
+        var dragging by remember { mutableStateOf(false) }
+        // Once it has stopped moving (not on every frame of a drag), so a map framed above it is not re-framed each frame
+        val settled by androidx.compose.runtime.rememberUpdatedState(onSettled)
+        LaunchedEffect(shownPx, dragging, sheetH.isRunning) { if (!dragging && !sheetH.isRunning && shownPx > 0) settled(shownPx) }
         val stowed = stop == SheetStop.STOWED && sheetH.value <= peekPx + 1f
-        val place = if (wide.portrait) {
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
-                .heightIn(max = with(density) { sheetH.value.toDp() }).wrapContentHeight(Alignment.Bottom)
-        } else {
-            val left = WideLayout.sheetOnLeft(hand)
-            Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
-                .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
-                .width(PANEL_W).height(with(density) { sheetH.value.toDp() })
+        val heightDp = with(density) { sheetH.value.toDp() }
+        val place = when {
+            wide.portrait -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
+                .heightIn(max = heightDp).wrapContentHeight(Alignment.Bottom)
+            side -> {
+                val left = WideLayout.sheetOnLeft(hand)
+                Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+                    .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
+                    .width(PANEL_W).height(heightDp)
+            }
+            else -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth().height(heightDp)
         }
         val handleLabel = stringResource(R.string.wide_sheet_handle)
-        val showLabel = stringResource(R.string.wide_sheet_show)
+        fun settle() {
+            dragging = false
+            val s = WideLayout.nearestStop(sheetH.value, peekPx, halfPx, fullPx, canStow)
+            onStop(s)
+            scope.launch { sheetH.animateTo(px(s), spring(stiffness = 500f)) }
+        }
         // The app's one sheet (#309): the same surface as My book's and Settings', so a change of tab keeps it
         SheetSurface(place.onSizeChanged { shownPx = it.height }) {
             Column {
@@ -392,12 +453,12 @@ fun WideNearbySheet(
                     Modifier.fillMaxWidth().height(PEEK)
                         .pointerInput(canStow, peekPx, halfPx, fullPx) {
                             detectVerticalDragGestures(
-                                onDragStart = { if (shownPx > 0) scope.launch { sheetH.snapTo(minOf(sheetH.value, shownPx.toFloat()).coerceAtLeast(peekPx)) } },
-                                onDragEnd = {
-                                    val s = WideLayout.nearestStop(sheetH.value, peekPx, halfPx, fullPx, canStow)
-                                    onStop(s)
-                                    scope.launch { sheetH.animateTo(px(s), spring(stiffness = 500f)) }
+                                onDragStart = {
+                                    dragging = true
+                                    if (shownPx > 0) scope.launch { sheetH.snapTo(minOf(sheetH.value, shownPx.toFloat()).coerceAtLeast(peekPx)) }
                                 },
+                                onDragEnd = { settle() },
+                                onDragCancel = { settle() },
                             ) { _, dy -> scope.launch { sheetH.snapTo((sheetH.value - dy).coerceIn(if (canStow) peekPx else halfPx, fullPx)) } }
                         }
                         .then(if (stowed) Modifier.clickable(onClickLabel = showLabel) { onStop(SheetStop.HALF) } else Modifier)
@@ -406,7 +467,8 @@ fun WideNearbySheet(
                 ) {
                     Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
                 }
-                if (!stowed) content()
+                // Stowed, kept content has no room left under the handle, so it is neither drawn nor read out
+                if (!stowed || keepContent) content()
             }
         }
     }
