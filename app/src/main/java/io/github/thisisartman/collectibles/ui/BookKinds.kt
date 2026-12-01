@@ -175,6 +175,8 @@ fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController, selected: Str
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { k ->
                     val isSelected = k.key == selected
+                    // My book's rings tip points at the first ring (#315)
+                    val first = k === kinds.first()
                     Surface(
                         Modifier.weight(1f).tapShape { if (onOpen != null) onOpen(k.key) else nav.openKind(k.key) }
                             .then(if (isSelected) Modifier.semantics { this.selected = true } else Modifier),
@@ -182,7 +184,7 @@ fun KindTiles(kinds: List<BookKinds.Kind>, nav: NavHostController, selected: Str
                         color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp,
                     ) {
                         Column(Modifier.padding(vertical = 12.dp, horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            ProgressRing(k.collected, k.total, kindColor(k), 56.dp)
+                            ProgressRing(k.collected, k.total, kindColor(k), 56.dp, if (first) Modifier.tipAnchor(TipId.BOOK) else Modifier)
                             Spacer(Modifier.height(6.dp))
                             Text(kindTitle(k), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(kindSub(k), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

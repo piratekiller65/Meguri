@@ -274,7 +274,7 @@ fun BoxScope.CornerIslands(
     }
     CornerPad(Modifier.align(Alignment.BottomEnd).onSizeChanged { Islands.rightPx.intValue = it.height }) {
         IslandItem(settingsSelected, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings)
-        IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK)
+        IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK, tip = TipId.BOOK_HOLD)
     }
 }
 
@@ -294,7 +294,7 @@ private fun CornerPad(modifier: Modifier, content: @Composable () -> Unit) {
 @Composable
 private fun IslandItem(
     selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
-    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null,
+    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null, tip: String? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
@@ -316,7 +316,8 @@ private fun IslandItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(pill).indication(source, ripple()),
+            Modifier.size(64.dp, 32.dp).then(if (tip != null) Modifier.tipAnchor(tip) else Modifier)
+                .clip(RoundedCornerShape(16.dp)).background(pill).indication(source, ripple()),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = null, tint = ink) }
         Spacer(Modifier.height(4.dp))

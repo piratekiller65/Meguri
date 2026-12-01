@@ -32,6 +32,19 @@ class TipLogTest {
         assertEquals(setOf(TipId.CHECK), log.seen)
     }
 
+    @Test fun `Nearby's help takes the one place without being marked seen, and gives it back`() {
+        var log = TipLog().claim(TipId.NEARBY_HELP)
+        assertEquals(TipId.NEARBY_HELP, log.showing)
+        assertFalse(log.canShow(TipId.BOOK))
+        log = log.release(TipId.NEARBY_HELP)
+        assertNull(log.showing)
+        assertTrue(TipId.NEARBY_HELP !in log.seen)
+        // Not while another tip is up, unless asked for with ?
+        val up = TipLog().open(TipId.BOOK)
+        assertEquals(TipId.BOOK, up.claim(TipId.NEARBY_HELP).showing)
+        assertEquals(TipId.NEARBY_HELP, up.claim(TipId.NEARBY_HELP, force = true).showing)
+    }
+
     @Test fun `show tips again brings every tip back`() {
         val log = TipLog(setOf(TipId.PLUS, TipId.PLACE, TipId.BACKUP)).reset()
         assertTrue(log.canShow(TipId.PLUS))
