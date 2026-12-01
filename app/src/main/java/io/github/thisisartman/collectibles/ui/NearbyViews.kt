@@ -183,17 +183,18 @@ fun ViewSwitch(view: NearbyView, names: Boolean, places: Int?, collectibles: Int
  * whenever ? is tapped; Got it or a tap outside closes it.
  */
 @Composable
-@Suppress("UNUSED_PARAMETER")
-fun HelpBubble(anchorHeight: Int, onDismiss: () -> Unit) {
-    // The shared tip bubble (#224), so every first-time tip looks the same; the caret sits under the Places icon.
-    // Got it on its own row under the text, right-aligned, as in every tip (#300; it sat on the last line's row
-    // from 2026-11-28, which the owner found cramped)
-    TipBubble(
+fun HelpBubble(show: Boolean, onDismiss: () -> Unit) {
+    // The shared tip bubble (#224), so every first-time tip looks the same. It points at the switch, measured where it
+    // is, and grows out of it (#315). Got it on its own row under the text, right-aligned, as in every tip (#300; it
+    // sat on the last line's row from 2026-11-28, which the owner found cramped)
+    AnchoredTip(
+        TipId.NEARBY_HELP,
         listOf(
             TipLine(Icons.Outlined.LocationOn, stringResource(R.string.nearby_view_places), stringResource(R.string.nearby_help_places)),
             TipLine(Icons.Outlined.GridView, stringResource(R.string.nearby_view_collectibles), stringResource(R.string.nearby_help_collectibles)),
             TipLine(Icons.AutoMirrored.Outlined.HelpOutline, null, stringResource(R.string.nearby_help_again)),
         ),
+        show = show,
         onDismiss = onDismiss,
     )
 }

@@ -415,7 +415,7 @@ fun BoxScope.CornerIslands(
                         )
                     }
                     IslandButton.SEARCH -> IslandItem(false, ImageVector.vectorResource(R.drawable.ic_search), stringResource(R.string.bar_action_search), onSearch, square = true)
-                    IslandButton.BOOK -> IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK, square = true)
+                    IslandButton.BOOK -> IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK, tip = TipId.BOOK_HOLD, square = true)
                     IslandButton.LOCATION -> IslandItem(false, ImageVector.vectorResource(R.drawable.ic_my_location), stringResource(R.string.nearby_recenter), onLocate, square = true)
                     IslandButton.NEARBY -> IslandItem(nearbySelected, Icons.Filled.Place, stringResource(R.string.nav_nearby), onNearby, onNearbyHold, nearbyActions, square = true)
                     IslandButton.SETTINGS -> IslandItem(settingsSelected, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings, square = true)
@@ -433,7 +433,7 @@ fun BoxScope.CornerIslands(
     }
     CornerPad(Modifier.align(Alignment.BottomEnd).onSizeChanged { Islands.rightPx.intValue = it.height }) {
         IslandItem(settingsSelected, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings)
-        IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK)
+        IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK, tip = TipId.BOOK_HOLD)
     }
 }
 
@@ -453,7 +453,7 @@ private fun CornerPad(modifier: Modifier, content: @Composable () -> Unit) {
 @Composable
 private fun IslandItem(
     selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
-    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null,
+    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null, tip: String? = null,
     /** One-handed island (#306): the tap's ripple fills the whole button as a rounded square, not only the pill. */
     square: Boolean = false,
 ) {
@@ -478,7 +478,9 @@ private fun IslandItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(pill).then(if (square) Modifier else Modifier.indication(source, ripple())),
+            // The tip about holding My book points at this pill (#315)
+            Modifier.size(64.dp, 32.dp).then(if (tip != null) Modifier.tipAnchor(tip) else Modifier)
+                .clip(RoundedCornerShape(16.dp)).background(pill).then(if (square) Modifier else Modifier.indication(source, ripple())),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = null, tint = ink) }
         Spacer(Modifier.height(4.dp))

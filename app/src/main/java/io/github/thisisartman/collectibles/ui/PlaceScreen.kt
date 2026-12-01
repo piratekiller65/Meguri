@@ -107,28 +107,27 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
     val place = remember(rows, id, open, known) { Places.placeOf(rows, listOfNotNull(open, id) + known) }
     LaunchedEffect(place) { place?.let { p -> known = p.things.map { it.item.id } } }
     Column(Modifier.fillMaxSize()) {
-        // The first place page: the tiles, Collect and Cover directions (#224)
-        val tipped: @Composable (@Composable () -> Unit) -> Unit = { title ->
-            FirstTip(
-                TipId.PLACE,
-                listOf(
-                    TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
-                    TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
-                    TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
-                ),
-                enabled = place != null,
-            ) { title() }
-        }
+        // The first place page: the tiles, Collect and Cover directions (#224), pointing at the first tile (#315: it
+        // pointed at the page's title)
+        TipHost(
+            TipId.PLACE,
+            listOf(
+                TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
+                TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
+                TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
+            ),
+            enabled = place != null,
+        )
         // In the tablet's Nearby sheet (#151, option A): a compact row with Back and the kind, as on the phone's top
         // bar (the name is the headline below), under the sheet's handle; on the phone the page's own top bar
         if (inSheet) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
             Box(Modifier.weight(1f)) {
-                tipped { Text(place?.let { stringResource(it.kind.one()) } ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(place?.let { stringResource(it.kind.one()) } ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = { tipped { Text(place?.let { stringResource(it.kind.one()) } ?: "") } },
+            title = { Text(place?.let { stringResource(it.kind.one()) } ?: "") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
         )
         if (place == null) return@Column
@@ -340,7 +339,7 @@ private fun ThingsAndCard(
                 val quick = quickItems(listOf(t)) { it.item.displayName(ja) }
                 val mark: @Composable () -> Unit = { SectorRing(listOf(t), 56.dp) }
                 Column(
-                    Modifier.width(100.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.width(100.dp).then(if (t === things.first()) Modifier.tipAnchor(TipId.PLACE) else Modifier).clip(RoundedCornerShape(16.dp))
                         .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                         .tileGestures(onTap = { onToggle(t.item.id) }, items = quick, onCollect = quickCollect, ring = ring.get, mark = mark)
                         .semantics(mergeDescendants = true) {

@@ -376,11 +376,20 @@ fun NearbyScreen(
     // The help bubble (#192): once after this update, when the list is there and the onboarding is done; then on ?
     var helpOpen by rememberSaveable { mutableStateOf(false) }
     var switchPx by remember { mutableIntStateOf(0) }
-    LaunchedEffect(inOnboarding, loadedRows != null) {
-        if (!inOnboarding && loadedRows != null && !NearbyPrefs.helpSeen(ctx)) { kotlinx.coroutines.delay(600); helpOpen = true }
+    // Once the switch has stopped moving with the sheet, no other tip or pop-up is up, and the window has its focus
+    // (no dialog or menu over it); one at a time with the first-time tips (#315)
+    val helpSettled = rememberSettled(TipId.NEARBY_HELP)
+    val helpBlocked = TipGate.blocked(TipId.NEARBY_HELP)
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    val tipShowing = Tips.log(ctx).showing
+    LaunchedEffect(inOnboarding, loadedRows != null, helpSettled, helpBlocked, windowFocused, tipShowing) {
+        if (!helpOpen && !inOnboarding && loadedRows != null && !NearbyPrefs.helpSeen(ctx) && helpSettled && !helpBlocked && windowFocused && tipShowing == null) {
+            helpOpen = Tips.claim(ctx, TipId.NEARBY_HELP)
+        }
     }
-    val helpShown = helpOpen && !dropdownShown && !inOnboarding && switchPx > 0 && !Tour.running && !Tour.offerPending
-    val closeHelp = { helpOpen = false; NearbyPrefs.setHelpSeen(ctx) }
+    val helpShown = helpOpen && !dropdownShown && !inOnboarding && !helpBlocked
+    val closeHelp = { helpOpen = false; NearbyPrefs.setHelpSeen(ctx); Tips.release(ctx, TipId.NEARBY_HELP) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Tips.release(ctx, TipId.NEARBY_HELP) } }
     // The list, the same in the phone's bottom sheet and in the tablet's sheet beside the islands (#151)
     val sheetBody: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().heightIn(min = if (inOnboarding) 0.dp else 300.dp)) {
@@ -440,14 +449,14 @@ fun NearbyScreen(
             }
             // The switch with names and counts takes the full width above the sort row (Settings › Appearance)
             if (!searching && names) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY).tipAnchor(TipId.NEARBY_HELP)) {
                     ViewSwitch(
                         view, names = true,
                         places = if (loadedRows == null) null else places.size,
                         collectibles = if (loadedRows == null) null else rows.size,
                         onPick = pickView, modifier = Modifier.fillMaxWidth(),
                     )
-                    if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
+                    HelpBubble(helpShown, onDismiss = closeHelp)
                 }
             }
             // The category pill on the left, as on Alerts (owner, 2026-11-09: it replaced a scrolling row of chips);
@@ -461,9 +470,9 @@ fun NearbyScreen(
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 2,
                     ) else if (!names) {
-                        Box(Modifier.padding(start = 4.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY)) {
+                        Box(Modifier.padding(start = 4.dp).onSizeChanged { switchPx = it.height }.tourTarget(TourStep.NEARBY).tipAnchor(TipId.NEARBY_HELP)) {
                             ViewSwitch(view, names = false, places = null, collectibles = null, onPick = pickView)
-                            if (helpShown) HelpBubble(switchPx, onDismiss = closeHelp)
+                            HelpBubble(helpShown, onDismiss = closeHelp)
                         }
                         Spacer(Modifier.width(10.dp))
                         Text(
@@ -527,7 +536,7 @@ fun NearbyScreen(
                     }
                 }
                 // ? shows the help bubble again (#192)
-                if (!searching) IconButton(onClick = { helpOpen = true }, modifier = Modifier.size(48.dp)) {
+                if (!searching) IconButton(onClick = { Tips.claim(ctx, TipId.NEARBY_HELP, force = true); helpOpen = true }, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.nearby_help))
                 }
             }

@@ -49,7 +49,7 @@ class HoldAction(val label: String, val run: () -> Unit)
 @Composable
 fun RowScope.BarItem(
     selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
-    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null,
+    onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null, tip: String? = null,
 ) {
     val haptic = LocalHapticFeedback.current
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
@@ -74,7 +74,8 @@ fun RowScope.BarItem(
     ) {
         // The ripple sits on the pill, as on NavigationBarItem
         Box(
-            Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(pill).indication(source, ripple()),
+            Modifier.size(64.dp, 32.dp).then(if (tip != null) Modifier.tipAnchor(tip) else Modifier)
+                .clip(RoundedCornerShape(16.dp)).background(pill).indication(source, ripple()),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = null, tint = ink) }
         Spacer(Modifier.height(4.dp))

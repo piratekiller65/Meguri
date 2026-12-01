@@ -168,6 +168,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     // Tablets (#151, option B): in a sheet where Nearby's sits instead (below, over the page)
     if (whatsNew && rememberWideLayout() == null) WhatsNewDialog(onDismiss = { WhatsNew.markSeen(appContext); whatsNew = false }, onMore = { WhatsNew.markSeen(appContext); whatsNew = false; MoreStart.changelog(); nav.openMore() })
     var bookMarking by remember { mutableStateOf(false) }
+    // No tip over What's new or the + card (#315)
+    androidx.compose.runtime.SideEffect { TipGate.whatsNew = whatsNew; TipGate.plusCard = showLog }
 
     // Pending camera capture "findId|uri", kept across process death while the camera is open (FR-9b).
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
@@ -341,6 +343,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                             onHold = onBookHold,
                             actions = bookActions,
                             tour = TourStep.BOOK,
+                            tip = TipId.BOOK_HOLD,
                         )
                     }
                 }

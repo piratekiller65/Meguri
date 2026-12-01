@@ -139,9 +139,7 @@ fun CollectionCheckScreen(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             // The first Collection check (#224)
             title = {
-                FirstTip(TipId.CHECK, listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.CheckBox, null, stringResource(R.string.tip_check))), enabled = !tripDay) {
-                    Text(stringResource(if (tripDay) R.string.trip_already_title else R.string.check_title))
-                }
+                Text(stringResource(if (tripDay) R.string.trip_already_title else R.string.check_title))
             },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
             actions = {
@@ -179,6 +177,8 @@ fun CollectionCheckScreen(
             stringResource(if (tripDay) R.string.trip_already_hint else R.string.check_hint),
             Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // The first Collection check (#224), pointing at the first tile (#315: it pointed at the title)
+        TipHost(TipId.CHECK, listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.CheckBox, null, stringResource(R.string.tip_check))), enabled = !tripDay)
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             val g = groups[page]
             Column(Modifier.fillMaxSize()) {
@@ -197,7 +197,8 @@ fun CollectionCheckScreen(
                     items(g.rows, key = { it.item.id }) { r ->
                         val on = r.item.id in ticked
                         Column(
-                            Modifier.tapShape(enabled = !r.collected, role = Role.Checkbox) {
+                            Modifier.then(if (page == pager.currentPage && r === g.rows.first()) Modifier.tipAnchor(TipId.CHECK) else Modifier)
+                                .tapShape(enabled = !r.collected, role = Role.Checkbox) {
                                 ticked = if (on) ticked - r.item.id else ticked + r.item.id
                             }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

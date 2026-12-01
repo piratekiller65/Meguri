@@ -148,6 +148,13 @@ private fun BookHome(
     DisposableEffect(Unit) { onDispose { onMarkingChange(false) } }
 
     Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
+        // The first open of My book (#224): the rings, pointing at the first one; then, once that is closed, that a
+        // hold on My book opens Settings, pointing at My book in the bar or on the island (#315: both pointed at the title)
+        TipHost(TipId.BOOK, listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.DonutLarge, null, stringResource(R.string.tip_book_rings))), enabled = !marking)
+        TipHost(
+            TipId.BOOK_HOLD, listOf(TipLine(androidx.compose.material.icons.Icons.Filled.TouchApp, null, stringResource(R.string.tip_book_hold))),
+            enabled = !marking && TipId.BOOK in Tips.log(context).seen,
+        )
         // The title never wraps; the action takes what is left and wraps instead (large text)
         Row(
             // In a tablet sheet: the same title size and row height as the page beside it and as Settings, so the two
@@ -156,14 +163,7 @@ private fun BookHome(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // The first open of My book: the rings, and that a hold on My book opens Settings (#224)
-            FirstTip(
-                TipId.BOOK,
-                lines = listOf(
-                    TipLine(androidx.compose.material.icons.Icons.Outlined.DonutLarge, null, stringResource(R.string.tip_book_rings)),
-                    TipLine(androidx.compose.material.icons.Icons.Filled.TouchApp, null, stringResource(R.string.tip_book_hold)),
-                ),
-            ) { Text(stringResource(R.string.book_title), style = if (inSheet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false) }
+            Text(stringResource(R.string.book_title), style = if (inSheet) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, maxLines = 1, softWrap = false)
             Spacer(Modifier.width(8.dp))
             // The actions sit together at the end, like a top app bar's, not floating mid-row (#298)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {

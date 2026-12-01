@@ -170,7 +170,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
             // The first Trip (#224)
-            title = { FirstTip(TipId.TRIP, lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip)))) { Text(stringResource(R.string.trip_screen)) } },
+            title = { Text(stringResource(R.string.trip_screen)) },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
             actions = {
                 // Clearing the plan can be undone (ergonomics review, finding 9)
@@ -195,8 +195,10 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 }) { Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.trip_share)) }
             },
         )
-        // From and To, with a swap; the tour's Trip step points here (#236)
-        Row(Modifier.fillMaxWidth().tourTarget(TourStep.TRIP).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        // From and To, with a swap; the tour's Trip step points here (#236), and the first Trip's tip (#315)
+        Row(Modifier.fillMaxWidth().tourTarget(TourStep.TRIP).tipAnchor(TipId.TRIP).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The first Trip (#224), pointing at this row (#315: it pointed at the title)
+            TipHost(TipId.TRIP, lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip))))
             Icon(painterResource(R.drawable.ic_route), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 StationField(stringResource(R.string.trip_from), from?.let { byId[it] }, ja) { picking = true }
