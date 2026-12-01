@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -204,7 +205,7 @@ fun WideSheetTitle(title: String, onBack: (() -> Unit)?) {
 /**
  * What's new on a tablet (#151, option B): in a sheet where Nearby's sheet sits, like a place, with a back arrow and the
  * map still in view; sideways on the hand's side at full height, upright between the islands and only as tall as the
- * notes. Back and the arrow close it. Only this version's notes are in the app, so there are no version chips yet.
+ * notes. Back and the arrow close it, and so does going to another page. Version chips at the bottom show earlier releases.
  */
 @Composable
 fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
@@ -221,12 +222,26 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
                 .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 72.dp)
                 .width(PANEL_W).fillMaxHeight()
         }
+        // Version chips at the bottom, where the thumb is (owner, 2026-12-01, #298 option C): the picked release's notes,
+        // then the earlier ones under it
+        var picked by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
         SheetSurface(place) {
             Column {
                 SheetGrip()
                 WideSheetTitle(whatsNewTitle(), onBack = onClose)
-                WhatsNewVersion(Modifier.padding(start = 16.dp, top = 4.dp))
-                WhatsNewNotes(Modifier.weight(1f, fill = false).padding(bottom = 8.dp))
+                WhatsNewReleases(picked, Modifier.weight(1f, fill = false))
+                if (WhatsNew.releases.size > 1) androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    WhatsNew.releases.forEachIndexed { i, r ->
+                        androidx.compose.material3.FilterChip(
+                            selected = picked == i, onClick = { picked = i },
+                            label = { Text(r.version) }, modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
             }
         }
     }

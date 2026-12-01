@@ -495,6 +495,14 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // Settings above My book on the right; drawn over the + card's dim, so + closes it again
                 // What's new on a tablet (#151, option B), after an update: a sheet where Nearby's sits, under the islands
                 if (wide != null && whatsNew) WideWhatsNewSheet(wide, onClose = { WhatsNew.markSeen(appContext); whatsNew = false })
+                // Going to another page puts What's new away, as any page's sheet does (owner, 2026-12-01: it stayed on
+                // top of My book and Settings until its own back arrow)
+                var whatsNewOn by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(whatsNew) { whatsNewOn = if (whatsNew) here else null }
+                LaunchedEffect(here) {
+                    val on = whatsNewOn
+                    if (wide != null && whatsNew && on != null && here != on) { WhatsNew.markSeen(appContext); whatsNew = false }
+                }
                 // From Settings, Trip, Trip report or Collection check, those pages close first, back to the tab under
                 // them: openTab would otherwise save them with that tab's stack and bring them straight back
                 // (restoreState), so My book or Nearby seemed to do nothing
