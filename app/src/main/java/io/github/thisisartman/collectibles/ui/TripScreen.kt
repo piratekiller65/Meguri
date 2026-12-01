@@ -269,10 +269,16 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         val density = androidx.compose.ui.platform.LocalDensity.current
         // Upright the route goes on the app's one map behind the sheet (#309); sideways that map shows where you
         // collected, and the route is in the sheet's right pane
-        if (wide.portrait) {
-            val inset = with(density) { sheetPx.toDp() }
+        // One-handed sideways (#306) the plan is a panel beside the island, so the route goes on the map beside it
+        if (wide.singlePane) {
+            val inset = if (wide.portrait) with(density) { sheetPx.toDp() } else 0.dp
+            val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            val side = if (wide.portrait) 0.dp else CORNER_W + OneHanded.sheetWidthDp(screenW).dp
             if (onWideMap()) ShowOnWideMap(
-                MapSpec("trip", routePins, here.fix?.let { it.lat to it.lng }, onPinTap = { nav.openItem(it) }, route = routePts, bottomInset = inset),
+                MapSpec(
+                    "trip", routePins, here.fix?.let { it.lat to it.lng }, onPinTap = { nav.openItem(it) }, route = routePts,
+                    bottomInset = inset, sideInset = side, sideLeft = wide.hand == Hand.LEFT,
+                ),
             ) else RouteMap(Modifier.fillMaxSize(), inCard = false, bottomInset = inset)
         }
         WidePanes(

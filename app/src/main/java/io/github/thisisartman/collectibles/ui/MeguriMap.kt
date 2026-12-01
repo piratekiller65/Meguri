@@ -94,6 +94,8 @@ fun MeguriMap(
     // A tablet's one map for every page (#309): the page it shows now. A change keeps the last page's camera and puts
     // back this one's, or frames its pins the first time. Null on phones, where each page has a map of its own
     viewKey: String? = null,
+    // One-handed mode (#306): My location and a lone pin also centre above [bottomInset], not only beside the sheet
+    padMoves: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -553,14 +555,14 @@ fun MeguriMap(
                 m.animateCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(pts).build(),
                     leftPx + (40 * d).toInt(), (130 * d).toInt(), rightPx + (40 * d).toInt(), maxOf((60 * d).toInt(), insetPx + (40 * d).toInt())), 700)
             }
-            pts.size == 1 -> m.animateCamera(to(pts.first(), 15.0), 700)
+            pts.size == 1 -> m.animateCamera(to(pts.first(), 15.0, bottomPx = if (padMoves) insetPx else 0), 700)
         }
     }
     LaunchedEffect(recenter) {
         if (recenter == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         val h = here ?: return@LaunchedEffect
-        m.animateCamera(to(LatLng(h.first, h.second), 15.0), 600)
+        m.animateCamera(to(LatLng(h.first, h.second), 15.0, bottomPx = if (padMoves) insetPx else 0), 600)
     }
     // A place opened in the tablet's sheet: to it, at street level or closer, mid-way across the uncovered map (above
     // the sheet upright). Waits for the style, so a place open across a turn of the tablet is shown again

@@ -92,18 +92,19 @@ fun WidePanes(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         backdrop()
-        val place = if (wide.portrait) {
-            Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
+        val place = when {
+            // One-handed (#306): beside the island on the hand's side, a panel wide, one pane at a time
+            wide.oneHanded -> oneHandPlace(wide)
+            wide.portrait -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
                 .heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
-        } else {
-            Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
+            else -> Modifier.align(Alignment.BottomCenter).padding(start = CORNER_W, end = CORNER_W, top = PAGE_TOP).fillMaxSize()
         }
         // The app's one sheet on a tablet (#309): its surface stays as the pages change
         SheetSurface(place.onSizeChanged { onSheetHeight(it.height) }) {
             Column {
                 SheetGrip()
                 // A little room at the sides inside the sheet (owner, 2026-12-01), on both panes
-                if (wide.portrait) {
+                if (wide.singlePane) {
                     Column(Modifier.padding(horizontal = SHEET_SIDE)) { if (pageOpen) page() else list() }
                 } else Row(Modifier.fillMaxSize()) {
                     Column(Modifier.width(PANEL_W).fillMaxHeight().padding(start = SHEET_SIDE, end = SHEET_SIDE / 2)) { list() }
@@ -137,6 +138,8 @@ fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit = 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         backdrop()
         val place = when {
+            // One-handed (#306): every page beside the island, a panel wide, a photo or long lines too
+            wide.oneHanded -> oneHandPlace(wide)
             wide.portrait -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
                 .heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
             side -> {
@@ -211,7 +214,7 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
     val hand = Handedness.hand(LocalContext.current)
     BackHandler(onBack = onClose)
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val place = if (wide.portrait) {
+        val place = if (wide.oneHanded) oneHandPlace(wide) else if (wide.portrait) {
             Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
                 .heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
         } else {
@@ -232,6 +235,14 @@ fun WideWhatsNewSheet(wide: Wide, onClose: () -> Unit) {
     }
 }
 
+
+/**
+ * One-handed mode (#306): a page's sheet beside the island on the hand's side, a panel wide. Upright only as tall as
+ * the page (up to 90 %), as without it; sideways full height, below the gap Nearby's sheet keeps at the top.
+ */
+private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.oneHandPlace(wide: Wide): Modifier =
+    if (wide.portrait) oneHandSheet(wide).heightIn(max = maxHeight * 0.9f).wrapContentHeight(Alignment.Bottom)
+    else oneHandSheet(wide).padding(top = 72.dp).fillMaxHeight()
 
 /** A tablet sheet's rounded top. */
 private val SHEET_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)

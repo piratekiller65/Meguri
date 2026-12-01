@@ -786,6 +786,8 @@
     <string name="look_hand">利き手</string>
     <string name="look_hand_left">左利き</string>
     <string name="look_hand_right">右利き</string>
+    <string name="look_one_handed">片手モード</string>
+    <string name="look_one_handed_sub">すべてのボタンとシートを利き手の側にまとめます</string>
     <string name="wide_sheet_handle">ドラッグハンドル</string>
     <string name="wide_sheet_show">一覧を表示</string>
     <string name="wide_check_pick">カテゴリーを選んでから、都道府県を選んでください</string>

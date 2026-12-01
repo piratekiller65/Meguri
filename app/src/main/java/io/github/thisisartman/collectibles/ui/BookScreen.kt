@@ -88,17 +88,17 @@ private fun WideBook(wide: Wide, vm: MainViewModel, nav: NavHostController, snac
         BookKinds.kinds(rows, { m[it].orEmpty().toSet() }, { customTypes[it]?.createdAt ?: Long.MAX_VALUE }).map { it.key }
     }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
-    val shown = WideLayout.paneDetail(chosen, keys, wide.portrait)
+    val shown = WideLayout.paneDetail(chosen, keys, wide.singlePane)
     // Back: upright, out of the category to My book; sideways both are on screen, so Back leaves My book as before
-    androidx.activity.compose.BackHandler(enabled = WideLayout.paneBackInside(wide.portrait, pageOpen = shown != null, innerPage = false)) { chosen = null }
+    androidx.activity.compose.BackHandler(enabled = WideLayout.paneBackInside(wide.singlePane, pageOpen = shown != null, innerPage = false)) { chosen = null }
     WidePanes(
         // Over the app's one map (#309), which App shows where you collected, its pins open here
         wide, pageOpen = shown != null,
-        list = { BookHome(vm, nav, snackbar, onMarkingChange, inSheet = true, selectedKind = if (wide.portrait) null else shown, onOpenKind = { chosen = it }) },
+        list = { BookHome(vm, nav, snackbar, onMarkingChange, inSheet = true, selectedKind = if (wide.singlePane) null else shown, onOpenKind = { chosen = it }) },
         page = {
             shown?.let { key ->
                 androidx.compose.runtime.key(key) {
-                    KindScreen(vm, key, nav, onBack = if (wide.portrait) ({ chosen = null }) else null, inSheet = true)
+                    KindScreen(vm, key, nav, onBack = if (wide.singlePane) ({ chosen = null }) else null, inSheet = true)
                 }
             }
         },

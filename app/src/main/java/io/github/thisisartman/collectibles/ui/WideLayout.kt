@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -61,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -154,9 +156,74 @@ object WideLayout {
 
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
+    /** A sheet pulled down to its handle; its half and full heights upright, as parts of the window's height. */
+    const val PEEK_DP = 36
+    const val HALF = 0.45f
+    const val FULL_UPRIGHT = 0.9f
 
     /** Where the + card sits above the left island (#302): its height, or a height that clears it until measured. */
     fun plusCardBottomDp(islandDp: Float): Float = if (islandDp > 0f) islandDp else 200f
+}
+
+/** A button on the one-handed island (#306). */
+enum class IslandButton { PLUS, SEARCH, BOOK, LOCATION, NEARBY, SETTINGS }
+
+/**
+ * One-handed mode on a tablet (#306, owner picks 2026-12-01, mockup one-handed-2): the two corner islands become one
+ * tall island in the bottom corner on the hand's side, and the sheet sits beside it at panel width, so the map stays in
+ * view on the open side (and above the sheet upright).
+ */
+object OneHanded {
+    /** The least map left beside the sheet on a narrow window. */
+    const val MIN_MAP_DP = 64
+
+    /**
+     * The island's buttons, top to bottom: + at the top, Settings at the bottom. The same order for either hand: a
+     * left-handed island is the right-handed one moved to the other corner, not turned over.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun islandOrder(hand: Hand): List<IslandButton> = listOf(
+        IslandButton.PLUS, IslandButton.SEARCH, IslandButton.BOOK, IslandButton.LOCATION, IslandButton.NEARBY, IslandButton.SETTINGS,
+    )
+
+    /** The sheet's width: the usual panel, narrower only where the window would leave less than [MIN_MAP_DP] of map. */
+    fun sheetWidthDp(screenWidthDp: Int): Int =
+        minOf(WideLayout.PANEL_W_DP, screenWidthDp - WideLayout.CORNER_W_DP - MIN_MAP_DP).coerceAtLeast(0)
+
+    /** The sheet's left and right edges, in dp from the window's left: right beside the island on the hand's side. */
+    fun sheetSpanDp(hand: Hand, screenWidthDp: Int): Pair<Int, Int> {
+        val w = sheetWidthDp(screenWidthDp)
+        return if (hand == Hand.LEFT) WideLayout.CORNER_W_DP to WideLayout.CORNER_W_DP + w
+        else (screenWidthDp - WideLayout.CORNER_W_DP - w) to (screenWidthDp - WideLayout.CORNER_W_DP)
+    }
+
+    /** Search on the island raises the sheet to at least half (owner, option C): a sheet down to its handle comes up. */
+    fun raiseForSearch(stop: SheetStop): SheetStop = if (stop == SheetStop.STOWED) SheetStop.HALF else stop
+
+    /**
+     * Whether the sheet shows its search bar. Upright the island's Search opens it ([opened]) and it stays while
+     * something is typed; sideways it stays at the top of the sheet, as without one-handed mode.
+     */
+    fun sheetSearchShown(portrait: Boolean, opened: Boolean, query: String): Boolean = !portrait || opened || query.isNotEmpty()
+
+    /**
+     * What the sheet and island cover of the map, for the camera: (from the bottom, from the hand's side), in dp.
+     * Sideways the sheet is full height, so the open side is the map. Upright the free map is an L: the strip above the
+     * sheet or the strip beside it, whichever is bigger, so pins centre in the larger part (above a half sheet, beside a
+     * full one). A sheet down to its handle covers only that.
+     */
+    fun mapCoverDp(portrait: Boolean, stop: SheetStop, screenWidthDp: Int, screenHeightDp: Int): Pair<Float, Float> {
+        val side = (WideLayout.CORNER_W_DP + sheetWidthDp(screenWidthDp)).toFloat()
+        if (!portrait) return 0f to side
+        val sheetH = when (stop) {
+            SheetStop.STOWED -> return WideLayout.PEEK_DP.toFloat() to 0f
+            SheetStop.HALF -> screenHeightDp * WideLayout.HALF
+            SheetStop.FULL -> screenHeightDp * WideLayout.FULL_UPRIGHT
+        }
+        val above = screenWidthDp * (screenHeightDp - sheetH)
+        val beside = (screenWidthDp - side) * screenHeightDp
+        return if (above >= beside) sheetH to 0f else 0f to side
+    }
 }
 
 /**
@@ -209,7 +276,7 @@ enum class CheckBack { PREFECTURES, CATEGORIES, LEAVE }
 val CORNER_W = WideLayout.CORNER_W_DP.dp
 val PANEL_W = WideLayout.PANEL_W_DP.dp
 /** What is left of a sheet pulled down: its handle. */
-val PEEK = 36.dp
+val PEEK = WideLayout.PEEK_DP.dp
 
 /** The sheet's resting heights: pulled down to its handle, half, or full. */
 enum class SheetStop { STOWED, HALF, FULL }
@@ -217,16 +284,26 @@ enum class SheetStop { STOWED, HALF, FULL }
 /** Which hand holds the tablet's controls (Settings › Appearance). */
 enum class Hand { LEFT, RIGHT }
 
-/** A wide window, and whether it is upright. */
+/**
+ * A wide window: whether it is upright, and whether one-handed mode is on (#306) and for which hand.
+ * [singlePane]: My book, Settings, Trip, Trip report and Collection check show one pane at a time, as upright; in
+ * one-handed mode they do sideways too, since the sheet is a panel wide.
+ */
 @Immutable
-data class Wide(val portrait: Boolean)
+data class Wide(val portrait: Boolean, val oneHanded: Boolean = false, val hand: Hand = Hand.RIGHT) {
+    val singlePane: Boolean get() = portrait || oneHanded
+}
 
 /** The wide layout for this window, or null on phones (and narrow windows): the one check every wide path uses. */
 @Composable
 fun rememberWideLayout(): Wide? {
     val c = LocalConfiguration.current
-    return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp) {
-        if (WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(portrait = c.screenHeightDp > c.screenWidthDp) else null
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Read here, outside remember, so a change in Settings shows at once
+    val oneHanded = OneHandedMode.on(ctx)
+    val hand = Handedness.hand(ctx)
+    return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp, oneHanded, hand) {
+        if (WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand) else null
     }
 }
 
@@ -243,6 +320,21 @@ object Handedness {
     fun set(context: Context, hand: Hand) {
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, hand.name).apply()
         state.value = hand
+    }
+}
+
+/** One-handed mode on a tablet (#306), off by default; kept between opens and held in state like [Handedness]. */
+object OneHandedMode {
+    private const val PREFS = "look"
+    private const val KEY = "one_handed"
+    private val state = mutableStateOf<Boolean?>(null)
+
+    fun on(context: Context): Boolean = state.value
+        ?: context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false).also { state.value = it }
+
+    fun set(context: Context, on: Boolean) {
+        context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, on).apply()
+        state.value = on
     }
 }
 
@@ -264,7 +356,34 @@ fun BoxScope.CornerIslands(
     onSettings: () -> Unit,
     onBook: () -> Unit, onBookHold: () -> Unit, bookActions: List<HoldAction>,
     settingsSelected: Boolean = false,
+    /** One-handed mode (#306): one tall island on [Wide.hand]'s side, with Search and My location in it too. */
+    wide: Wide? = null, onSearch: () -> Unit = {}, onLocate: () -> Unit = {},
 ) {
+    if (wide?.oneHanded == true) {
+        val left = wide.hand == Hand.LEFT
+        CornerPad(
+            Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+                .onSizeChanged { (if (left) Islands.leftPx else Islands.rightPx).intValue = it.height },
+        ) {
+            OneHanded.islandOrder(wide.hand).forEach { b ->
+                when (b) {
+                    // + keeps its tap and hold; a little room under it, as in the mockup
+                    IslandButton.PLUS -> Box(Modifier.padding(bottom = 4.dp)) {
+                        IslandPlus(
+                            label = stringResource(R.string.a11y_plus_card), onClick = onPlus,
+                            onHold = onPlusHold, holdLabel = stringResource(R.string.bar_action_scan),
+                        )
+                    }
+                    IslandButton.SEARCH -> IslandItem(false, ImageVector.vectorResource(R.drawable.ic_search), stringResource(R.string.bar_action_search), onSearch, square = true)
+                    IslandButton.BOOK -> IslandItem(bookSelected, Icons.AutoMirrored.Filled.List, stringResource(R.string.nav_book), onBook, onBookHold, bookActions, tour = TourStep.BOOK, square = true)
+                    IslandButton.LOCATION -> IslandItem(false, ImageVector.vectorResource(R.drawable.ic_my_location), stringResource(R.string.nearby_recenter), onLocate, square = true)
+                    IslandButton.NEARBY -> IslandItem(nearbySelected, Icons.Filled.Place, stringResource(R.string.nav_nearby), onNearby, onNearbyHold, nearbyActions, square = true)
+                    IslandButton.SETTINGS -> IslandItem(settingsSelected, Icons.Filled.Settings, stringResource(R.string.bar_action_settings), onSettings, square = true)
+                }
+            }
+        }
+        return
+    }
     CornerPad(Modifier.align(Alignment.BottomStart).onSizeChanged { Islands.leftPx.intValue = it.height }) {
         IslandPlus(
             label = stringResource(R.string.a11y_plus_card), onClick = onPlus,
@@ -295,14 +414,17 @@ private fun CornerPad(modifier: Modifier, content: @Composable () -> Unit) {
 private fun IslandItem(
     selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit,
     onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null,
+    /** One-handed island (#306): the tap's ripple fills the whole button as a rounded square, not only the pill. */
+    square: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
     val ink = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val source = remember { MutableInteractionSource() }
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp)
+        (if (square) Modifier.padding(horizontal = 6.dp) else Modifier).fillMaxWidth().heightIn(min = 64.dp)
             .then(if (tour != null) Modifier.tourTarget(tour) else Modifier)
+            .then(if (square) Modifier.clip(RoundedCornerShape(16.dp)).indication(source, ripple()) else Modifier)
             .combinedClickable(
                 interactionSource = source, indication = null, role = Role.Tab,
                 onClick = onClick,
@@ -316,7 +438,7 @@ private fun IslandItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(pill).indication(source, ripple()),
+            Modifier.size(64.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(pill).then(if (square) Modifier else Modifier.indication(source, ripple())),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, contentDescription = null, tint = ink) }
         Spacer(Modifier.height(4.dp))
@@ -356,15 +478,21 @@ fun WideNearbySheet(
         val density = LocalDensity.current
         val scope = rememberCoroutineScope()
         val peekPx = with(density) { PEEK.toPx() }
-        val halfPx = with(density) { (maxHeight * 0.45f).toPx() }
-        val fullPx = with(density) { (if (wide.portrait) maxHeight * 0.9f else maxHeight - 72.dp).toPx() }
-        fun px(s: SheetStop) = when (s) { SheetStop.STOWED -> peekPx; SheetStop.HALF -> halfPx; SheetStop.FULL -> fullPx }
+        val halfPx = with(density) { (maxHeight * WideLayout.HALF).toPx() }
+        val fullPx = with(density) { (if (wide.portrait) maxHeight * WideLayout.FULL_UPRIGHT else maxHeight - 72.dp).toPx() }
+        // One-handed sideways (#306): always full height beside the island, so nothing to drag
+        val fixedFull = wide.oneHanded && !wide.portrait
+        fun px(s: SheetStop) = if (fixedFull) fullPx else when (s) { SheetStop.STOWED -> peekPx; SheetStop.HALF -> halfPx; SheetStop.FULL -> fullPx }
         val sheetH = remember { Animatable(px(stop)) }
         // A new stop, or a new window size (turned, resized): settle at that stop's height
-        LaunchedEffect(stop, peekPx, halfPx, fullPx) { sheetH.animateTo(px(stop), spring(stiffness = 500f)) }
+        LaunchedEffect(stop, peekPx, halfPx, fullPx, fixedFull) { sheetH.animateTo(px(stop), spring(stiffness = 500f)) }
         var shownPx by remember { mutableIntStateOf(0) }
         val stowed = stop == SheetStop.STOWED && sheetH.value <= peekPx + 1f
-        val place = if (wide.portrait) {
+        val place = if (wide.oneHanded) {
+            // Beside the one island on the hand's side, a panel wide (#306); upright as tall as its stop, as below
+            if (wide.portrait) oneHandSheet(wide).heightIn(max = with(density) { sheetH.value.toDp() }).wrapContentHeight(Alignment.Bottom)
+            else oneHandSheet(wide).height(with(density) { sheetH.value.toDp() })
+        } else if (wide.portrait) {
             Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
                 .heightIn(max = with(density) { sheetH.value.toDp() }).wrapContentHeight(Alignment.Bottom)
         } else {
@@ -378,9 +506,11 @@ fun WideNearbySheet(
         // The app's one sheet (#309): the same surface as My book's and Settings', so a change of tab keeps it
         SheetSurface(place.onSizeChanged { shownPx = it.height }) {
             Column {
+                // A full-height sheet that can't be dragged gets no handle: a grip that does nothing reads as broken
+                if (fixedFull) Spacer(Modifier.fillMaxWidth().height(12.dp))
                 // The handle: drag up or down; let go and it settles at the nearest stop. Upright, a sheet shorter than
                 // its stop drags from where it shows
-                Box(
+                else Box(
                     Modifier.fillMaxWidth().height(PEEK)
                         .pointerInput(canStow, peekPx, halfPx, fullPx) {
                             detectVerticalDragGestures(
@@ -427,6 +557,17 @@ fun BoxScope.WideLocationButton(wide: Wide, hand: Hand, onClick: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.primary,
     ) { Icon(painterResource(R.drawable.ic_my_location), contentDescription = stringResource(R.string.nearby_recenter)) }
+}
+
+/**
+ * One-handed mode (#306): a sheet's place beside the island on the hand's side, a panel wide
+ * ([OneHanded.sheetWidthDp]); the caller adds its height.
+ */
+fun BoxWithConstraintsScope.oneHandSheet(wide: Wide): Modifier {
+    val left = wide.hand == Hand.LEFT
+    return Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+        .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
+        .width(OneHanded.sheetWidthDp(maxWidth.value.toInt()).dp)
 }
 
 /**

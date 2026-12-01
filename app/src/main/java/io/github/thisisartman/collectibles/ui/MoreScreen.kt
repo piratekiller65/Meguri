@@ -9,6 +9,7 @@ import io.github.thisisartman.collectibles.photo.PhotoStore
 import io.github.thisisartman.collectibles.data.Photo
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -622,11 +623,11 @@ fun MoreScreen(
     // Tablets (#151): sideways the list and a page show side by side (Appearance until you pick another), the page's
     // section highlighted in the list; upright the list or a page, in a sheet as tall as its content
     val wide = rememberWideLayout()
-    val shownPage = if (wide == null) section else WideLayout.paneDetail(section, SettingsPages.all, wide.portrait)
-    val highlight = if (wide != null && !wide.portrait) SettingsPages.topOf(shownPage) else null
+    val shownPage = if (wide == null) section else WideLayout.paneDetail(section, SettingsPages.all, wide.singlePane)
+    val highlight = if (wide != null && !wide.singlePane) SettingsPages.topOf(shownPage) else null
     // Back goes up one level; sideways a section is already beside the list, so there Back leaves Settings
     androidx.activity.compose.BackHandler(
-        enabled = if (wide == null) section != null else WideLayout.paneBackInside(wide.portrait, shownPage != null, parentOf(shownPage) != null),
+        enabled = if (wide == null) section != null else WideLayout.paneBackInside(wide.singlePane, shownPage != null, parentOf(shownPage) != null),
     ) { section = parentOf(shownPage) }
     val autoWhere = remember(autoTick) { vm.auto.where }
     val autoOn = autoWhere != null
@@ -821,6 +822,16 @@ fun MoreScreen(
                     val hand = Handedness.hand(context)
                     Choice(listOf(stringResource(R.string.look_hand_left), stringResource(R.string.look_hand_right)), if (hand == Hand.LEFT) 0 else 1) {
                         Handedness.set(context, if (it == 0) Hand.LEFT else Hand.RIGHT)
+                    }
+                    // One-handed mode (#306), off by default: every control and the sheet on the side chosen above
+                    // The tour's last step on a tablet points at it, scrolled into view first
+                    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    LaunchedEffect(Tour.step) { if (Tour.step == TourStep.ONE_HANDED) { kotlinx.coroutines.delay(300); runCatching { bring.bringIntoView() } } }
+                    Column(Modifier.bringIntoViewRequester(bring).tourTarget(TourStep.ONE_HANDED)) {
+                        ToggleRow(
+                            stringResource(R.string.look_one_handed), stringResource(R.string.look_one_handed_sub),
+                            OneHandedMode.on(context),
+                        ) { OneHandedMode.set(context, it) }
                     }
                 }
                 SectionTitle(stringResource(R.string.more_language))
@@ -1097,7 +1108,7 @@ fun MoreScreen(
                 shownPage?.let { p ->
                     // Upright the arrow goes back up to the list; sideways only an inner page has one, to its section
                     val up = parentOf(p)
-                    WideSheetTitle(titles[p].orEmpty(), onBack = if (wide.portrait || up != null) ({ section = up }) else null)
+                    WideSheetTitle(titles[p].orEmpty(), onBack = if (wide.singlePane || up != null) ({ section = up }) else null)
                     androidx.compose.runtime.key(p) {
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { Body(p) }
                     }

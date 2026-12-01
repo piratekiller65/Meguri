@@ -67,14 +67,19 @@ fun BoxScope.LogSheet(
     }
     // Phones: above the bar's + in the middle. Tablets: just above the left island, its left edge on the island's,
     // growing up out of it (the island's measured height includes the gap around it)
-    val islandBottom = with(LocalDensity.current) { WideLayout.plusCardBottomDp(Islands.leftPx.intValue.toDp().value).dp }
-    val grow = TransformOrigin(0f, 1f)
+    // One-handed mode (#306): the one island may be on the right, with + at its top; the card grows up out of it there
+    val onRight = wide?.oneHanded == true && wide.hand == Hand.RIGHT
+    val islandBottom = with(LocalDensity.current) { WideLayout.plusCardBottomDp((if (onRight) Islands.rightPx else Islands.leftPx).intValue.toDp().value).dp }
+    val grow = TransformOrigin(if (onRight) 1f else 0f, 1f)
     AnimatedVisibility(
         open,
         enter = if (wide == null) fadeIn() + slideInVertically { it / 2 } else fadeIn() + scaleIn(initialScale = 0.6f, transformOrigin = grow),
         exit = if (wide == null) fadeOut() + slideOutVertically { it / 2 } else fadeOut() + scaleOut(targetScale = 0.6f, transformOrigin = grow),
-        modifier = if (wide == null) Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-        else Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = islandBottom),
+        modifier = when {
+            wide == null -> Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+            onRight -> Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = islandBottom)
+            else -> Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = islandBottom)
+        },
     ) {
         // The first time the card opens: what Scan and Add do, and that a hold on + scans (#224)
         val tip = listOf(

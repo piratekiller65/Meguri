@@ -260,8 +260,8 @@ fun TripReportScreen(
             when {
                 // Nothing yet: upright the note sits in the sheet; sideways it goes in the middle of the right pane, so half
                 // the sheet is not left blank (layout pass, 2026-12-01)
-                days.isEmpty() -> if (wide.portrait) None()
-                wide.portrait -> { DayChips(); Report(fill = false) }
+                days.isEmpty() -> if (wide.singlePane) None()
+                wide.singlePane -> { DayChips(); Report(fill = false) }
                 else -> LazyColumn(Modifier.weight(1f)) {
                     items(days, key = { it.first }) { (d, n) ->
                         val selected = d == chosen

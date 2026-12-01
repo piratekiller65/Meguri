@@ -141,7 +141,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
     if (wide != null) {
         // Tablets (#151, B): Back one level at a time; sideways the deck is beside its prefectures
         val wideBack: () -> Unit = {
-            when (WideLayout.checkBack(wide.portrait, categoryOpen = categoryKey != null, prefectureOpen = prefecture != null)) {
+            when (WideLayout.checkBack(wide.singlePane, categoryOpen = categoryKey != null, prefectureOpen = prefecture != null)) {
                 CheckBack.PREFECTURES -> prefecture = null
                 CheckBack.CATEGORIES -> { categoryKey = null; prefecture = null }
                 CheckBack.LEAVE -> onBack()
@@ -151,13 +151,13 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
         // Sideways: the categories, then a category's prefectures, on the left; the deck of the chosen prefecture (the
         // first until you pick) on the right. Upright: the same steps as a phone, in a sheet between the islands
         val prefs = category?.rows?.groupBy { it.item.prefecture.orEmpty() }?.toSortedMap()?.map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) }.orEmpty()
-        val shownPref = if (category == null) null else WideLayout.paneDetail(prefecture, prefs.map { it.first }, wide.portrait)
+        val shownPref = if (category == null) null else WideLayout.paneDetail(prefecture, prefs.map { it.first }, wide.singlePane)
         WidePanes(
             wide, pageOpen = false, backdrop = backdrop,
             list = {
-                WideSheetTitle(if (wide.portrait) title else category?.name ?: stringResource(R.string.check_title), onBack = wideBack)
+                WideSheetTitle(if (wide.singlePane) title else category?.name ?: stringResource(R.string.check_title), onBack = wideBack)
                 when {
-                    wide.portrait -> Steps()
+                    wide.singlePane -> Steps()
                     categories.isEmpty() -> Text(stringResource(R.string.check_nothing), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     category == null -> CategoryList()
                     else -> ChoiceList(prefs, selected = shownPref) { prefecture = it }

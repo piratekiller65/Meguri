@@ -146,6 +146,9 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     var searchTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // A hold on Nearby: the sheet opens to full screen (#223)
     var expandTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // One-handed mode's island (#306): Search opens the sheet's search bar; My location goes to you
+    var openSearchTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var locateTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // First open after an update: what changed (#77)
     val appContext = androidx.compose.ui.platform.LocalContext.current
     // Not during the onboarding (#81): a phone with no catalogue yet has nothing "new" to read
@@ -288,6 +291,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val here = route ?: NEARBY
     val search: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); searchTick++ }
     val expand: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); expandTick++ }
+    val openSearch: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); openSearchTick++ }
+    val locate: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); locateTick++ }
     val scan: () -> Unit = { showLog = false; scanTrigger++ }
     val settings: () -> Unit = { showLog = false; nav.openMore() }
     val onNearby: () -> Unit = { if (here == NEARBY && !showLog) search() else { showLog = false; nav.openTab(NEARBY) } }
@@ -347,7 +352,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 // their own view; every other page shows where you collected, which My book's pins open
                 if (wide != null) WideSharedMap(
                     wideMap, entry?.id,
-                    ownView = here == NEARBY || here == WideRoutes.MAP || (here == TRIP && wide.portrait),
+                    ownView = here == NEARBY || here == WideRoutes.MAP || (here == TRIP && wide.singlePane),
                     fallback = collectedView(vm, nav, interactive = here == BOOK),
                 )
                 // The one sheet over it (#309): the pages draw only what is in it, so a change of page changes its
@@ -365,7 +370,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     popEnterTransition = { if (wide != null) Motion.sheetIn else Motion.pagePopEnter },
                     popExitTransition = { if (wide != null) Motion.sheetOut else Motion.pagePopExit },
                 ) {
-                    composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation) }
+                    composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation, openSearch = openSearchTick, locate = locateTick) }
                     // Every page but the maps sits on a solid background: the item page had none, so for a moment
                     // after a tap the Nearby map showed through it (screen recording on the Poco, 2026-11-07)
                     // Tablets (#151): My book and Settings are sheets over a map, so no solid page under them (it hid the
@@ -517,12 +522,16 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     onSettings = guarded(settings),
                     onBook = leaveMore(onBook), onBookHold = leaveMore(onBookHold), bookActions = bookActions.map { HoldAction(it.label, guarded(it.run)) },
                     settingsSelected = here == MORE,
+                    // One-handed mode (#306): one island on the hand's side, with Search and My location
+                    wide = wide, onSearch = leaveMore(openSearch), onLocate = leaveMore(locate),
                 )
             }
         }
         // The first-run tour (#236): offered once after the setup, then step by step over the real screens. Its steps
         // go to the app's own log, which a release build keeps
         LaunchedEffect(Unit) { Tour.logger = { vm.log.i("Tour", it) } }
+        // A tablet's tour ends on the One-handed mode switch (#306); set before the offer counts the steps
+        TourFlow.tablet = wide != null
         if (!whatsNew) TourOffer()
         TourOverlay(onScreen = { s ->
             showLog = false
@@ -530,16 +539,14 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 TourScreen.NEARBY -> nav.popBackStack(NEARBY, inclusive = false)
                 TourScreen.PLACE -> {
                     nav.popBackStack(NEARBY, inclusive = false)
-        // A tablet's tour ends on the One-handed mode switch (#306); set before the offer counts the steps
-        TourFlow.tablet = wide != null
                     Places.group(vm.rows.value).minByOrNull { vm.distanceTo(it.anchor) ?: Double.MAX_VALUE }
                         ?.let { nav.openPlace(it.id, open = it.anchor.item.id) }
                 }
                 TourScreen.BOOK -> nav.openBook()
                 TourScreen.TRIP -> nav.navigate("trip") { popUpTo(NEARBY); launchSingleTop = true }
                 TourScreen.BACKUP -> { Tour.section = "data"; nav.navigate(MORE) { popUpTo(NEARBY); launchSingleTop = true } }
+                TourScreen.LOOK -> { Tour.section = "look"; nav.navigate(MORE) { popUpTo(NEARBY); launchSingleTop = true } }
             }
         })
     } }
 }
-                TourScreen.LOOK -> { Tour.section = "look"; nav.navigate(MORE) { popUpTo(NEARBY); launchSingleTop = true } }

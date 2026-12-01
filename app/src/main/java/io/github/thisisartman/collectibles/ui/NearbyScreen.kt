@@ -117,7 +117,11 @@ import io.github.thisisartman.collectibles.data.Origin
 /** Nearby, layout B (owner's pick, 2026-11-06): the map fills the screen and a sheet of tiles sits over it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = {}, focusSearch: Int = 0, expandSheet: Int = 0, locationBlocked: Boolean = false, onAllowLocation: () -> Unit) {
+fun NearbyScreen(
+    vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = {}, focusSearch: Int = 0, expandSheet: Int = 0, locationBlocked: Boolean = false, onAllowLocation: () -> Unit,
+    /** One-handed mode's island (#306): Search and My location, each tick acting once, as [focusSearch]. */
+    openSearch: Int = 0, locate: Int = 0,
+) {
     val ja = isJapanese()
     val here by vm.here.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -159,6 +163,8 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val searching = query.isNotBlank()
+    // One-handed upright (#306): the sheet's search bar shows once the island's Search opens it, until closed
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     // + → Search (owner, 2026-11-09): focus the bar so the keyboard comes up; the wait lets the sheet close first
     // Each tick acts once: coming back to Nearby later must not bring the keyboard up again
     var searchDone by rememberSaveable { mutableIntStateOf(focusSearch) }
@@ -169,6 +175,21 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             // place open in the sheet for the list, whose search bar it was covering
             if (wide != null && wideStop == SheetStop.STOWED) { wideStop = SheetStop.HALF; return@LaunchedEffect }
             if (wide != null && placeId != null) { leavePlace(); return@LaunchedEffect }
+            // One-handed upright (#306) the bar shows only once opened
+            if (wide != null && wide.oneHanded && wide.portrait) searchOpen = true
+            kotlinx.coroutines.delay(250); runCatching { focusRequester.requestFocus() }
+        }
+    }
+    // One-handed (#306, option C): Search on the island opens the search bar in the sheet in one tap, leaving a place
+    // open in it and raising the sheet to at least half
+    var openSearchDone by rememberSaveable { mutableIntStateOf(openSearch) }
+    androidx.compose.runtime.LaunchedEffect(openSearch) {
+        if (openSearch > openSearchDone) {
+            openSearchDone = openSearch
+            if (placeId != null) leavePlace()
+            wideStop = OneHanded.raiseForSearch(wideStop)
+            // Sideways the bar is always at the top of the sheet, so there is nothing to open
+            if (wide?.portrait == true) searchOpen = true
             kotlinx.coroutines.delay(250); runCatching { focusRequester.requestFocus() }
         }
     }
@@ -279,13 +300,14 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
     // Back clears a search before it leaves the app (S23 run, 2026-11-09: Back with "urasa" in the bar left Meguri)
     // Back leaves the search, empty or not: tapping Nearby again focuses an empty search, which hides the sheet; Back
     // only closed the keyboard, the next Back closed Meguri (owner, 2026-11-29)
-    val clearSearch = { query = ""; listOpen = false; focus.clearFocus() }
+    val clearSearch = { query = ""; listOpen = false; focus.clearFocus(); searchOpen = false }
     androidx.activity.compose.BackHandler(enabled = wide == null && picked == null && (searching || searchFocused)) { clearSearch() }
     // Tablets (#151, #288): one step at a time, in WideLayout.backStep's order: the pin's card, the place in the
     // sheet, the search, then a full sheet down to half
     val wideBack = if (wide == null) null else WideLayout.backStep(
-        pinOpen = picked != null, placeOpen = placeId != null, searching = searching || searchFocused,
-        full = wideStop == SheetStop.FULL, inOnboarding = inOnboarding,
+        pinOpen = picked != null, placeOpen = placeId != null, searching = searching || searchFocused || searchOpen,
+        // One-handed sideways (#306) the sheet is always full height, so there is nothing to lower
+        full = wideStop == SheetStop.FULL && !(wide.oneHanded && !wide.portrait), inOnboarding = inOnboarding,
     )
     androidx.activity.compose.BackHandler(enabled = wideBack != null) {
         when (wideBack) {
@@ -559,7 +581,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             // Tiles per row from − and + (#225): the tile fills its cell, less the gaps and the name's side room
             // On a tablet, the sheet's own width (#151)
             val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-            val sheetWidth = (wide?.let { WideLayout.sheetWidthDp(screenW, it.portrait) } ?: minOf(screenW, 640)).dp
+            val sheetWidth = (wide?.let { if (it.oneHanded) OneHanded.sheetWidthDp(screenW) else WideLayout.sheetWidthDp(screenW, it.portrait) } ?: minOf(screenW, 640)).dp
             val tile = ((sheetWidth - 16.dp - 10.dp * (columns - 1)) / columns - 20.dp).coerceIn(36.dp, 120.dp)
             // Each Group by type section shows the nearest few, about half the screen, so the next title stays in view
             val budgetPx = with(density) { (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.5f).roundToPx() }
@@ -652,6 +674,23 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         }
     }
     var recenter by remember { mutableIntStateOf(0) }
+    // My location on the one-handed island (#306): to you, once per tap; with no position yet, the same as the list's
+    // "Allow location" or "Try again", so the button never does nothing
+    var locateDone by rememberSaveable { mutableIntStateOf(locate) }
+    LaunchedEffect(locate) {
+        if (locate > locateDone) {
+            locateDone = locate
+            if (here.fix != null) recenter++ else onAllowLocation()
+        }
+    }
+    // One-handed (#306): what the sheet and the island cover of the map, from the bottom and from the hand's side
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val oneHandCover = wide?.takeIf { it.oneHanded }?.let { OneHanded.mapCoverDp(it.portrait, wideStop, cfg.screenWidthDp, cfg.screenHeightDp) }
+    val wideSide = when {
+        wide == null -> 0.dp
+        oneHandCover != null -> oneHandCover.second.dp
+        else -> wideMapSideInset(wide, wideStop)
+    }
     var pinAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     // Where the place open in a tablet's sheet is, for the map to move to (null on phones)
     val placeAt = if (wide == null) null else (placeOpenArg ?: placeId)?.let { pid ->
@@ -676,21 +715,27 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             // The sheet always covers the map's lower part, so every fit keeps pins above it (Poco, 2026-11-08)
             bottomInset = inset,
             // Tablets (#151): beside the sheet in landscape, and on the place open in it
-            sideInset = wide?.let { wideMapSideInset(it, wideStop) } ?: 0.dp,
+            sideInset = wideSide,
             sideLeft = wide != null && WideLayout.sheetOnLeft(hand),
             focusOn = placeAt,
+            padMoves = wide?.oneHanded == true,
         )
     }
+    // One-handed upright (#306): the bar only once the island's Search opens it (with a cross that closes it); the
+    // line about your position stays whenever it is needed
+    val oneHandBar = wide != null && wide.oneHanded && wide.portrait
+    val withBar = wide == null || OneHanded.sheetSearchShown(oneHandBar, searchOpen, query)
+    val needsLine = (here.fix == null || !here.live) && !noCatalogue
     val searchBox: @Composable (Modifier) -> Unit = { m ->
         // Search (owner, 2026-11-06: in place of the map button, since dragging the sheet down shows the whole map),
         // and a line about your position only when something needs doing. Not during the onboarding: a tap on it
         // opened the keyboard and the sheet tucked away, hiding the onboarding (emulator, 2026-11-08)
-        if (!inOnboarding) Surface(
+        if (!inOnboarding && (withBar || needsLine)) Surface(
             m,
             shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp,
         ) {
             Column {
-                Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (withBar) Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.material3.TextField(
                         value = query,
@@ -708,8 +753,9 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                             unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                         ),
                     )
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = ""; listOpen = false; focus.clearFocus() }) {
+                    // One-handed upright the cross also closes the bar it opened, typed or not
+                    if (query.isNotEmpty() || oneHandBar) {
+                        IconButton(onClick = { query = ""; listOpen = false; focus.clearFocus(); searchOpen = false }) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.nearby_search_clear))
                         }
                     }
@@ -850,7 +896,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         Box(Modifier.fillMaxSize()) {
             // On the app's one map behind every page (#309), so going to My book or Settings and back keeps it as it was;
             // the same view as the phone's map above
-            val inset = wideMapInset(wide, wideStop, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+            val inset = oneHandCover?.first?.dp ?: wideMapInset(wide, wideStop, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
             if (onWideMap()) ShowOnWideMap(
                 MapSpec(
                     "nearby", pins, here.fix?.let { it.lat to it.lng },
@@ -863,8 +909,9 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     startOnJapan = true, holdOnJapan = noCatalogue,
                     highlight = if (noCatalogue) prefectures.filter { it.ja in onboarding.chosen } else emptyList(),
                     bottomInset = inset,
-                    sideInset = wideMapSideInset(wide, wideStop), sideLeft = WideLayout.sheetOnLeft(hand),
+                    sideInset = wideSide, sideLeft = WideLayout.sheetOnLeft(hand),
                     focusOn = placeAt,
+                    padMoves = wide.oneHanded,
                 ),
             ) else mapView(inset)
             // Not pulled down to its handle while a place shows: that would drop the place's open card
@@ -894,7 +941,8 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     }
                 }
             }
-            if (here.fix != null) WideLocationButton(wide, hand, onClick = { recenter++ })
+            // One-handed (#306): My location is on the island instead
+            if (here.fix != null && !wide.oneHanded) WideLocationButton(wide, hand, onClick = { recenter++ })
             pinCard()
         }
     }
