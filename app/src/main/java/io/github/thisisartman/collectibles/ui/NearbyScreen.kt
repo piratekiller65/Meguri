@@ -1,5 +1,6 @@
 package io.github.thisisartman.collectibles.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.text.withStyle
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.alpha
@@ -689,7 +690,9 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             focusOn = placeAt,
         )
     }
-    val searchBox: @Composable (Modifier) -> Unit = { m ->
+    // [atBottom] (owner, 2026-12-01, tablet upright): the box sits at the bottom of the sheet, in thumb reach, with the
+    // results above it, the best match nearest the bar, so the rest of the sheet is free for them
+    val searchBox: @Composable (Modifier, Boolean) -> Unit = { m, atBottom ->
         // Search (owner, 2026-11-06: in place of the map button, since dragging the sheet down shows the whole map),
         // and a line about your position only when something needs doing. Not during the onboarding: a tap on it
         // opened the keyboard and the sheet tucked away, hiding the onboarding (emulator, 2026-11-08)
@@ -698,6 +701,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
             shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp,
         ) {
             Column {
+                val fieldRow: @Composable ColumnScope.() -> Unit = {
                 Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     androidx.compose.material3.TextField(
@@ -723,12 +727,14 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     }
                     // Only search here (owner, 2026-11-08); the menu lives on My book
                 }
+                }
                 // While typing, the keyboard hides the sheet, so results drop down under the search bar,
                 // with chips for All and each type found (owner, 2026-11-07)
                 // The list stays open after the keyboard closes (#67, B); a tap on the map, a result, the cross or
                 // Show on map closes it
+                val resultsPart: @Composable ColumnScope.() -> Unit = {
                 if (searching && (searchFocused || listOpen)) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (!atBottom) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     if (matchKinds.size > 1) CategoryPill(
                         selected = searchKind, types = matchKinds,
                         label = { stringResource(it.pluralLabel()) },
@@ -738,7 +744,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     if (shown.isEmpty() && loadedRows != null) {
                         Text(stringResource(R.string.nearby_empty_kind), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = if (atBottom) 480.dp else 320.dp), reverseLayout = atBottom) {
                         // Each row: type icon, the name with the typed part in bold, the Japanese name and prefecture,
                         // the state; distance with an arrow on the right (map-app study, 2026-11-07)
                         items(shown.take(8), key = { "s-" + it.item.id }) { r ->
@@ -791,7 +797,10 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                             Text(stringResource(R.string.search_show_on_map))
                         }
                     }
+                    if (atBottom) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
+                }
+                val locationPart: @Composable ColumnScope.() -> Unit = {
                 val fix = here.fix
                 // Not during the onboarding: it asks for location itself, after saying why (#81)
                 if ((fix == null || !here.live) && !noCatalogue) {
@@ -816,6 +825,8 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                         }
                     }
                 }
+                }
+                if (atBottom) { locationPart(); resultsPart(); fieldRow() } else { fieldRow(); resultsPart(); locationPart() }
             }
         }
     }
@@ -849,7 +860,7 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     contentColor = MaterialTheme.colorScheme.primary,
                 ) { Icon(painterResource(R.drawable.ic_my_location), contentDescription = stringResource(R.string.nearby_recenter)) }
             }
-            searchBox(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth())
+            searchBox(Modifier.statusBarsPadding().padding(12.dp).fillMaxWidth(), false)
             pinCard()
         }
     } else {
@@ -882,8 +893,14 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                 // hidden and silent meanwhile. A place fills the sheet, upright too
                 Box(if (shownPlace != null) Modifier.fillMaxSize() else Modifier) {
                     Column(if (shownPlace != null) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) {
-                        searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth())
-                        sheetBody()
+                        if (wide.portrait) {
+                            // Upright: search at the bottom, in thumb reach (owner, 2026-12-01)
+                            Box(Modifier.weight(1f, fill = false)) { sheetBody() }
+                            searchBox(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(), true)
+                        } else {
+                            searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth(), false)
+                            sheetBody()
+                        }
                     }
                     // The place page itself, its back arrow and the place's name in place of its top bar; an opaque
                     // surface, so taps never reach the list under it
