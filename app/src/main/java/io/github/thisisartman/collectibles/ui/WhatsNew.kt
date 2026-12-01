@@ -38,6 +38,36 @@ object WhatsNew {
     /** Notes for this version; empty means nothing to show. */
     val current: List<Section> = listOf(
         Section(
+            "New in 0.8.0", "0.8.0の新機能",
+            listOf(
+                "Nearby: pull the list down to its handle and the map has the whole screen. Tap Nearby or the handle to bring it back" to "近く：リストを下に引くとハンドルだけ残り、地図が画面いっぱいに。「近く」かハンドルをタップで戻ります",
+                "Photo editor: in Free, drag each corner on its own with a magnifier; Save straightens the shape" to "写真の編集：「フリー」で角を1つずつ動かせます（拡大表示つき）。保存するとまっすぐに整えます",
+                "Photo editor: a Filter switch on every photo. The paper goes white and the colours stay" to "写真の編集：すべての写真に「フィルター」。紙は白く、色はそのまま残ります",
+                "A place's picture comes from the first thing you collected there" to "場所の画像は、そこで最初に集めたものの写真になります",
+                "Add the English name (or Japanese) under a name in only one language" to "名前が一方の言語だけのときは「英語名を追加」（または日本語名）を表示",
+                "My book: Collected or All, Rapid check under Your categories, and a Timeline through your days" to "コレクション：「取得済み」と「すべて」、カテゴリーの下に「クイックチェック」、日ごとのタイムライン",
+                "Photo files: a stamp or goshuin for your Place goes to the stamp or goshuin there, or becomes your own" to "写真ファイル：自分の場所のスタンプや御朱印は、そこにあるスタンプや御朱印へ。なければ自分のものとして追加できます",
+                "What's new: a chip for each recent version, and a Changelog page with every version" to "新機能：最近のバージョンごとのチップと、すべてのバージョンを見られる「変更履歴」ページ",
+                "Tile size: + makes tiles bigger, - smaller (1 to 4)" to "タイルの大きさ：＋で大きく、−で小さく（1〜4）",
+                "Settings: clearer names, Restore backup in one row with three choices, and a Shortcuts page" to "設定：わかりやすい名前に。「バックアップを復元」は1行で3つから選べます。「ショートカット」のページも追加",
+            ),
+        ),
+        Section(
+            "Fixed in 0.8.0", "0.8.0の修正",
+            listOf(
+                "A find collected while a restore runs is no longer lost" to "復元中に集めた記録が消えなくなりました",
+                "Add from a backup no longer adds a second copy of something you renamed" to "名前を変えたものが、バックアップからの追加で二重にならなくなりました",
+                "Backups keep the last good copy and say when space is short" to "バックアップは正常な最後のコピーを残し、空き容量が足りないときはそう表示します",
+                "Trip keeps going when Android stops Meguri, and Stop clears its notification" to "Androidに止められてもトリップは続き、「停止」で通知も消えます",
+                "The map picks the downloaded or online map once it knows where you are" to "現在地がわかると、ダウンロード済みの地図とオンラインの地図を選び直します",
+                "One picture no longer shows twice on a place page" to "場所のページで同じ写真が二度表示されなくなりました",
+            ),
+        ),
+    )
+
+    /** 0.7.4's notes as it shipped, for the version chips and Changelog. */
+    private val v074: List<Section> = listOf(
+        Section(
             "Fixed in 0.7.4", "0.7.4の修正",
             listOf(
                 "An extra tap on My book while it's open no longer crashes Meguri" to "「コレクション」を開いているときにもう一度タップしても、アプリが落ちなくなりました",
@@ -66,6 +96,7 @@ object WhatsNew {
      */
     val releases: List<Release> = listOf(
         Release(BuildConfig.VERSION_NAME.substringBefore('-'), current),
+        Release("0.7.4", v074),
         Release(
             "0.7.3",
             listOf(
