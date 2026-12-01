@@ -116,8 +116,11 @@ fun kindLabel(type: ItemType, kind: String): Int = when (kind) {
     else -> R.string.photo_kind_other
 }
 
-private fun sameKind(a: String, b: String, type: ItemType): Boolean =
-    a == b || (a == PhotoKind.PROOF && b == (if (type == ItemType.MANHOLE_CARD) PhotoKind.STAMP else PhotoKind.EKITAG))
+// A goshuin's photo filed as "goshuin" (shares, older files) fills the goshuin's own square, kind stamp: without this the
+// page showed an empty Goshuin square beside a filled one (phone pass F3, 2026-12-01)
+internal fun sameKind(a: String, b: String, type: ItemType): Boolean =
+    a == b || (a == PhotoKind.PROOF && b == (if (type == ItemType.MANHOLE_CARD) PhotoKind.STAMP else PhotoKind.EKITAG)) ||
+        (type == ItemType.GOSHUIN && a == PhotoKind.GOSHUIN && b == PhotoKind.STAMP)
 
 // Three to a row on a phone (3 x 96 + 2 x 10 + 2 x 16 = 340 dp, inside a 360 dp screen)
 /** The photo square's side: fitted to the screen so a row of up to four squares fits on one line (owner, 2026-11-08). */

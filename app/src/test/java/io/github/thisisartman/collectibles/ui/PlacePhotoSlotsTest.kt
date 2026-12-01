@@ -20,6 +20,16 @@ class PlacePhotoSlotsTest {
         assertEquals(listOf(PhotoKind.STAMP, PhotoKind.PLACE), photoKinds(ItemType.MUSEUM_STAMP))
     }
 
+    @Test fun aGoshuinPhotoFiledAsGoshuinFillsTheGoshuinSquare() {
+        // Phone pass F3 (2026-12-01): 度津神社 showed an empty Goshuin square beside its filled goshuin photo
+        val photos = listOf(photo("g", PhotoKind.GOSHUIN, 1))
+        val (slots, extra) = photoSlots(ItemType.GOSHUIN, photos, photoKinds(ItemType.GOSHUIN))
+        assertEquals(listOf(PhotoKind.STAMP to "g", PhotoKind.PLACE to null), slots.map { it.first to it.second?.id })
+        assertEquals(emptyList<String>(), extra.map { it.id })
+        // Only on a goshuin: a Place keeps its old goshuin photo among the rest
+        assertEquals(listOf("g"), photoSlots(ItemType.PLACE, photos, photoKinds(ItemType.PLACE)).second.map { it.id })
+    }
+
     @Test fun oldStampAndGoshuinPhotosOnAPlaceStillShowAfterItsSquare() {
         val photos = listOf(
             photo("goshuin", PhotoKind.GOSHUIN, 1), photo("stamp", PhotoKind.STAMP, 2),
