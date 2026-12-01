@@ -895,7 +895,9 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
                     Column(if (shownPlace != null) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier) {
                         if (wide.portrait) {
                             // Upright: search at the bottom, in thumb reach (owner, 2026-12-01)
-                            Box(Modifier.weight(1f, fill = false)) { sheetBody() }
+                            // While results show, the sheet is only as tall as they need (at most the 8 the list shows,
+                            // and full height): the tiles step aside (owner, 2026-12-01)
+                            if (!(searching && (searchFocused || listOpen))) Box(Modifier.weight(1f, fill = false)) { sheetBody() }
                             searchBox(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(), true)
                         } else {
                             searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth(), false)
