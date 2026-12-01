@@ -105,7 +105,8 @@ private fun Page(content: @Composable () -> Unit) {
 private fun Sheet(vm: MainViewModel, nav: NavHostController, route: String, content: @Composable () -> Unit) {
     val wide = rememberWideLayout()
     if (wide == null) Page(content)
-    else WidePageSheet(wide, side = WideRoutes.sheetOf(route) != RouteSheet.WIDE, backdrop = { WideBackdropMap(vm, nav, interactive = false) }) { content() }
+    // Over the app's one map (#309), not a map of its own
+    else WidePageSheet(wide, side = WideRoutes.sheetOf(route) != RouteSheet.WIDE) { content() }
 }
 
 /** On a tablet (#151), a page keeps the phone's readable width, centred; on a phone it is the page as it was. */
@@ -297,8 +298,13 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val bookActions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings))
 
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
+    // Tablets (#309): one map behind every page, which each page tells what to show; none on phones
+    val wideMap = remember { WideMapBoard() }
     // The hold-and-drag fan of Collect buttons draws over every page, the bottom bar too (#227)
-    CompositionLocalProvider(LocalPhoto provides photo, LocalCustomTypes provides customTypes.associateBy { it.id }) { QuickFanHost {
+    CompositionLocalProvider(
+        LocalPhoto provides photo, LocalCustomTypes provides customTypes.associateBy { it.id },
+        LocalWideMap provides (if (wide != null) wideMap else null),
+    ) { QuickFanHost {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
@@ -333,6 +339,14 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
         ) { padding ->
             // Landscape and wide screens: content keeps a readable width, centred (overnight review round 10)
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+                // Tablets (#309, owner 2026-12-01: "the map rebuilds every time I move to My book, Settings or Nearby"):
+                // one map for the whole app, made once, behind every page. Nearby, a full map and Trip upright set
+                // their own view; every other page shows where you collected, which My book's pins open
+                if (wide != null) WideSharedMap(
+                    wideMap, entry?.id,
+                    ownView = here == NEARBY || here == WideRoutes.MAP || (here == TRIP && wide.portrait),
+                    fallback = collectedView(vm, nav, interactive = here == BOOK),
+                )
                 // No crossfade between pages: the map draws on its own surface and stayed on screen for the fade
                 // before the next page's background appeared (owner, 2026-11-07). Pages slide in opaque instead, so a
                 // change of page is seen, not jumped to (owner, 2026-11-10)
@@ -359,7 +373,6 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                             MoreScreen(
                                 snackbar, onLogs = { nav.navigate("logs") }, onBack = { nav.popBackStack() },
                                 onReview = { uris -> if (uris.isNotEmpty()) { vm.openShare(uris, readText = true); nav.navigate("share") } },
-                                backdrop = { WideBackdropMap(vm, nav, interactive = false) },
                             )
                         }
                         if (wide != null) more() else Page(more)
@@ -430,7 +443,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     }
                     // Tablets (#151): Collection check, Trip and Trip report are sheets over a map, so no solid page under them
                     composable(CHECK) {
-                        if (wide != null) CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }, backdrop = { WideBackdropMap(vm, nav, interactive = false) })
+                        if (wide != null) CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() })
                         else Page { CollectionCheckScreen(vm, snackbar, onBack = { nav.popBackStack() }) }
                     }
                     composable(TRIP) {
@@ -440,7 +453,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     // A Timeline day header opens its own day (finding 34); from Trip, the newest day
                     composable(TRIP_REPORT, listOf(navArgument("day") { type = NavType.LongType; defaultValue = -1L })) {
                         val day = it.arguments?.getLong("day")?.takeIf { d -> d >= 0 }
-                        if (wide != null) TripReportScreen(vm, day, onBack = { nav.popBackStack() }, backdrop = { WideBackdropMap(vm, nav, interactive = false) })
+                        if (wide != null) TripReportScreen(vm, day, onBack = { nav.popBackStack() })
                         else Page { TripReportScreen(vm, day, onBack = { nav.popBackStack() }) }
                     }
                     composable(WideRoutes.TIMELINE) { Sheet(vm, nav, WideRoutes.TIMELINE) { TimelineScreen(vm, nav, onBack = { nav.popBackStack() }) } }

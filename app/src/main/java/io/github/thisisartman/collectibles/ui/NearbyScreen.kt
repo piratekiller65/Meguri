@@ -848,7 +848,25 @@ fun NearbyScreen(vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = 
         // Tablets (#151): the map fills the window; the list is a sheet beside the corner islands (landscape, on the
         // hand's side) or between them (upright), with search at its top as in the mockup
         Box(Modifier.fillMaxSize()) {
-            mapView(wideMapInset(wide, wideStop, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp))
+            // On the app's one map behind every page (#309), so going to My book or Settings and back keeps it as it was;
+            // the same view as the phone's map above
+            val inset = wideMapInset(wide, wideStop, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp)
+            if (onWideMap()) ShowOnWideMap(
+                MapSpec(
+                    "nearby", pins, here.fix?.let { it.lat to it.lng },
+                    onPinTap = { tick(); picked = it }, onMapTap = {
+                        picked = null; focus.clearFocus(); listOpen = false
+                        if (onboarding.step == OnboardingStep.FINISHED) { onboarding.step = OnboardingStep.START; onboarding.already = false }
+                    },
+                    anchor = pickedRow?.item?.lat?.let { lat -> pickedRow.item.lng?.let { lat to it } }, onAnchorScreen = { pinAt = it },
+                    recenter = recenter, fitTick = fitTick,
+                    startOnJapan = true, holdOnJapan = noCatalogue,
+                    highlight = if (noCatalogue) prefectures.filter { it.ja in onboarding.chosen } else emptyList(),
+                    bottomInset = inset,
+                    sideInset = wideMapSideInset(wide, wideStop), sideLeft = WideLayout.sheetOnLeft(hand),
+                    focusOn = placeAt,
+                ),
+            ) else mapView(inset)
             // Not pulled down to its handle while a place shows: that would drop the place's open card
             WideNearbySheet(wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding && placeId == null) {
                 val shownPlace = placeId

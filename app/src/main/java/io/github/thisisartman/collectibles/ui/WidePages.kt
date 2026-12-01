@@ -72,7 +72,7 @@ private fun SheetGrip() {
 @Composable
 fun WidePanes(
     wide: Wide, pageOpen: Boolean,
-    backdrop: @Composable () -> Unit,
+    backdrop: @Composable () -> Unit = {},
     list: @Composable ColumnScope.() -> Unit,
     page: @Composable ColumnScope.() -> Unit,
     /** The sheet's height as drawn, in px (Trip frames its route above an upright sheet). */
@@ -106,17 +106,14 @@ fun WidePanes(
 }
 
 /**
- * The map behind My book's and Settings' sheets on a tablet: where you collected (#151, My book upright = layout A).
- * A tap on a pin opens its place when [interactive].
+ * The view behind My book's, Settings' and every other page's sheet on a tablet's one map (#151, #309): where you
+ * collected (My book upright = layout A). A tap on a pin opens its place when [interactive] (My book).
  */
 @Composable
-fun WideBackdropMap(vm: MainViewModel, nav: NavHostController, interactive: Boolean) {
+fun collectedView(vm: MainViewModel, nav: NavHostController, interactive: Boolean): MapSpec {
     val rows by vm.rows.collectAsStateWithLifecycle()
     val pins = remember(rows) { rows.filter { it.collected }.mapNotNull { it.toPin() } }
-    MeguriMap(
-        pins, null, Modifier.fillMaxSize(), interactive = interactive,
-        onPinTap = { if (interactive) nav.openItem(it) }, memoryKey = null, fitAllPins = true,
-    )
+    return MapSpec("collected", pins, interactive = interactive, onPinTap = { if (interactive) nav.openItem(it) }, fitAllPins = true)
 }
 
 /**
@@ -125,7 +122,7 @@ fun WideBackdropMap(vm: MainViewModel, nav: NavHostController, interactive: Bool
  * phone's, so the map stays beside it); otherwise between the islands nearly to the top (a photo, long lines).
  */
 @Composable
-fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun WidePageSheet(wide: Wide, side: Boolean, backdrop: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     val hand = Handedness.hand(LocalContext.current)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         backdrop()

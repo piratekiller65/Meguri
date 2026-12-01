@@ -267,12 +267,16 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         // upright the plan in a sheet as tall as it needs, the route on the map behind it, framed above the sheet
         var sheetPx by remember { mutableIntStateOf(0) }
         val density = androidx.compose.ui.platform.LocalDensity.current
+        // Upright the route goes on the app's one map behind the sheet (#309); sideways that map shows where you
+        // collected, and the route is in the sheet's right pane
+        if (wide.portrait) {
+            val inset = with(density) { sheetPx.toDp() }
+            if (onWideMap()) ShowOnWideMap(
+                MapSpec("trip", routePins, here.fix?.let { it.lat to it.lng }, onPinTap = { nav.openItem(it) }, route = routePts, bottomInset = inset),
+            ) else RouteMap(Modifier.fillMaxSize(), inCard = false, bottomInset = inset)
+        }
         WidePanes(
             wide, pageOpen = false,
-            backdrop = {
-                if (wide.portrait) RouteMap(Modifier.fillMaxSize(), inCard = false, bottomInset = with(density) { sheetPx.toDp() })
-                else WideBackdropMap(vm, nav, interactive = false)
-            },
             list = { Plan(showMap = false, fillList = !wide.portrait) },
             // In the sheet, so drawn as an ordinary view (as the category map beside My book)
             page = { RouteMap(Modifier.fillMaxSize(), inCard = true, bottomInset = 0.dp) },

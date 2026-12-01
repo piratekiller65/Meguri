@@ -92,8 +92,8 @@ private fun WideBook(wide: Wide, vm: MainViewModel, nav: NavHostController, snac
     // Back: upright, out of the category to My book; sideways both are on screen, so Back leaves My book as before
     androidx.activity.compose.BackHandler(enabled = WideLayout.paneBackInside(wide.portrait, pageOpen = shown != null, innerPage = false)) { chosen = null }
     WidePanes(
+        // Over the app's one map (#309), which App shows where you collected, its pins open here
         wide, pageOpen = shown != null,
-        backdrop = { WideBackdropMap(vm, nav, interactive = true) },
         list = { BookHome(vm, nav, snackbar, onMarkingChange, inSheet = true, selectedKind = if (wide.portrait) null else shown, onOpenKind = { chosen = it }) },
         page = {
             shown?.let { key ->

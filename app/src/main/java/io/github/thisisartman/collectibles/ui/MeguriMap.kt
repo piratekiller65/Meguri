@@ -91,6 +91,9 @@ fun MeguriMap(
     sideLeft: Boolean = false,
     // A place opened in the tablet's sheet (#151): the camera moves to it, in the middle of the map left uncovered
     focusOn: Pair<Double, Double>? = null,
+    // A tablet's one map for every page (#309): the page it shows now. A change keeps the last page's camera and puts
+    // back this one's, or frames its pins the first time. Null on phones, where each page has a map of its own
+    viewKey: String? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -128,6 +131,7 @@ fun MeguriMap(
     val roads = if (dark) androidx.compose.ui.graphics.lerp(land, ink, 0.18f).toArgb() to androidx.compose.ui.graphics.lerp(land, ink, 0.32f).toArgb() else null
     val tapPin by rememberUpdatedState(onPinTap)
     val tapMap by rememberUpdatedState(onMapTap)
+    val interactiveNow by rememberUpdatedState(interactive)
     val anchorNow by rememberUpdatedState(anchor)
     val reportAnchor by rememberUpdatedState(onAnchorScreen)
     fun emitAnchor(m: MapLibreMap) {
@@ -295,7 +299,7 @@ fun MeguriMap(
                         val zoom = runCatching { m.style?.getSourceAs<GeoJsonSource>(SRC)?.getClusterExpansionZoom(hit) }.getOrNull()
                             ?: (m.cameraPosition.zoom + 2).toInt()
                         // An even glide in, a little slower, so the group opening reads as one movement
-                        if (interactive) m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(g.latitude(), g.longitude()), zoom.toDouble()), 650)
+                        if (interactiveNow) m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(g.latitude(), g.longitude()), zoom.toDouble()), 650)
                         else tapMap()
                     }
                     else -> tapPin(hit.getStringProperty("id"))
@@ -305,6 +309,10 @@ fun MeguriMap(
         }
     }
     LaunchedEffect(map, anchor) { map?.let { emitAnchor(it) } }
+    // Gestures follow [interactive] as it changes: a tablet's one map stays still behind Settings and moves behind My book
+    LaunchedEffect(map, interactive) {
+        map?.uiSettings?.apply { isScrollGesturesEnabled = interactive; isZoomGesturesEnabled = interactive }
+    }
     val cardsHave by io.github.thisisartman.collectibles.photo.CardPictures.have.collectAsState()
     val looks = remember(pins, customTypes, cardsHave, types, markerPx) {
         pins.map { p ->
@@ -417,14 +425,44 @@ fun MeguriMap(
     // When the onboarding lets go of the map, place it afresh: what it remembered then was the onboarding's view of
     // Japan or the world, and Nearby stayed on it after the first region loaded (#136, seen on a fresh 0.7.0 install)
     var wasHeld by remember { mutableStateOf(holdOnJapan) }
-    LaunchedEffect(holdOnJapan) {
-        if (holdOnJapan) { wasHeld = true; return@LaunchedEffect }
-        if (!wasHeld) return@LaunchedEffect
+    // On a tablet's one map, only the page that held it (Nearby) lets go of it; another page simply never holds it
+    var heldIn by remember { mutableStateOf(viewKey) }
+    LaunchedEffect(holdOnJapan, viewKey) {
+        if (holdOnJapan) { wasHeld = true; heldIn = viewKey; return@LaunchedEffect }
+        if (!wasHeld || heldIn != viewKey) return@LaunchedEffect
         wasHeld = false
         memoryKey?.let { CameraMemory.saved.remove(it); CameraMemory.placedAt.remove(it) }
         placed = false; placedAt = null; framedWithoutPins = false; userMoved = false
     }
 
+    // A tablet's one map going to another page (#309): the last page's camera is kept, this page's comes back as it
+    // was; the first time, its line or its pins are framed clear of its sheet. Never on a phone (no [viewKey])
+    val viewCams = remember { HashMap<String, CameraPosition>() }
+    var shownView by remember { mutableStateOf(viewKey) }
+    LaunchedEffect(map, viewKey) {
+        val m = map ?: return@LaunchedEffect
+        val was = shownView
+        if (was == viewKey) return@LaunchedEffect
+        shownView = viewKey
+        if (was != null) viewCams[was] = m.cameraPosition
+        val key = viewKey ?: return@LaunchedEffect
+        // The line as it is now counts as framed, so a camera put back is not fitted to it again
+        fittedRoute = route
+        val saved = viewCams[key]
+        if (saved != null) { m.cameraPosition = saved; placed = true; return@LaunchedEffect }
+        val d = context.resources.displayMetrics.density
+        val focus = framing(pins, here, fitAllPins)
+        when {
+            route.size >= 2 -> m.moveCamera(routeFit(route))
+            focus.size >= 2 -> m.moveCamera(CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(focus).build(),
+                leftPx + (40 * d).toInt(), (80 * d).toInt(), rightPx + (40 * d).toInt(), fitInsetPx + (40 * d).toInt()))
+            focus.size == 1 -> m.moveCamera(to(focus.first(), 13.0))
+            // Nothing to frame yet: placed as usual once there is
+            else -> { placed = false; fittedRoute = emptyList(); return@LaunchedEffect }
+        }
+        placed = true
+        placedAt = here
+    }
     LaunchedEffect(style, hasHere, holdOnJapan, hasPins) {
         if (!startOnJapan || holdOnJapan || style == null || !hasHere) return@LaunchedEffect
         if (placed && !(framedWithoutPins && hasPins && !userMoved)) return@LaunchedEffect
