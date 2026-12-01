@@ -255,7 +255,7 @@ On a tablet Nearby's list is a sheet beside the corner islands, not under them (
 - The sheet keeps its height when you turn the tablet.
 - Opening a place (a tile, a search result or a pin's card) shows its page inside the sheet (at full height when the tablet is sideways, halfway when it is upright, so the map keeps the top half): a "Back" (icon) arrow and the kind at the top, then the place page as on a phone (section 2.10). The map pans to the place, quickly but visibly, and puts it in the part of the map the sheet leaves uncovered. "Back" returns to the list at the same scroll position; tapping "Nearby" does the same. Other ways in (notifications, My book, Trip) still open the full-screen page for now.
 
-**One-handed mode** (Settings › Appearance, tablets only, off by default; `ui/WideLayout.kt`, `OneHanded`). Everything moves to the side "Handedness" picks:
+**One-handed mode** (Settings › Appearance, tablets only, off by default; `ui/WideLayout.kt`, `OneHanded`). Everything moves to the side "Interface alignment" picks:
 - The two corner islands become one tall island in that bottom corner. Top to bottom: +, "Search", "My book", "My location", "Nearby", "Settings". Each works as before (holds included); + opens its card just above the island. A tap lights the whole button as a rounded square. The separate "My location" button is gone; the island's "My location" goes to you, or asks for location when there is no position yet.
 - The sheet sits right beside the island, 420 dp wide, never under it. Landscape: full height, no handle. Portrait: it opens at half height, drags up to full or down to its handle, and leaves the map in view above it and on the open side.
 - "Search" on the island opens the search bar in the sheet and focuses it, raising a stowed sheet to half and closing a place open in it. In portrait the bar shows only after "Search" (or while something is typed), with a cross that closes it; Back closes it too. In landscape the bar stays at the top of the sheet.
@@ -846,7 +846,7 @@ Tap a row to open its page.
   - Android 10 to 12: opens the phone's language settings, with the note "On this Android version the language is set in your phone's settings. Tapping opens them."
 
 - "Handedness" (tablets only): "Left-handed", "Right-handed" (default). Puts Nearby's sheet on that side; My location moves to the other side in landscape, and above your hand's island in portrait (`ui/WideLayout.kt`).
-- "One-handed mode" (tablets only, under "Handedness"): a switch, off by default, with the line "Puts every control and the sheet on your hand's side". The side is the one "Handedness" picks; see section 2.3, Tablets (`ui/WideLayout.kt`, `OneHanded`).
+- "One-handed mode" (tablets only, under "Interface alignment"): a switch, off by default, with the line "Puts every control and the sheet on your hand's side". The side is the one "Interface alignment" picks; see section 2.3, Tablets (`ui/WideLayout.kt`, `OneHanded`).
 
 Each choice is one tap and is saved at once (section 5.1).
 

@@ -29,5 +29,5 @@
     <string name="tour_backup">「今すぐバックアップ」でコピーを保存します。「バックアップから追加」で別のスマホのコレクションを取り込みます。</string>
     <!-- タブレットのみ（#306） -->
     <string name="tour_one_handed_title">片手モード</string>
-    <string name="tour_one_handed">オンにすると、すべてのボタンとシートが利き手の側の角にまとまります。どちら側かは「利き手」で選びます。</string>
+    <string name="tour_one_handed">オンにすると、すべてのボタンとシートが片側の角にまとまります。どちら側かは「画面の配置」で選びます。</string>
 </resources>
