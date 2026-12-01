@@ -820,6 +820,7 @@ fun MoreScreen(
                 // Tablets only (#151): the hand that holds the controls; Nearby's list and My location follow it
                 if (rememberWideLayout() != null) {
                     SectionTitle(stringResource(R.string.look_hand))
+                    Note(stringResource(R.string.look_hand_sub))
                     val hand = Handedness.hand(context)
                     // As pictures (owner, 2026-12-01): the panel's side with both islands, or the one island when
                     // one-handed mode is on

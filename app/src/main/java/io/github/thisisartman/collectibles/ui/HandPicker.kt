@@ -54,11 +54,13 @@ fun HandPicker(hand: Hand, oneHanded: Boolean, leftLabel: String, rightLabel: St
                 Column(Modifier.padding(10.dp)) {
                     val map = MaterialTheme.colorScheme.surfaceVariant
                     val roads = MaterialTheme.colorScheme.outlineVariant
-                    val panel = MaterialTheme.colorScheme.surfaceContainerHighest
-                    val island = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    // The sheet is what the setting moves, so it carries the highlight; the islands stay neutral
+                    val panel = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+                    val rows = if (picked) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.45f) else roads
+                    val island = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     val frame = MaterialTheme.colorScheme.outline
                     Canvas(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
-                        drawTablet(h == Hand.LEFT, oneHanded, map, roads, panel, island, frame)
+                        drawTablet(h == Hand.LEFT, oneHanded, map, roads, panel, rows, island, frame)
                     }
                     Spacer(Modifier.size(8.dp))
                     Row(Modifier.heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -75,7 +77,7 @@ fun HandPicker(hand: Hand, oneHanded: Boolean, leftLabel: String, rightLabel: St
 }
 
 /** A sideways tablet: its frame, the map with a few roads, the panel on [left] or right, and the islands. */
-private fun DrawScope.drawTablet(left: Boolean, oneHanded: Boolean, map: Color, roads: Color, panel: Color, island: Color, frame: Color) {
+private fun DrawScope.drawTablet(left: Boolean, oneHanded: Boolean, map: Color, roads: Color, panel: Color, rows: Color, island: Color, frame: Color) {
     val w = size.width; val h = size.height
     val r = CornerRadius(w * 0.05f)
     drawRoundRect(map, size = size, cornerRadius = r)
@@ -94,7 +96,7 @@ private fun DrawScope.drawTablet(left: Boolean, oneHanded: Boolean, map: Color, 
     // Rows on the panel
     for (i in 0 until 4) {
         val y = panelTop + h * 0.1f + i * h * 0.16f
-        drawRoundRect(roads, Offset(panelX + panelW * 0.1f, y), Size(panelW * 0.8f, h * 0.07f), CornerRadius(h * 0.02f))
+        drawRoundRect(rows, Offset(panelX + panelW * 0.1f, y), Size(panelW * 0.8f, h * 0.07f), CornerRadius(h * 0.02f))
     }
     val ir = CornerRadius(islandW * 0.45f)
     if (oneHanded) {
