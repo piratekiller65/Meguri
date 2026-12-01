@@ -191,7 +191,7 @@ object WideLayout {
      * The large-screen layout (corner islands, sheets, one-handed mode). Off in 0.8.0, which finishes the phone app:
      * tablets and foldables get the phone layout. On again in 0.8.1, the large-screen release (owner, 2026-12-01).
      */
-    const val LARGE_SCREENS = false
+    const val LARGE_SCREENS = true
 
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
