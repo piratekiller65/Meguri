@@ -982,7 +982,11 @@ fun NearbyScreen(
             ) { BottomSheetDefaults.DragHandle() }
         },
         sheetContainerColor = MaterialTheme.colorScheme.surface,
-        sheetContent = { sheetBody() },
+        // Stowed to its handle (#287), the list fades out: the top of its chips peeked out under the handle (phone pass)
+        sheetContent = {
+            val listAlpha by androidx.compose.animation.core.animateFloatAsState(if (stowedNow) 0f else 1f, label = "stowedList")
+            Box(Modifier.graphicsLayer { alpha = listAlpha }) { sheetBody() }
+        },
     ) { inner ->
         Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding() - peek.coerceAtMost(inner.calculateBottomPadding()))) {
             mapView(peek)
