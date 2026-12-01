@@ -737,7 +737,7 @@ fun MoreScreen(
                 // The four kinds of notification, each a switch (#228)
                 SectionLine(
                     titles.getValue(S_NOTIFY), stringResource(R.string.settings_sub_notify),
-                    R.drawable.ic_notification, selected = highlight == S_NOTIFY,
+                    R.drawable.ic_settings_notifications, selected = highlight == S_NOTIFY,
                 ) { section = S_NOTIFY }
                 // What is inside, unless the weekly backup failed: that still shows here, as it needs doing something
                 val dataLine = if (autoOn && autoFailed) autoSub else stringResource(R.string.settings_sub_data)
