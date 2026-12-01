@@ -156,6 +156,13 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val hasCatalogue = loadedRows?.any { it.item.origin != io.github.thisisartman.collectibles.data.Origin.USER }
     // Items you added get their prefecture from their position, so they sit under it in My book (0.5.0 bug: Hakkaisan
     // under "No prefecture"). Runs on every change to the list; only items still missing one are written.
+    // The prefectures and the downloaded maps' index, read once in the background as Meguri opens, so the first map
+    // or Nearby doesn't read them on the main thread (#269 P3)
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { PrefectureAsset.all(appContext); OfflineMap.available(appContext) }
+        }
+    }
     LaunchedEffect(loadedRows) {
         val rows = loadedRows ?: return@LaunchedEffect
         val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {

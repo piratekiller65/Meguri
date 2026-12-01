@@ -272,7 +272,10 @@ fun NearbyScreen(
     // The onboarding (#81) runs in this sheet while there is no catalogue; it sizes the sheet step by step
     val onboarding = rememberOnboardingState()
     val ctxOnb = androidx.compose.ui.platform.LocalContext.current
-    val prefectures = remember { PrefectureAsset.all(ctxOnb) }
+    // Read off the main thread (#269 P3: the 87 KB file was parsed on the first open); only the setup steps use it
+    val prefectures by androidx.compose.runtime.produceState(emptyList<io.github.thisisartman.collectibles.data.Prefecture>()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PrefectureAsset.all(ctxOnb) }
+    }
     // "I have a catalogue file" opens the file picker straight away, the same CSV load as in Settings (finding 36).
     // Registered here, not in the onboarding branch, which leaves the screen once the catalogue has loaded
     val more: MoreViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
