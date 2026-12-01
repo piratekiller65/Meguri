@@ -55,6 +55,8 @@ val MOCKUP_PAGES = listOf(
     "tablet-whatsnew" to "#151 round 7: What's new on the tablet, A to C",
     "tablet-sheet-height" to "#309: upright sheet height on the tablet: 90%, sized to content, or half with a handle; short or long form",
     "one-handed" to "#306: one-handed mode on a tall phone, foldable or tablet: bottom taskbar, hand-side rail, or pull-down",
+    "one-handed-2" to "#306 round 2: everything on the hand side: one corner cluster (stack, L, 2x2, arc), sheet beside it or half height, map always shown",
+    "tall-phone" to "#306/#287: tall phone: search bar at the bottom (sheet header or above the sheet), sheet opens at 50%, stows to its handle",
     "editor-filter-place" to "#308: where Filter goes in the tablet editor: right island, left island, or a chip by the title",
     "whatsnew-landscape" to "#298 item 5: What's new in landscape: full height, sized to content on the hand's side, or with older releases",
 )
@@ -72,6 +74,8 @@ fun MockupPage(page: String, dir: String?, repo: CollectionRepository) {
         "tablet-whatsnew" -> TabletWhatsNewPage()
         "tablet-sheet-height" -> TabletSheetHeightPage()
         "one-handed" -> OneHandedPage()
+        "one-handed-2" -> OneHanded2Page()
+        "tall-phone" -> TallPhonePage()
         "editor-filter-place" -> EditorFilterPage()
         "whatsnew-landscape" -> WhatsNewLandscapePage()
         else -> Column(Modifier.padding(24.dp)) {
