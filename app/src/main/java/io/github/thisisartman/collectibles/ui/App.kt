@@ -294,19 +294,20 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val openSearch: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); openSearchTick++ }
     val locate: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); locateTick++ }
     val scan: () -> Unit = { showLog = false; scanTrigger++ }
-    val settings: () -> Unit = { showLog = false; nav.openMore() }
+    // Tablets (#309): the one sheet, which each page's sheet tells where it sits (made here, so the island taps reach it)
+    val wideSheet = remember { WideSheetBoard() }
+    // An island tap on the page already shown brings its sheet back up if stowed, as Nearby's does (#309)
+    val settings: () -> Unit = { showLog = false; if (here == MORE) wideSheet.raise.intValue++; nav.openMore() }
     val onNearby: () -> Unit = { if (here == NEARBY && !showLog) search() else { showLog = false; nav.openTab(NEARBY) } }
     val onNearbyHold: () -> Unit = { if (here == NEARBY) expand() else { showLog = false; nav.openTab(NEARBY) } }
     val nearbyActions = listOf(HoldAction(stringResource(R.string.bar_action_search), search), HoldAction(stringResource(R.string.bar_action_expand), expand))
-    val onBook: () -> Unit = { showLog = false; nav.openTab(BOOK) }
+    val onBook: () -> Unit = { showLog = false; if (here == BOOK) wideSheet.raise.intValue++; nav.openTab(BOOK) }
     val onBookHold: () -> Unit = { if (here == BOOK) settings() else { showLog = false; nav.openTab(BOOK) } }
     val bookActions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings))
 
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
     // Tablets (#309): one map behind every page, which each page tells what to show; none on phones
     val wideMap = remember { WideMapBoard() }
-    // and one sheet, which each page's sheet tells where it sits
-    val wideSheet = remember { WideSheetBoard() }
     // The hold-and-drag fan of Collect buttons draws over every page, the bottom bar too (#227)
     CompositionLocalProvider(
         LocalPhoto provides photo, LocalCustomTypes provides customTypes.associateBy { it.id },
@@ -353,7 +354,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 if (wide != null) WideSharedMap(
                     wideMap, entry?.id,
                     ownView = here == NEARBY || here == WideRoutes.MAP || (here == TRIP && wide.singlePane),
-                    fallback = collectedView(vm, nav, interactive = here == BOOK),
+                    fallback = collectedView(vm, nav, interactive = here == BOOK, cover = entry?.id?.let { wideSheet.covers[it] }),
                 )
                 // The one sheet over it (#309): the pages draw only what is in it, so a change of page changes its
                 // content while the surface stays, moving and resizing to the next page's sheet. None on a full map
