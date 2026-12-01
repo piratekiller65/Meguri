@@ -232,7 +232,9 @@ fun KindScreen(
     val groups = remember(rows, lineStations) { BookKinds.groups(key, rows, lineOf, vm::distanceTo) }
     val mine = remember(rows) { BookKinds.rowsOf(key, rows).filter { it.collected } }
     val pins = remember(mine) { mine.mapNotNull { it.toPin() } }
-    val recent = remember(mine) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20) }
+    // A Place shows its place's picture, as on Nearby and its page (#293)
+    val pictures = remember(rows) { Places.pictures(rows) }
+    val recent = remember(mine, pictures) { mine.sortedByDescending { it.lastAt ?: 0L }.take(20).map { Places.asPlace(it, pictures) } }
     val color = kind?.let { kindColor(it) } ?: LocalTypeColors.current.of(ItemType.CUSTOM)
 
     // In a tablet's sheet (#151): a compact title row, with a back arrow only upright (sideways My book is beside it)
@@ -337,6 +339,7 @@ fun GroupScreen(
         var collectedOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
         CollectedFilter(collectedOnly, { collectedOnly = it }, Modifier.padding(horizontal = 12.dp))
         val quickCollect = rememberQuickCollect(vm)
+        val pictures = remember(rows) { Places.pictures(rows) }
         val list = group?.rows.orEmpty()
             .filter { r -> r.collected || !collectedOnly }
             .sortedWith(compareBy<ItemRow> { it.item.code ?: it.item.displayName(ja) })
@@ -352,7 +355,8 @@ fun GroupScreen(
             modifier = Modifier.weight(1f, fill = !inSheet),
         ) {
             items(list.size, key = { list[it].item.id }) { i ->
-                val r = list[i]
+                // A Place shows its place's picture, as on Nearby and its page (#293)
+                val r = Places.asPlace(list[i], pictures)
                 // Press and hold for Collect, as on Nearby (#227)
                 RoundTile(r, 64.dp, r.item.shortName(ja), if (r.noneHere) null else distanceText(vm.distanceTo(r)), onOpen = { open(BookPage.Item(r.item.id)) }, onCollect = quickCollect)
             }

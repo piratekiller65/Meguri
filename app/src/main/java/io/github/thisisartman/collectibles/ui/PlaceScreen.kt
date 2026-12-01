@@ -138,7 +138,9 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             kotlinx.coroutines.flow.combine(ids.map { vm.finds(it) }) { all -> ids.zip(all.toList()).toMap() }
         }.collectAsStateWithLifecycle(emptyMap())
         // A station's stamp and its Ekitag share one set of photos, as on the station page
-        val sections = remember(place.things, rows) { photoSections(place.things, rows) }
+        // A Place shows its own place picture on its tile, card and photos, as on the ring above (#293)
+        val shown = remember(place.things) { place.things.map { Places.ownPicture(it) } }
+        val sections = remember(shown, rows) { photoSections(shown, rows) }
         val photo = LocalPhoto.current
         val context = LocalContext.current
         val ekitagLabel = stringResource(R.string.type_ekitag)
@@ -200,7 +202,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             item {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectorRing(place.things, 76.dp)
+                    SectorRing(place.things, 76.dp, asPlace = true)
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text(Places.name(place, ja), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -219,7 +221,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             }
             item {
                 ThingsAndCard(
-                    place.things, open, onToggle = { t -> open = if (open == t) null else t }, vm, findsById,
+                    shown, open, onToggle = { t -> open = if (open == t) null else t }, vm, findsById,
                     // Your own thing removed: the page closes when it was the only one, else its card does
                     onRemoved = { t -> if (place.things.size == 1) onBack() else if (open == t) open = null },
                 )
@@ -390,8 +392,10 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
     val name = item.displayName(ja)
     val own = item.origin == Origin.USER
     var editing by rememberSaveable(item.id) { mutableStateOf(false) }
+    // Opened from "Add the Japanese name" (#297): the sheet starts at its place search, for that name only
+    var suggest by rememberSaveable(item.id) { mutableStateOf<MissingName?>(null) }
     var confirmRemove by remember(item.id) { mutableStateOf(false) }
-    if (editing) ItemEditSheet(item, vm, onDismiss = { editing = false })
+    if (editing) ItemEditSheet(item, vm, onDismiss = { editing = false; suggest = null }, suggest = suggest)
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
@@ -425,13 +429,15 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(item.cardTitle(ja).first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     ThingNameLines(item, ja)
+                    // Only an English or only a Japanese name: offer the other from OpenStreetMap (#297)
+                    NameGap.missing(item)?.let { m -> MissingNameLine(m) { suggest = m; editing = true } }
                     Text(
                         kindName(item) + sep() + stringResource(if (t.collected) R.string.state_collected else if (t.noneHere) noneHereLabel(item.type) else R.string.state_to_get),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (t.collected) LocalTypeColors.current.of(item.type) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                ThingMenu(t, onEdit = { editing = true }, onRemove = { confirmRemove = true }, vm)
+                ThingMenu(t, onEdit = { suggest = null; editing = true },onRemove = { confirmRemove = true }, vm)
             }
             Column(Modifier.padding(end = 8.dp)) {
                 // Found nothing at the place (owner, 2026-11-07, at Minami-Yoshida): mark it, so it stops being "to get"

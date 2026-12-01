@@ -419,6 +419,15 @@
     <string name="edit_link_failed">That link has no place Meguri can read (a short link needs the network once).</string>
     <string name="edit_no_position">No position yet.</string>
     <string name="edit_search_none">Nothing found.</string>
+    <!-- A missing name from OpenStreetMap (#297) -->
+    <string name="name_add_ja">Add the Japanese name</string>
+    <string name="name_add_en">Add the English name</string>
+    <string name="name_add_ja_offline">Finding the Japanese name needs the internet once.</string>
+    <string name="name_add_en_offline">Finding the English name needs the internet once.</string>
+    <string name="edit_suggest_ja">Pick a result to fill in the Japanese name.</string>
+    <string name="edit_suggest_en">Pick a result to fill in the English name.</string>
+    <string name="edit_suggest_none_ja">No Japanese name for this result on OpenStreetMap.</string>
+    <string name="edit_suggest_none_en">No English name for this result on OpenStreetMap.</string>
     <string name="edit_cover">Cover position</string>
     <string name="edit_dam">Dam position</string>
     <string name="edit_cover_field">Latitude, longitude</string>

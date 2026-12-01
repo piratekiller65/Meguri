@@ -457,6 +457,14 @@ Not confirmed from code: after "Not in Meguri? Add it" and saving, Back from the
 - For cards with a series: "Wave %1$s · %2$s" (series and release date) or "Wave %1$s".
 - For stations on lines: "On %1$s" (the line names).
 - The category icon and the state: "Collected" in the category colour, "No stamp here" / "None here", or "Uncollected".
+- A missing name (#297): a thing with only a Japanese name shows "Add the English name" (「英語の名前を追加」) under its names, and one with only an English name shows "Add the Japanese name" (「日本語の名前を追加」). Tap: the Edit details sheet opens at "Search", filled with the name it has, and searches OpenStreetMap once; picking a result fills in only the missing name (an English name that sat in "Name in Japanese" moves to "Name in English"), and nothing else changes until "Save". A result with no name in that language says so. Without a connection the line reads "Finding the Japanese name needs the internet once." and does nothing. Hidden once both names exist (`ui/NameGap.kt`, `MissingNameLine` in `ui/ThingDetails.kt`).
+
+**The place's picture** (#293). The ring at the top of the place page, the place's tile on Nearby (and a station's stamp-and-Ekitag tile), and a Place in My book show the same picture, from what you collected there (`Places.picture` in `ui/Places.kt`):
+1. A cover you chose yourself ("Set as cover photo") on any of the place's things. With several, the one on the thing collected first. It is never replaced by the app.
+2. Else the thing collected first (by its first find): its cover, else its first photo (a stamp, goshuin, Ekitag or card photo before any other photo). If that find has no photo, the next find in order gives the picture; removing the first find passes it to the next.
+3. Nothing with a photo: a downloaded card picture, else the place's icon, as before.
+
+A cover the app set by itself (a card, an Ekitag screenshot, a goshuin) counts as the thing's own picture, not as a chosen one; choosing by hand the very photo the app would have chosen looks the same to the app. The picture is worked out each time from the finds and photos, so nothing is written to the database.
 
 **Directions.** A tonal button "Directions · %1$s" (with the distance), or "Directions" when the distance is unknown. Shown when the item has a position and you are not already within 25 m of it (`ui/ItemScreen.kt:223-238`). Tap: section 3.11.
 
@@ -531,7 +539,8 @@ Every category also has "Other photo".
 - "Position on the map", with the position as "lat, lng" or "Not set". An error line shows in red under it when a lookup fails.
 - "Use where I am": takes your current position, or shows "No position yet."
 - "Google Maps link" and "Read": reads a place from a pasted link, opening a short link online first, or shows "That link has no place Meguri can read (a short link needs the network once)." (`ui/MainViewModel.kt:270-277`).
-- "Search for the place" and "Find": looks the text up on OpenStreetMap, or shows "Nothing found." Up to five results; tap one to take its position (and its name for an empty "Where to get it").
+- "Search" (the field) and "Search" (the button): looks the text up on OpenStreetMap, or shows "Nothing found.", or "You're offline. Search again when you're online." without a connection. Up to five results; tap one to take its position (and its name for an empty "Where to get it").
+- Opened from "Add the Japanese name" or "Add the English name" (#297): the field starts filled with the name it has, the search runs once and the sheet scrolls to it. A line above it says "Pick a result to fill in the Japanese name." (or English), each result shows its name in that language, and a tap fills in only that name field; the position and "Where to get it" stay as they were.
 - "Cancel" and "Save" ("Save" needs a Japanese name).
 - "Your changes stay when the catalogue is updated."
 

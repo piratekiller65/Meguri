@@ -275,5 +275,5 @@ fun PlaceTile(place: Place, size: Dp, name: String, distance: String?, onOpen: (
     val ja = isJapanese()
     // Press and hold (#227): the place's things, a station's Stamp and Ekitag, else Collect
     val quick = if (onCollect == null) emptyList() else quickItems(place.things) { it.item.displayName(ja) }
-    TileFrame(size, name, distance, faded = place.noneHere, onOpen = onOpen, quick = quick, onCollect = onCollect) { SectorRing(place.things, size) }
+    TileFrame(size, name, distance, faded = place.noneHere, onOpen = onOpen, quick = quick, onCollect = onCollect) { SectorRing(place.things, size, asPlace = true) }
 }
