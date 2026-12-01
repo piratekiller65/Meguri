@@ -21,6 +21,7 @@ The story and highlights are written at release time; this list grows with each 
 - The notebook uses far less memory on a page with many stamps: each stamp keeps a small preview on screen and its full pictures in a file until Save (#282)
 - The notebook asks "Which stamp is this?" instead of "Which station?", since a stamp can be a roadside station, museum or goshuin (#282)
 - Fixed the map turning blank around a box when zoomed out (Where you collected, Catalogue): with a connection the map is now always the online one, which covers everywhere; the downloaded maps are used when there is no connection
+- Phones: with Nearby's list pulled down to its handle, the list fades away instead of its chips peeking out under the handle (#287)
 - A cleaner map: shops, restaurants and other points of interest, and house numbers, are no longer labelled; towns, roads and water keep their names, and Meguri's own pins mark what you collect
 - What's new on a phone: the three version chips sit on one line at the top, and More is at the bottom beside Close
 - Changed the wording to one name for each thing, in English and Japanese: "collectible" (アイテム) instead of "item" (項目), "Your categories" on My book, コレクション for My book only (Nearby's view is スタンプ・カード), トリップ for Trip, and setup no longer points at a 「マイブック」 button that doesn't exist; 12 unused texts removed (#267)
