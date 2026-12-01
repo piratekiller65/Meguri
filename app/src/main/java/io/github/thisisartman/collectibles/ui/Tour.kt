@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.AddAPhoto
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.PanTool
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material3.AlertDialog
@@ -80,7 +81,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The screen a tour step stands on (#236). */
-enum class TourScreen { NEARBY, PLACE, BOOK, TRIP, BACKUP }
+enum class TourScreen { NEARBY, PLACE, BOOK, TRIP, BACKUP, LOOK }
 
 /** The first-run tour's steps (#236), in order, each on a real screen and pointing at a real control. */
 enum class TourStep(val screen: TourScreen, val title: Int, val text: Int) {
@@ -92,6 +93,8 @@ enum class TourStep(val screen: TourScreen, val title: Int, val text: Int) {
     BOOK(TourScreen.BOOK, R.string.tour_book_title, R.string.tour_book),
     TRIP(TourScreen.TRIP, R.string.tour_trip_title, R.string.tour_trip),
     BACKUP(TourScreen.BACKUP, R.string.tour_backup_title, R.string.tour_backup),
+    /** Tablets only (#306): the One-handed mode switch in Settings › Appearance. */
+    ONE_HANDED(TourScreen.LOOK, R.string.tour_one_handed_title, R.string.tour_one_handed),
 }
 
 private fun TourStep.icon(): ImageVector = when (this) {
@@ -103,11 +106,18 @@ private fun TourStep.icon(): ImageVector = when (this) {
     TourStep.BOOK -> Icons.Outlined.CollectionsBookmark
     TourStep.TRIP -> Icons.Outlined.Route
     TourStep.BACKUP -> Icons.Outlined.Backup
+    TourStep.ONE_HANDED -> Icons.Outlined.PanTool
 }
 
 /** The tour's moves (#236). Pure, so it is unit tested. -1 is "not running". */
 object TourFlow {
-    val steps = TourStep.entries
+    /** Set by the app: a tablet's tour has one more step, One-handed mode (#306). */
+    var tablet = false
+
+    /** The steps on a phone, or on a tablet with the One-handed mode step last (after Backups, also in Settings). */
+    fun stepsFor(tablet: Boolean): List<TourStep> = if (tablet) TourStep.entries else TourStep.entries - TourStep.ONE_HANDED
+
+    val steps: List<TourStep> get() = stepsFor(tablet)
 
     /** Next from the last step ends the tour. */
     fun next(index: Int): Int = if (index + 1 >= steps.size) -1 else index + 1
@@ -213,7 +223,7 @@ fun TourOffer() {
         onDismissRequest = { Tour.skip(c) },
         icon = { Icon(Icons.Filled.TouchApp, contentDescription = null) },
         title = { Text(stringResource(R.string.tour_offer_title)) },
-        text = { Text(stringResource(R.string.tour_offer_text)) },
+        text = { Text(stringResource(R.string.tour_offer_text, TourFlow.steps.size)) },
         confirmButton = { Button(onClick = { Tour.start() }) { Text(stringResource(R.string.tour_start)) } },
         dismissButton = { TextButton(onClick = { Tour.skip(c) }) { Text(stringResource(R.string.tour_skip)) } },
     )

@@ -1009,7 +1009,7 @@ fun MoreScreen(
                 // The bottom bar's shortcuts, in one line (#223)
                 InfoRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub))
                 // The first-run tour once more (#236), from Nearby
-                MoreRow(stringResource(R.string.tour_again), stringResource(R.string.tour_again_sub)) { Tour.start(); onBack() }
+                MoreRow(stringResource(R.string.tour_again), stringResource(R.string.tour_again_sub, TourFlow.steps.size)) { Tour.start(); onBack() }
                 // Every first-time tip once more (#224)
                 val tipsDone = stringResource(R.string.tips_again_done)
                 MoreRow(stringResource(R.string.tips_again), stringResource(R.string.tips_again_sub)) {

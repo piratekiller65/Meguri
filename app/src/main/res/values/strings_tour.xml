@@ -2,7 +2,7 @@
 <!-- First-run tour (#236): offered once after the setup; Help and about has Take the tour again -->
 <resources>
     <string name="tour_offer_title">Take a quick tour?</string>
-    <string name="tour_offer_text">8 short steps on your own screens. Your collection stays as it is.</string>
+    <string name="tour_offer_text">%1$d short steps on your own screens. Your collection stays as it is.</string>
     <string name="tour_start">Start tour</string>
     <string name="tour_skip">Skip tour</string>
     <string name="tour_next">Next</string>
@@ -10,7 +10,7 @@
     <string name="tour_done">Done</string>
     <string name="tour_step">Step %1$d of %2$d</string>
     <string name="tour_again">Take the tour again</string>
-    <string name="tour_again_sub">8 short steps</string>
+    <string name="tour_again_sub">%1$d short steps</string>
     <string name="tour_nearby_title">Places and Collectibles</string>
     <string name="tour_nearby">Places shows each place near you. Its ring fills as you collect there.</string>
     <string name="tour_place_title">A place</string>
@@ -27,4 +27,7 @@
     <string name="tour_trip">Plan a route to get alerts for stations on the way. Low power and High priority are in Settings, Alerts.</string>
     <string name="tour_backup_title">Backups</string>
     <string name="tour_backup">Back up now saves a copy. Add from a backup brings in another phone\'s collection.</string>
+    <!-- Tablets only (#306) -->
+    <string name="tour_one_handed_title">One-handed mode</string>
+    <string name="tour_one_handed">Turn it on to put every control and the sheet in one corner, on your hand\'s side. Handedness picks the side.</string>
 </resources>

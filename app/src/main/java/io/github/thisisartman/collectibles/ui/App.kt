@@ -530,6 +530,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 TourScreen.NEARBY -> nav.popBackStack(NEARBY, inclusive = false)
                 TourScreen.PLACE -> {
                     nav.popBackStack(NEARBY, inclusive = false)
+        // A tablet's tour ends on the One-handed mode switch (#306); set before the offer counts the steps
+        TourFlow.tablet = wide != null
                     Places.group(vm.rows.value).minByOrNull { vm.distanceTo(it.anchor) ?: Double.MAX_VALUE }
                         ?.let { nav.openPlace(it.id, open = it.anchor.item.id) }
                 }
@@ -540,3 +542,4 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
         })
     } }
 }
+                TourScreen.LOOK -> { Tour.section = "look"; nav.navigate(MORE) { popUpTo(NEARBY); launchSingleTop = true } }
