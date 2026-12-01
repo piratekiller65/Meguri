@@ -678,6 +678,10 @@ private fun flatten(s: Style, land: Int, water: Int, roads: Pair<Int, Int>? = nu
                 l.setProperties(PropertyFactory.lineColor(if (major.containsMatchIn(id)) roads.second else roads.first))
             hide.containsMatchIn(id) && (l is org.maplibre.android.style.layers.FillLayer || l is org.maplibre.android.style.layers.FillExtrusionLayer || l is org.maplibre.android.style.layers.LineLayer) ->
                 l.setProperties(PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
+            // Shops, restaurants and other points of interest, and house numbers (owner, 2026-12-01: "KFC, McDonalds
+            // etc." aren't needed). Towns, roads and water keep their names; Meguri's own pins mark what you collect
+            l is org.maplibre.android.style.layers.SymbolLayer && ("poi" in id || "address" in id || "housenum" in id) && !Regex("transit|station|rail").containsMatchIn(id) ->
+                l.setProperties(PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
         }
     }
 }
