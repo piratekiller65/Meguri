@@ -58,7 +58,8 @@ data class MergeOps(
  *    An item that isn't here is added.
  *  - A find with the same id, or on the same day for the same item, is the same find: the larger quantity is kept and
  *    an empty cost or note is filled. Any other find is added.
- *  - A photo with the same id, or the same name and size on the same item, is already here. Any other is added.
+ *  - A photo with the same id, or the same name and size on the same item or on another thing at the same place
+ *    (#296), is already here. Any other is added.
  *  - Display picture, cover position, "No stamp here", notes and hours are filled where this phone has none. Where
  *    both have one and they differ, the item is a [MergeConflict] and the person picks which to keep. Notes and hours
  *    count only when they are yours (your own item, or an edited catalogue item), not two versions of the catalogue.
@@ -234,15 +235,18 @@ object BackupMerge {
         val newPhotos = mutableListOf<Photo>()
         val heldPhotos = HashMap<String, MutableList<Photo>>()
         val addedByItem = HashMap<String, MutableList<Photo>>()
+        // Each thing's place mates, as Nearby groups them, over this phone's things and the backup's new ones
+        val mates = io.github.thisisartman.collectibles.ui.Places.mates((phone.items + newItemsFixed).map { ItemRow(it, 0, null, null) })
         var already = 0
         for (p in backup.photos) {
             val findId = findMap[p.acquisitionId] ?: continue
             val itemId = findItem[findId] ?: continue
             if (p.id in phonePhotoIds) { photoMap[p.id] = p.id; already++; continue }
-            val sameFile = (phonePhotosByItem[itemId].orEmpty() + addedByItem[itemId].orEmpty()).firstOrNull {
-                p.displayName != null && p.sizeBytes != null && it.displayName == p.displayName && it.sizeBytes == p.sizeBytes
-            }
+            fun onItem(id: String) = phonePhotosByItem[id].orEmpty() + addedByItem[id].orEmpty()
+            val sameFile = onItem(itemId).firstOrNull { SamePhoto.same(p.displayName, p.sizeBytes, it) }
             if (sameFile != null) { photoMap[p.id] = sameFile.id; already++; continue }
+            // On another thing at the same place (#296): already here too, and not this item's photo, so never its cover
+            if ((mates[itemId] ?: listOf(itemId)).any { it != itemId && SamePhoto.isIn(p.displayName, p.sizeBytes, onItem(it)) }) { already++; continue }
             val row = p.copy(acquisitionId = findId, missing = false)
             photoMap[p.id] = p.id
             addedByItem.getOrPut(itemId) { mutableListOf() } += row

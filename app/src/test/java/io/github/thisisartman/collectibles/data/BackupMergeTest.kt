@@ -235,6 +235,30 @@ class BackupMergeTest {
         assertEquals(listOf("bp2"), p.resolve(emptyMap(), 10).newPhotos.map { it.id })
     }
 
+    @Test fun aPhotoOnAnotherThingAtThePlaceIsAlreadyHere() {
+        // #296, the Hakkaisan Ropeway page: your own Place holds the goshuin photo; the backup has the same picture on
+        // the catalogue goshuin 20 m away. The goshuin is still collected, but its picture is not stored a second time
+        val lat = 37.0989; val lng = 138.9335; val m = 1.0 / 111_195.0
+        val place = own("pl", "八海山ロープウェー", ItemType.PLACE).copy(lat = lat, lng = lng)
+        val goshuin = Item(
+            id = "g", type = ItemType.GOSHUIN, catalogKey = "GOSHUIN:hakkai", nameJa = "八海神社", origin = Origin.CSV_IMPORT,
+            lat = lat + 20 * m, lng = lng, createdAt = 1, updatedAt = 1,
+        )
+        val far = goshuin.copy(id = "far", catalogKey = "GOSHUIN:far", nameJa = "遠い神社", lat = lat + 500 * m)
+        val phone = rows(
+            items = listOf(place, goshuin, far), finds = listOf(find("pf", "pl", day1)),
+            photos = listOf(photo("pg", "pf", "IMG_G.jpg", 5000).copy(role = PhotoKind.GOSHUIN)),
+        )
+        val backup = rows(
+            items = listOf(goshuin, far), finds = listOf(find("bf", "g", day1 + 13 * day), find("bf2", "far", day1)),
+            photos = listOf(photo("bg", "bf", "IMG_G.jpg", 5000), photo("bfar", "bf2", "IMG_G.jpg", 5000)),
+        )
+        val ops = plan(phone, backup).resolve(emptyMap(), 10)
+        assertEquals(setOf("bf", "bf2"), ops.newFinds.map { it.id }.toSet())
+        // Only the far shrine, a place of its own, gets the picture
+        assertEquals(listOf("bfar"), ops.newPhotos.map { it.id })
+    }
+
     @Test fun emptyHereIsFilledFromTheBackup() {
         val phone = rows(
             items = listOf(card("p1", "15-202-A001"), card("p2", "15-202-B001")),

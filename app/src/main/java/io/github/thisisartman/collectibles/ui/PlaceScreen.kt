@@ -229,6 +229,13 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             item { SectionTitle(stringResource(R.string.item_photos)) }
             // Each thing's photos under its name, as on its own page: tap a photo to see it, change its kind, make
             // it the cover or remove it; tap a dotted square to add one (owner, 2026-11-26: no second page needed)
+            // A picture stored on two things here shows once, under the first (#296)
+            val sectionPhotos = io.github.thisisartman.collectibles.data.SamePhoto.once(
+                sections.map { s ->
+                    findsById[s.main.item.id].orEmpty().flatMap { it.photos } +
+                        s.ekitag?.let { e -> findsById[e.item.id].orEmpty().flatMap { it.photos } }.orEmpty()
+                },
+            )
             sections.forEachIndexed { i, s ->
                 item(key = "photos-" + s.main.item.id) {
                     val label = labels[i].let { l -> if (labels.count { it == l } > 1) l + sep() + s.main.item.displayName(ja) else l }
@@ -236,12 +243,12 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                         label, Modifier.padding(start = 16.dp, end = 16.dp, top = if (i == 0) 0.dp else 12.dp, bottom = 6.dp),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    val photos = findsById[s.main.item.id].orEmpty().flatMap { it.photos } +
-                        s.ekitag?.let { e -> findsById[e.item.id].orEmpty().flatMap { it.photos } }.orEmpty()
+                    val photos = sectionPhotos[i]
                     ItemPhotos(
                         s.main.item.type, photos, actionsFor(s), coverId = s.main.item.coverPhotoId, shownUri = s.main.photoUri,
                         // A station without an Ekitag here has no Ekitag screenshot square, as on the station page
                         hasEkitag = s.main.item.type != ItemType.EKI_STAMP || s.ekitag != null,
+                        elsewhere = Places.slotsElsewhere(s.main.item.type, place.things.map { it.item.type }),
                     )
                 }
             }

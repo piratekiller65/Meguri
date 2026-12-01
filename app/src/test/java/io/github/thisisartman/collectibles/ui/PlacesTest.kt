@@ -95,6 +95,40 @@ class PlacesTest {
         assertEquals(PlaceKind.OTHER, Places.kindOf(listOf(ItemType.CUSTOM)))
     }
 
+    @Test fun aPlaceYouAddedKeepsItsKindWhateverIsHandedOutThere() {
+        // #296: Mt. Hakkai Ropeway, your own Place with the catalogue goshuin beside it, read "Shrine or temple"
+        val lat = 37.0989
+        val lng = 138.9335
+        val p = Places.group(
+            listOf(
+                row("ropeway", ItemType.PLACE, lat, lng, found = 1, nameJa = "八海山ロープウェー"),
+                row("goshuin", ItemType.GOSHUIN, lat + 20 * m, lng, found = 1, nameJa = "八海神社"),
+            ),
+        ).single()
+        assertEquals(PlaceKind.OTHER, p.kind)
+        assertEquals(PlaceKind.OTHER, Places.kindOf(listOf(ItemType.GOSHUIN, ItemType.PLACE)))
+        assertEquals(PlaceKind.OTHER, Places.kindOf(listOf(ItemType.PLACE)))
+        // A goshuin alone is still a shrine or temple, and a station stays a station
+        assertEquals(PlaceKind.SHRINE, Places.kindOf(listOf(ItemType.GOSHUIN)))
+        assertEquals(PlaceKind.STATION, Places.kindOf(listOf(ItemType.EKI_STAMP, ItemType.PLACE)))
+    }
+
+    @Test fun aPlaceBesideAGoshuinHasNoEmptyGoshuinSquare() {
+        val gp = io.github.thisisartman.collectibles.data.PhotoKind.GOSHUIN
+        val st = io.github.thisisartman.collectibles.data.PhotoKind.STAMP
+        assertEquals(setOf(gp), Places.slotsElsewhere(ItemType.PLACE, listOf(ItemType.GOSHUIN, ItemType.PLACE)))
+        assertEquals(setOf(gp, st), Places.slotsElsewhere(ItemType.PLACE, listOf(ItemType.GOSHUIN, ItemType.MUSEUM_STAMP, ItemType.PLACE)))
+        // A Place on its own keeps every square, and other things are not touched
+        assertEquals(emptySet<String>(), Places.slotsElsewhere(ItemType.PLACE, listOf(ItemType.PLACE)))
+        assertEquals(emptySet<String>(), Places.slotsElsewhere(ItemType.GOSHUIN, listOf(ItemType.GOSHUIN, ItemType.PLACE)))
+    }
+
+    @Test fun matesAreTheThingsAtTheSamePlace() {
+        val mates = Places.mates(urasa + row("far", ItemType.GOSHUIN, uLat + 500 * m, uLng))
+        assertEquals(setOf("urasa-stamp", "urasa-tag", "card-50"), mates.getValue("urasa-tag").toSet())
+        assertEquals(listOf("far"), mates.getValue("far"))
+    }
+
     @Test fun aPlaceIsNamedForItsStationOrWhereItIsHandedOut() {
         val station = Places.group(urasa).single()
         assertEquals("Urasa", Places.name(station, japanese = false))

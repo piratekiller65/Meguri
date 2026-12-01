@@ -34,8 +34,8 @@ sealed class PhotoFileError(message: String) : Exception(message) {
  * Adds a photo file's photos to what is on the phone (#188); never replaces or removes anything. Each photo goes
  * through the same save as a gallery pick, sorted by what it shows (photo/PhotoSort.kt): a card goes to the Card
  * slot, trimmed to the card and never cut to a circle; only a real cover photo is; Ekitag screenshots get their
- * stamp picture; a stamp photo is cut to its stamp (StampCrop), a goshuin stays whole. A photo already on its item (same name and size) is skipped, so adding the same
- * file twice changes nothing.
+ * stamp picture; a stamp photo is cut to its stamp (StampCrop), a goshuin stays whole. A photo already on its item, or on another thing at the same place (same name and
+ * size, #296), is skipped, so adding the same file twice changes nothing.
  */
 @Singleton
 class PhotoImport @Inject constructor(
@@ -99,6 +99,8 @@ class PhotoImport @Inject constructor(
             val keys = info.rows.mapNotNull { (it.target as? PhotoBundle.Target.Catalogue)?.key }.distinct()
             val byKey = keys.chunked(500).flatMap { dao.itemsByCatalogKeys(it) }.associate { it.catalogKey to (it.id to it.type) }
             val own = dao.ownItems().associate { (it.type to it.nameJa) to it.id }.toMutableMap()
+            // Where each thing is: a new item made below has no position, so it is a place of its own
+            val mates = repo.placeMates()
             // Something not collected yet is found on the row's day, or now, as the file is added (owner, 2026-11-26:
             // "just assign it the date it was added"; never "had before Meguri")
             val now = System.currentTimeMillis()
@@ -117,7 +119,12 @@ class PhotoImport @Inject constructor(
                 }
                 val file = File(info.dir, PhotoBundle.PHOTOS + row.photo)
                 // The name and size are the file's own, cut or not, so adding the same file again still finds it
-                if (dao.photosOfItem(itemId).any { it.displayName == row.photo && it.sizeBytes == file.length() }) { already++; continue }
+                if (SamePhoto.isIn(row.photo, file.length(), dao.photosOfItem(itemId))) { already++; continue }
+                // On another thing at the item's place (#296): the item is still collected on the row's day, but the
+                // picture is not stored a second time
+                if (SamePhoto.isIn(row.photo, file.length(), repo.photosAtPlace(itemId, mates))) {
+                    repo.findOf(itemId, PhotoBundle.findDate(row, now)); already++; continue
+                }
                 // Sorted on the photo as it is in the file, before any cut (photo/PhotoSort.kt): a card filed as a cover
                 // goes to the card, a screenshot of a station to its Ekitag; a stamp photo is cut to its stamp, as from a
                 // notebook page, and with no stamp found it stays whole

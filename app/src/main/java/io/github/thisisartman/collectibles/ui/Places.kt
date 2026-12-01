@@ -3,6 +3,7 @@ package io.github.thisisartman.collectibles.ui
 import io.github.thisisartman.collectibles.data.AutoCover
 import io.github.thisisartman.collectibles.data.ItemRow
 import io.github.thisisartman.collectibles.data.ItemType
+import io.github.thisisartman.collectibles.data.PhotoKind
 import io.github.thisisartman.collectibles.location.distanceM
 
 /** What a place is, for its icon and its heading under Group by kind (#192). In heading order. */
@@ -78,15 +79,34 @@ object Places {
 
     fun placeOf(rows: List<ItemRow>, id: String): Place? = placeOf(rows, listOf(id))
 
+    /**
+     * The empty photo squares a thing of [type] leaves out on a place page, because another thing at the place
+     * ([types]) is that collectible (#296): your own Place beside a goshuin shows no empty Goshuin square, and beside
+     * a station, museum or roadside stamp no empty Stamp square. A photo already of that kind still shows.
+     */
+    fun slotsElsewhere(type: ItemType, types: List<ItemType>): Set<String> = if (type != ItemType.PLACE) emptySet() else buildSet {
+        if (ItemType.GOSHUIN in types) add(PhotoKind.GOSHUIN)
+        if (types.any { it == ItemType.EKI_STAMP || it == ItemType.MUSEUM_STAMP || it == ItemType.ROADSIDE_STATION }) add(PhotoKind.STAMP)
+    }
+
+    /** Each thing's place mates by id, itself included ([group]): where a photo already at the place is looked for (#296). */
+    fun mates(rows: List<ItemRow>): Map<String, List<String>> =
+        group(rows).flatMap { p -> p.things.map { it.item.id }.let { ids -> ids.map { it to ids } } }.toMap()
+
     /** The thing whose card a Places tile opens: the first still to get, else the place's first thing. */
     fun toOpen(p: Place): String = (p.things.firstOrNull { !it.collected && !it.noneHere } ?: p.anchor).item.id
 
     // A station's stamp first, its Ekitag next, then the rest in the order they joined (a stable sort keeps it)
     private fun rank(t: ItemType) = when (t) { ItemType.EKI_STAMP -> 0; ItemType.EKITAG -> 1; else -> 2 }
 
-    /** Station before roadside station before shrine or temple before dam; manhole cards only are a city or town. */
+    /**
+     * Station before roadside station before shrine or temple before dam; manhole cards only are a city or town. A
+     * place you added yourself (type Place) is a place, whatever is handed out there (#296: a ropeway with a goshuin
+     * read "Shrine or temple").
+     */
     fun kindOf(types: List<ItemType>): PlaceKind = when {
         types.any { it == ItemType.EKI_STAMP || it == ItemType.EKITAG } -> PlaceKind.STATION
+        ItemType.PLACE in types -> PlaceKind.OTHER
         ItemType.ROADSIDE_STATION in types -> PlaceKind.ROADSIDE
         ItemType.GOSHUIN in types -> PlaceKind.SHRINE
         ItemType.DAM_CARD in types -> PlaceKind.DAM

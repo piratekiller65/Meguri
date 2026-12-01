@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -408,11 +409,27 @@ class CollectionRepository @Inject constructor(
                 ),
             )
         }
+        // A picture already at the place, on this thing or another one there, is not added again (#296)
+        val here = photosAtPlace(itemId, placeMates())
         var copied = 0
-        for (p in photos) if (attachFromGallery(context, findId, android.net.Uri.parse(p.uri), kind, original = originals[p.uri])) copied++
-        log.i("Share", "Added $copied of ${photos.size} shared photos to item $itemId")
+        var already = 0
+        for (p in photos) {
+            val uri = android.net.Uri.parse(p.uri)
+            val info = kotlinx.coroutines.withContext(Dispatchers.IO) { pickedInfo(uri) }
+            if (SamePhoto.isIn(info.displayName, info.sizeBytes, here)) { already++; continue }
+            if (attachFromGallery(context, findId, uri, kind, original = originals[p.uri])) copied++
+        }
+        log.i("Share", "Added $copied of ${photos.size} shared photos to item $itemId ($already already at the place)")
         return copied
     }
+
+    /** Each thing's place mates by id, as Nearby groups them ([io.github.thisisartman.collectibles.ui.Places.mates]). */
+    suspend fun placeMates(): Map<String, List<String>> =
+        io.github.thisisartman.collectibles.ui.Places.mates(dao.observeItemRows().first())
+
+    /** Every photo on the things at [itemId]'s place ([mates]), its own included. */
+    suspend fun photosAtPlace(itemId: String, mates: Map<String, List<String>>): List<Photo> =
+        (mates[itemId] ?: listOf(itemId)).flatMap { dao.photosOfItem(it) }
 
     /**
      * A stamp from a notebook page (owner, 2026-11-09). Never the photo's time and place: the page is photographed
@@ -430,13 +447,16 @@ class CollectionRepository @Inject constructor(
         itemId: String, picture: android.net.Uri, acquiredAt: Long?, kind: String,
         name: String? = null, size: Long? = null, tag: String = "Import", cutStamps: Boolean = false,
     ): Boolean {
-        val findId = dao.latestFindId(itemId) ?: newId().also { f ->
-            // A day without a time (a date given is stored at noon): BULK, like "Already went", so no time shows
-            dao.insertFind(Acquisition(id = f, itemId = itemId, acquiredAt = acquiredAt ?: now(), via = Via.BULK, createdAt = now()))
-        }
+        val findId = findOf(itemId, acquiredAt)
         val ok = attachFromGallery(context, findId, picture, kind, name, size, cutStamps)
         log.i(tag, "Old $kind photo for item $itemId (photo copied: $ok)")
         return ok
+    }
+
+    /** The item's latest find, or a new one on [acquiredAt] (a day at noon), or now (#194): an old photo's find. */
+    suspend fun findOf(itemId: String, acquiredAt: Long?): String = dao.latestFindId(itemId) ?: newId().also { f ->
+        // A day without a time (a date given is stored at noon): BULK, like "Already went", so no time shows
+        dao.insertFind(Acquisition(id = f, itemId = itemId, acquiredAt = acquiredAt ?: now(), via = Via.BULK, createdAt = now()))
     }
 
     suspend fun editItem(item: Item) {
