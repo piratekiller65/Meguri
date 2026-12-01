@@ -46,7 +46,7 @@ fun WhereDialog(onPick: (AutoBackup.Where) -> Unit, onDismiss: () -> Unit) {
                     Triple(AutoBackup.Where.FILE, R.string.where_file, R.string.where_file_sub),
                     Triple(AutoBackup.Where.SERVER, R.string.where_server, R.string.where_server_sub),
                 ).forEach { (where, title, sub) ->
-                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onPick(where) }.padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).tapShape { onPick(where) }.padding(vertical = 8.dp)) {
                         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                         Text(stringResource(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

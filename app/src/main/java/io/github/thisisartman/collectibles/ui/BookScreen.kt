@@ -322,7 +322,7 @@ fun GroupHeader(
     complete: Boolean = false, open: Boolean = true, onToggle: (() -> Unit)? = null,
 ) {
     // Pinned while its rows scroll, so it needs the page colour behind it
-    val tap = if (onToggle != null) Modifier.clickable(onClick = onToggle).heightIn(min = 48.dp) else Modifier
+    val tap = if (onToggle != null) Modifier.tapShape(onClick = onToggle).heightIn(min = 48.dp) else Modifier
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).then(tap).padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -362,9 +362,9 @@ fun ItemListRow(
 ) {
     val canMark = marking && !r.collected
     val rowAction = if (canMark) {
-        Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
+        Modifier.tapShape().toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
     } else {
-        Modifier.clickable(onClick = onOpen)
+        Modifier.tapShape(onClick = onOpen)
     }
     val state = stringResource(if (r.collected) R.string.state_collected else R.string.state_to_get)
     Row(
@@ -454,7 +454,7 @@ fun LineScreen(
             items(stations, key = { it.item.id }) { r ->
                 val state = stringResource(if (r.collected) R.string.state_collected else R.string.state_to_get)
                 // The whole cell wide, so the marks line up in columns whatever the names' lengths (#298)
-                Column(Modifier.fillMaxWidth().clickable { open(BookPage.Item(r.item.id)) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth().tapShape { open(BookPage.Item(r.item.id)) }.collectedState(state), horizontalAlignment = Alignment.CenterHorizontally) {
                     val isNearest = r.item.id == nearest?.item?.id
                     Box(contentAlignment = Alignment.Center) {
                         Mark(r, 72.dp)

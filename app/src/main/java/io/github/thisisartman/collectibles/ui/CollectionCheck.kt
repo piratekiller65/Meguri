@@ -197,7 +197,7 @@ fun CollectionCheckScreen(
                     items(g.rows, key = { it.item.id }) { r ->
                         val on = r.item.id in ticked
                         Column(
-                            Modifier.clickable(enabled = !r.collected, role = Role.Checkbox) {
+                            Modifier.tapShape(enabled = !r.collected, role = Role.Checkbox) {
                                 ticked = if (on) ticked - r.item.id else ticked + r.item.id
                             }.padding(4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

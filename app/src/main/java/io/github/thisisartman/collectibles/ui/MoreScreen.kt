@@ -324,7 +324,7 @@ fun MoreScreen(
         text = {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                    .toggleable(value = includePhotos, role = Role.Switch, onValueChange = { includePhotos = it }),
+                    .tapShape().toggleable(value = includePhotos, role = Role.Switch, onValueChange = { includePhotos = it }),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -734,7 +734,7 @@ fun MoreScreen(
                 if (types.isEmpty()) Note(stringResource(R.string.cat_empty))
                 types.forEach { t ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { editing = t }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().tapShape { editing = t }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         androidx.compose.material3.Icon(
@@ -1114,7 +1114,7 @@ fun MoreScreen(
                 var dev by remember { mutableStateOf(BuildConfig.DEBUG || io.github.thisisartman.collectibles.debug.DevMode.on(context)) }
                 Row(
                     Modifier.fillMaxWidth()
-                        .toggleable(value = dev, enabled = !BuildConfig.DEBUG, role = Role.Switch, onValueChange = {
+                        .tapShape().toggleable(value = dev, enabled = !BuildConfig.DEBUG, role = Role.Switch, onValueChange = {
                             dev = it; io.github.thisisartman.collectibles.debug.DevMode.set(context, it, vm.log)
                         })
                         .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1276,7 +1276,9 @@ private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = f
     Row(
         Modifier.fillMaxWidth()
             // The section shown beside the list on a tablet held sideways (#151)
-            .then(if (selected) Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
+            // and the press, in the same rounded shape (#316)
+            .tapShape(androidx.compose.foundation.shape.RoundedCornerShape(28.dp))
+            .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer).semantics { this.selected = true } else Modifier)
             .clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
@@ -1378,7 +1380,7 @@ private fun RestoreChoiceDialog(onDismiss: () -> Unit, onPick: (DataJob) -> Unit
 @Composable
 private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+        Modifier.fillMaxWidth().tapShape().toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     ) {
@@ -1396,13 +1398,13 @@ private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (
 @Composable
 private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen: () -> Unit, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(Modifier.weight(1f).tapShape(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.VerticalDivider(Modifier.height(32.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Box(
-            Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.tapShape().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) { androidx.compose.material3.Switch(checked = checked, onCheckedChange = null) }
     }
@@ -1422,7 +1424,7 @@ private fun InfoRow(title: String, sub: String?) {
 @Composable
 private fun MoreRow(title: String, sub: String?, enabled: Boolean = true, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)
+        Modifier.fillMaxWidth().tapShape(enabled = enabled, onClick = onClick)
             .then(if (enabled) Modifier else Modifier.alpha(DISABLED_ALPHA))
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -1449,7 +1451,7 @@ private fun JobRow(
     val result = results[job]
     val enabled = running == null
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)
+        Modifier.fillMaxWidth().tapShape(enabled = enabled, onClick = onClick)
             .then(if (enabled || mine != null) Modifier else Modifier.alpha(DISABLED_ALPHA))
             .heightIn(min = 64.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,

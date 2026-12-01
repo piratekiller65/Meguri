@@ -195,7 +195,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
                 // Adding a name: the result's name in that language, so you see what goes in
                 val shown = suggest?.let { NameGap.nameFrom(h, it) } ?: h.name
                 Column(
-                    Modifier.fillMaxWidth().clickable {
+                    Modifier.fillMaxWidth().tapShape {
                         if (suggest != null) {
                             NameGap.fill(suggest, nameJa, nameEn, h)?.let { (j, e) -> nameJa = j; nameEn = e; hits = emptyList(); message = null }
                                 ?: run { message = noName }

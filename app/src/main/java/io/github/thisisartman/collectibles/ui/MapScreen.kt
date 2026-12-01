@@ -202,7 +202,7 @@ fun PinPopup(
         ) {
             Row(Modifier.heightIn(min = 56.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.weight(1f, fill = false).heightIn(min = 48.dp).clickable { onOpen() },
+                    Modifier.weight(1f, fill = false).heightIn(min = 48.dp).tapShape { onOpen() },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ItemTypeIcon(row.item, PIN_ICON)

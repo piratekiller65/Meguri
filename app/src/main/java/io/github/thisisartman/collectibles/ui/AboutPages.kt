@@ -135,7 +135,7 @@ fun AboutHeader() {
 fun CreditRow(c: Credit) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().then(if (c.url != null) Modifier.clickable { openLink(context, c.url) } else Modifier).heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().then(if (c.url != null) Modifier.tapShape { openLink(context, c.url) } else Modifier).heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

@@ -106,7 +106,7 @@ fun TimelineScreen(
                                 drawCircle(line, radius = 9.dp.toPx(), center = c)
                                 drawCircle(node, radius = 7.dp.toPx(), center = c)
                             }
-                            .clickable { nav.navigate("trip-report?day=${day.start}") }
+                            .tapShape { nav.navigate("trip-report?day=${day.start}") }
                             .padding(start = LINE_ROOM, end = 16.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -144,7 +144,7 @@ private fun lineX(x: Float, width: Float, dir: androidx.compose.ui.unit.LayoutDi
 @Composable
 private fun TimelineRow(row: ItemRow, time: String?, ja: Boolean, modifier: Modifier, onOpen: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onOpen).padding(start = LINE_ROOM, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).tapShape(onClick = onOpen).padding(start = LINE_ROOM, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Mark(row, 40.dp)

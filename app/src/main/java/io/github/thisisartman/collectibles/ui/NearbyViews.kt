@@ -225,7 +225,7 @@ fun KindHeading(kind: PlaceKind, count: Int, folded: Boolean, onToggle: () -> Un
     val action = stringResource(if (folded) R.string.nearby_section_unfold else R.string.nearby_section_fold)
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .clickable(onClickLabel = action, onClick = onToggle)
+            .tapShape(onClickLabel = action, onClick = onToggle)
             .padding(start = 8.dp, end = 8.dp, top = 4.dp)
             .semantics(mergeDescendants = true) { heading(); stateDescription = state },
         verticalAlignment = Alignment.CenterVertically,
@@ -254,7 +254,7 @@ fun MoreTile(size: Dp, hidden: Int, onOpen: () -> Unit) {
     val label = stringResource(R.string.nearby_more_tile, hidden)
     Column(
         // The whole cell wide, centred like the tiles beside it (#298)
-        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.nearby_more_tile_action), onClick = onOpen)
+        Modifier.fillMaxWidth().tapShape(onClickLabel = stringResource(R.string.nearby_more_tile_action), onClick = onOpen)
             .padding(vertical = 6.dp, horizontal = 2.dp)
             .semantics(mergeDescendants = true) { contentDescription = label },
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -207,14 +207,14 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
     }
     Text(
         status.first,
-        Modifier.fillMaxWidth().let { m -> status.second?.let { m.clickable(onClick = it) } ?: m }.padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().let { m -> status.second?.let { m.tapShape(onClick = it) } ?: m }.padding(horizontal = 16.dp, vertical = 8.dp),
         style = MaterialTheme.typography.bodySmall,
         color = if (status.second != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
     when (AlertBlock.of(tripOn || geoOn, notificationsOk, alertsSwitchOn)) {
         AlertBlock.PHONE -> Text(
             stringResource(R.string.notif_off),
-            Modifier.fillMaxWidth().clickable { openAppNotificationSettings(context) }.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().tapShape { openAppNotificationSettings(context) }.padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -334,7 +334,7 @@ fun AlertCategoriesSection(vm: AlertsViewModel = hiltViewModel()) {
         val alerts = t in types
         Row(
             Modifier.fillMaxWidth()
-                .toggleable(value = alerts, role = Role.Switch, onValueChange = {
+                .tapShape().toggleable(value = alerts, role = Role.Switch, onValueChange = {
                     s.types = if (alerts) types - t else types + t; vm.geofences.refreshInBackground(); tick++
                 })
                 .heightIn(min = 56.dp).padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -417,7 +417,7 @@ private fun DistanceSlider(
         if (distances.isNotEmpty()) {
             var open by rememberSaveable { mutableStateOf(true) }
             Row(
-                Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 48.dp),
+                Modifier.fillMaxWidth().tapShape { open = !open }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -434,7 +434,7 @@ private fun DistanceSlider(
                 Column {
                     distances.forEach { d ->
                         Row(
-                            Modifier.fillMaxWidth().clickable { onTarget(d.type) }.heightIn(min = 40.dp).padding(start = 4.dp),
+                            Modifier.fillMaxWidth().tapShape { onTarget(d.type) }.heightIn(min = 40.dp).padding(start = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             TypeDot(d.type)
@@ -476,7 +476,7 @@ private fun SwitchRow(title: String, sub: String?, checked: Boolean, enabled: Bo
     // The whole row is the switch, so the label is read with it and the target is the full width
     Row(
         Modifier.fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .tapShape().toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -493,7 +493,7 @@ private fun SwitchRow(title: String, sub: String?, checked: Boolean, enabled: Bo
 
 @Composable
 private fun MoreLink(title: String, sub: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().tapShape(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

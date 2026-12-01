@@ -269,6 +269,7 @@ fun TripReportScreen(
                             stringResource(R.string.trip_report_day, shortDateText(d), pluralStringResource(R.plurals.timeline_count, n, n)),
                             Modifier.fillMaxWidth()
                                 // The day shown beside the list, highlighted as Settings' section is
+                                .tapShape()
                                 .then(if (selected) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
                                 .selectable(selected = selected, role = Role.Tab, onClick = { day = d })
                                 .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 16.dp),
