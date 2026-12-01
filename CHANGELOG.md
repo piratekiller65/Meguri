@@ -12,6 +12,7 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- A station's Ekitag note reads plainly, "Ekitag since Jul 12, 2024 (JR East Niigata branch). The Ekitag app shows where to tap it.", instead of four lines of catalogue text with an ISO date and a map credit (#324)
 - A failed weekly backup reads in red in Settings and on Data & backup, instead of grey text that looked like any other line (#324)
 - Prefectures are listed in Japan's usual order (Hokkaido to Okinawa) in My book and Rapid check, instead of an order that looked random (#324)
 - A collection page's title reads category first, "Manhole cards · Niigata", as Rapid check does (#324)
