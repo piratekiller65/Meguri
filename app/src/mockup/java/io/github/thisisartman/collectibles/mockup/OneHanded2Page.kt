@@ -121,6 +121,7 @@ fun OneHanded2Page() {
     var kind by rememberSaveable { mutableIntStateOf(0) }
     var leftHand by rememberSaveable { mutableStateOf(false) }
     var searchOpt by rememberSaveable { mutableIntStateOf(0) }
+    var halfWidth by rememberSaveable { mutableStateOf(false) }  // portrait sheet: panel width or 50% of the screen
     var tab by rememberSaveable { mutableStateOf(OhTab.NEARBY) }
     var searching by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -150,7 +151,7 @@ fun OneHanded2Page() {
 
             if (!portrait) {
                 // Landscape: the sheet on the hand's side, full height; beside the stack, or over the wider clusters
-                val beside = kind == 0
+                val beside = true
                 Surface(
                     Modifier.align(if (leftHand) Alignment.TopStart else Alignment.TopEnd).then(handPad(if (beside) CORNER_W else 0.dp))
                         .width(PANEL_W).fillMaxHeight(),
@@ -162,9 +163,11 @@ fun OneHanded2Page() {
                     }
                 }
             } else {
-                // Portrait: full width along the bottom, half height to start
+                // Portrait: on the hand's side, attached beside the cluster (owner, 2026-12-01: full width is less
+                // reachable); panel width or 50% of the screen; half height to start
+                val sheetW = if (halfWidth) maxWidth * 0.5f else PANEL_W
                 Surface(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(with(density) { sheetH.value.toDp() }),
+                    Modifier.align(handAlign).then(handPad(cs.width)).width(sheetW).height(with(density) { sheetH.value.toDp() }),
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 8.dp,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
@@ -178,7 +181,7 @@ fun OneHanded2Page() {
                             }.clickable { if (stowed) snapTo(halfPx) },
                             contentAlignment = Alignment.Center,
                         ) { Box(Modifier.size(40.dp, 5.dp).background(MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp))) }
-                        if (!stowed) Column(Modifier.fillMaxSize().then(handPad(cs.width))) {
+                        if (!stowed) Column(Modifier.fillMaxSize()) {
                             when {
                                 searchOpt == 0 -> SearchBar(Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                                 searchC && searching -> Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -192,8 +195,8 @@ fun OneHanded2Page() {
                 }
                 // B: the search bar rides just above the sheet's top edge
                 if (searchOpt == 1) SearchBar(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = with(density) { sheetH.value.toDp() } + 8.dp)
-                        .padding(horizontal = 16.dp),
+                    Modifier.align(handAlign).then(handPad(cs.width)).width(sheetW)
+                        .padding(bottom = with(density) { sheetH.value.toDp() } + 8.dp).padding(horizontal = 8.dp),
                 )
             }
 
@@ -207,7 +210,7 @@ fun OneHanded2Page() {
             val add = OhItem(Icons.Filled.Add, "Scan or add", false) {}
             Box(Modifier.align(handAlign)) {
                 when (kind) {
-                    0 -> StackCluster(listOfNotNull(search, settings, book, locate, nearby), add)
+                    0 -> StackCluster(listOfNotNull(search, book, locate, nearby, settings), add)
                     1 -> LCluster(leftHand, up = listOf(settings, book), along = listOfNotNull(nearby, locate, search), add = add)
                     2 -> BlockCluster(leftHand, nearby, book, settings, listOfNotNull(locate, search), add)
                     else -> ArcCluster(leftHand, listOfNotNull(book, settings, search, locate, nearby), add)
@@ -232,6 +235,11 @@ fun OneHanded2Page() {
                         }
                     }
                     if (portrait) SingleChoiceSegmentedButtonRow {
+                        listOf(false to "Panel", true to "50%").forEachIndexed { i, (v, l) ->
+                            SegmentedButton(selected = halfWidth == v, onClick = { halfWidth = v }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(l) }
+                        }
+                    }
+                    if (portrait) SingleChoiceSegmentedButtonRow {
                         listOf("A", "B", "C").forEachIndexed { i, l ->
                             SegmentedButton(selected = searchOpt == i, onClick = { searchOpt = i; searching = false }, shape = SegmentedButtonDefaults.itemShape(i, 3)) { Text(l) }
                         }
@@ -243,12 +251,12 @@ fun OneHanded2Page() {
     }
 }
 
-/** 1: one tall island, + at the bottom where the thumb rests. */
+/** 1: one tall island: + at the top, Settings at the bottom (owner, 2026-12-01). */
 @Composable
 private fun StackCluster(items: List<OhItem>, add: OhItem) {
     CornerPad(Modifier) {
+        Box(Modifier.padding(bottom = 10.dp)) { FloatingActionButton(onClick = add.onClick) { Icon(add.icon, add.label) } }
         items.forEach { CornerItem(it.icon, it.label, it.selected, it.onClick) }
-        Box(Modifier.padding(top = 10.dp)) { FloatingActionButton(onClick = add.onClick) { Icon(add.icon, add.label) } }
     }
 }
 
