@@ -108,6 +108,8 @@ There are no museum stamps in the bundled catalogue. Museum stamps exist only as
 
   Back steps out one page at a time, as on a phone.
 
+  One-handed mode (Settings › Appearance, off by default) gathers the islands into one on your hand's side and puts every sheet beside it (section 2.3, Tablets).
+
 ---
 
 ## 2. Pages
@@ -252,6 +254,13 @@ On a tablet Nearby's list is a sheet beside the corner islands, not under them (
 - Back lowers a full sheet to half, after closing a pin's card and clearing the search.
 - The sheet keeps its height when you turn the tablet.
 - Opening a place (a tile, a search result or a pin's card) shows its page inside the sheet (at full height when the tablet is sideways, halfway when it is upright, so the map keeps the top half): a "Back" (icon) arrow and the kind at the top, then the place page as on a phone (section 2.10). The map pans to the place, quickly but visibly, and puts it in the part of the map the sheet leaves uncovered. "Back" returns to the list at the same scroll position; tapping "Nearby" does the same. Other ways in (notifications, My book, Trip) still open the full-screen page for now.
+
+**One-handed mode** (Settings › Appearance, tablets only, off by default; `ui/WideLayout.kt`, `OneHanded`). Everything moves to the side "Handedness" picks:
+- The two corner islands become one tall island in that bottom corner. Top to bottom: +, "Search", "My book", "My location", "Nearby", "Settings". Each works as before (holds included); + opens its card just above the island. A tap lights the whole button as a rounded square. The separate "My location" button is gone; the island's "My location" goes to you, or asks for location when there is no position yet.
+- The sheet sits right beside the island, 420 dp wide, never under it. Landscape: full height, no handle. Portrait: it opens at half height, drags up to full or down to its handle, and leaves the map in view above it and on the open side.
+- "Search" on the island opens the search bar in the sheet and focuses it, raising a stowed sheet to half and closing a place open in it. In portrait the bar shows only after "Search" (or while something is typed), with a cross that closes it; Back closes it too. In landscape the bar stays at the top of the sheet.
+- My book, Settings, Trip, Trip report and Collection check show one pane at a time in the same sheet, in landscape too, with a "Back" (icon) arrow; every other page opens in the sheet beside the island.
+- The map centres pins, your position and an opened place in the part it leaves uncovered: beside the sheet in landscape; in portrait above a half sheet and beside a full one.
 
 ### 2.4 Search (on Nearby)
 
@@ -837,6 +846,7 @@ Tap a row to open its page.
   - Android 10 to 12: opens the phone's language settings, with the note "On this Android version the language is set in your phone's settings. Tapping opens them."
 
 - "Handedness" (tablets only): "Left-handed", "Right-handed" (default). Puts Nearby's sheet on that side; My location moves to the other side in landscape, and above your hand's island in portrait (`ui/WideLayout.kt`).
+- "One-handed mode" (tablets only, under "Handedness"): a switch, off by default, with the line "Puts every control and the sheet on your hand's side". The side is the one "Handedness" picks; see section 2.3, Tablets (`ui/WideLayout.kt`, `OneHanded`).
 
 Each choice is one tap and is saved at once (section 5.1).
 
@@ -1531,6 +1541,7 @@ Not confirmed from code: map pins have no screen-reader access of their own; the
 | Theme | Appearance | "Phone" | `look`: `theme` (`PHONE`, `LIGHT`, `DARK`) |
 | Colours | Appearance (Android 12+) | "Meguri" | `look`: `device_colours` = false |
 | Language | Appearance | English (Android 13+, first start) | Android per-app language |
+| One-handed mode | Appearance (tablets) | Off | `look`: `one_handed` = false |
 | When to alert: Always | Alerts | Off | `alerts`: `geofence_on` = false |
 | When to alert: Travelling (Proximity mode) | Alerts, Trip, quick settings tile | Off | `alerts`: `trip_until` (end time; 0 = off) |
 | Default alert distance | Alerts | 500 m | `alerts`: `radius_m` |
