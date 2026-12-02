@@ -120,7 +120,7 @@ fun DataPickPage(db: CollectiblesDb) {
             Toast.makeText(ctx, "Opens Photos kept in Meguri (unchanged)", Toast.LENGTH_SHORT).show()
         }
         Section(stringResource(io.github.thisisartman.collectibles.R.string.backup_section))
-        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.more_backup), "Choose what goes in, then save it to Downloads") { open = false }
+        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.more_backup), "Back up your data to your preferred folder") { open = false }
         // As today: the row opens the weekly page, the switch turns it on or off
         Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clickable { Toast.makeText(ctx, "Opens Weekly backup (unchanged)", Toast.LENGTH_SHORT).show() }.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -137,7 +137,7 @@ fun DataPickPage(db: CollectiblesDb) {
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.restore_backup), "Bring back all of a backup, or only some of it") { open = true }
+        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.restore_backup), "Restore all, or some, of your data") { open = true }
         Text(
             "Mockup: the rows are today's; Back up now and Restore backup open the new popups. Nothing is saved or restored.",
             Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
