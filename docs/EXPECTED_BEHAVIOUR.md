@@ -936,7 +936,7 @@ Parent of each inner page (`:1240`):
 - Help and about: About, Changelog, Shortcuts, What's new (tablet).
 - Alerts: Alert categories.
 - About: Sources, Fonts and icons, Inspired by, Licences, Privacy.
-- Data & backup: Weekly backup, Photos kept in Meguri, Custom types.
+- Data & backup: Weekly backup, Your Photos, Custom types.
 
 The open section is saveable, so it survives rotation.
 
@@ -998,7 +998,7 @@ Hidden while Alert type is Off (`:239`):
 - **"Allow background activity"**: opens App info (`:297-300`).
 
 ### Data & backup (`ui/MoreScreen.kt`, `ui/DataJobs.kt`, `ui/BackupPlaces.kt`)
-- **"Custom types"** / **"Photos kept in Meguri"**: open their pages (`:901-910`). The photos page is read-only.
+- **"Custom types"** / **"Your Photos"**: open their pages (`:901-910`). The photos page is read-only.
 - **"Back up now"**
   - Does: opens a dialog with "Include photos", "Save" and "Cancel". "Save" opens the system create-file picker and writes the backup (`:299-343`, `:916-918`).
   - Also:

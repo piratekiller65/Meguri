@@ -833,7 +833,7 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 |---|---|
 | "Appearance", "Alerts", "Notifications", "Data & backup", "Catalogue", "Help and about" | Settings list |
 | "Alert categories" | "Alerts" |
-| "Weekly backup", "Photos kept in Meguri", "Custom types" | "Data & backup" |
+| "Weekly backup", "Your Photos", "Custom types" | "Data & backup" |
 | "Regions", "Installed catalogues" | "Catalogue" |
 | "About", "Shortcuts", "What's new" (tablets only) | "Help and about" |
 | "Map and data sources", "Fonts and icons", "Third-party licences", "Privacy" | "About" |
@@ -952,7 +952,7 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
 
 **"Data"**
 - "Custom types", with their names, or "None yet". Tap: the Custom types page (section 2.21.8). Called "Categories" › "Your categories" before #300.
-- "Photos kept in Meguri", with "%1$d photos · %2$s" (count and size). Tap: the Photos kept page.
+- "Your Photos", with "%1$d photos · %2$s" (count and size). Tap: the Photos kept page.
 
 **"Backup"** (Figure 22)
 - "Back up now", with "Saves a file with your finds, with or without photos". Tap: a dialog, "Include your photos? The file is larger with them.", with "Cancel", "Without photos" and "With photos". Either choice opens Android's save dialog, named `meguri-backup-photos-YYYYMMDD-HHMM.zip` or `meguri-backup-YYYYMMDD-HHMM.zip`. Then a snackbar "Saved %1$s: %2$s" (file name and counts, such as "21 finds, 119 items"), "Backup saved: %1$s", or "Couldn't save the backup".
@@ -988,7 +988,7 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
   - "Keep": "Last 2", "Last 4", "Last 8" ("Last 4" to start with). "Older backups are removed, unless the newest has fewer finds than the one before."
   - "Back up now", with the state line. Tap: starts a backup in the background, and the snackbar "Backing up…".
 
-#### 2.21.7 Photos kept in Meguri
+#### 2.21.7 Your Photos
 
 (`ui/MoreScreen.kt:526-547`)
 - "…" while counting.
@@ -1366,7 +1366,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 - **Look.** Six colours (#7A5AA8, #2F6F8F, #A8611F, #4F7A2E, #A83A6E, #5A6470) and nine icons (`ui/CustomTypes.kt:53-57`).
 - **Card, stamp or other.** Taken from the icon: card, manhole and dam icons make a card category; stamp, museum, station, goshuin and Ekitag icons a stamp category; the general icon "other" (`ui/CustomTypes.kt:71-75`). Nearby lists card categories under "Cards", stamp categories under "Stamps", and others under "Other".
 - **"Note what I paid".** Adds "What you paid" to the Add form and to each find's dialog. On by default in the category dialog; off for a category made from the Add form.
-- **Where they show.** A tile on My book (always "your own", counted against the items in it), a page in Rapid check, a heading on Photos kept in Meguri, the share pick sheet, and notebook stamp matching for stamp categories.
+- **Where they show.** A tile on My book (always "your own", counted against the items in it), a page in Rapid check, a heading on Your Photos, the share pick sheet, and notebook stamp matching for stamp categories.
 - **Limits.** Your own categories never alert. A category can be removed only when it holds no items.
 
 ### 3.16 Loading a catalogue (CSV)

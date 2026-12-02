@@ -117,7 +117,7 @@ fun DataPickPage(db: CollectiblesDb) {
             Toast.makeText(ctx, "Opens Custom types (unchanged)", Toast.LENGTH_SHORT).show()
         }
         SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.photos_kept), n(kinds.sumOf { it.photos }, "photo", "photos")) {
-            Toast.makeText(ctx, "Opens Photos kept in Meguri (unchanged)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "Opens Your Photos (next to rework)", Toast.LENGTH_SHORT).show()
         }
         Section(stringResource(io.github.thisisartman.collectibles.R.string.backup_section))
         SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.more_backup), "Back up your data to your preferred folder") { open = false }
@@ -133,7 +133,7 @@ fun DataPickPage(db: CollectiblesDb) {
             Box(Modifier.width(1.dp).heightIn(min = 32.dp).background(MaterialTheme.colorScheme.outlineVariant))
             androidx.compose.material3.Switch(
                 checked = weekly,
-                onCheckedChange = { weekly = it; Toast.makeText(ctx, if (it) "Weekly backup on. Always takes everything" else "Weekly backup off", Toast.LENGTH_SHORT).show() },
+                onCheckedChange = { weekly = it; Toast.makeText(ctx, if (it) "Weekly backup on. Saves all your data every week." else "Weekly backup off", Toast.LENGTH_SHORT).show() },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }

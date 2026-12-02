@@ -602,7 +602,7 @@
     <string name="alerts_station_short">Only where you get off today</string>
     <string name="backup_section">Backup</string>
     <string name="photos_section">Photos</string>
-    <string name="photos_kept">Photos kept in Meguri</string>
+    <string name="photos_kept">Your Photos</string>
     <plurals name="photos_kept_sub"><item quantity="one">%1$d photo, %2$s</item><item quantity="other">%1$d photos, %2$s</item></plurals>
     <string name="photos_kept_note">Meguri keeps its own copy of each photo you add, so it stays even if you delete it from the gallery. Backups with photos carry them to a new phone. %1$d photos, %2$s.</string>
     <string name="photos_none">No photos yet. Photos you add to a find show here.</string>

@@ -590,7 +590,7 @@
     <string name="alerts_station_short">今日降りる駅だけ</string>
     <string name="backup_section">バックアップ</string>
     <string name="photos_section">写真</string>
-    <string name="photos_kept">Meguriに保存した写真</string>
+    <string name="photos_kept">あなたの写真</string>
     <plurals name="photos_kept_sub"><item quantity="other">%1$d枚、%2$s</item></plurals>
     <string name="photos_kept_note">Meguriは追加した写真のコピーを持つので、ギャラリーから消しても残ります。写真付きバックアップで新しいスマホへ移せます。%1$d枚、%2$s。</string>
     <string name="photos_none">まだ写真がありません。記録に追加した写真がここに表示されます。</string>
