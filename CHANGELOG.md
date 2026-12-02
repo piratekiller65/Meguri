@@ -18,6 +18,7 @@ The story and highlights are written at release time; this list grows with each 
 - Nearby tapped again on Nearby pulls the sheet up to full height (searching stays on + and in the search bar)
 - Holds work from any page: hold Nearby to open it at full height, hold My book to open Settings
 - Every tap on the bar and the islands gives a light tick; a hold keeps its stronger buzz
+- Test versions say so on their icon: a banner along the bottom reads DEV (blue), ALPHA (green) or BETA (black); stable releases keep the plain icon
 - Rapid check counts everything, as My book does, so the same category shows the same numbers on both (#324)
 - My book: a category with no total (Goshuin, Museum stamps, Spots) shows its count in a plain circle, not a full ring that looked complete (#324)
 - Your own places are called Spots in English (スポット in Japanese, as before); Nearby's Places view keeps its name (#324)
