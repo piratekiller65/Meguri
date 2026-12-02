@@ -48,6 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.thisisartman.collectibles.data.CollectiblesDb
 import io.github.thisisartman.collectibles.data.ItemType
@@ -64,6 +65,17 @@ private class Kind(val key: String, val type: ItemType, val customName: String?,
 private enum class Part { COLLECTIBLES, PHOTOS, TRIPS, SETTINGS }
 
 private fun n(count: Int, one: String, many: String) = "$count " + if (count == 1) one else many
+
+/** Owner, 2026-12-02: the numbers stand out. */
+private fun boldNumbers(text: String) = androidx.compose.ui.text.buildAnnotatedString {
+    var at = 0
+    Regex("\\d+").findAll(text).forEach { m ->
+        append(text.substring(at, m.range.first))
+        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(m.value) }
+        at = m.range.last + 1
+    }
+    append(text.substring(at))
+}
 
 /**
  * Owner, 2026-12-02 (second round): Back up and Restore each in a popup with one button. The popup shows a few parts
@@ -138,11 +150,15 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
                     }
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 }
-                // What it takes, in one word: all ticked is Everything, anything unticked is Custom
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (restore) "What to restore" else "What to back up", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (everything) "Everything" else "Custom", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
+                // What it takes, as a plain line (owner: on the right in colour it looked like a button)
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append(if (restore) "What to restore: " else "What to back up: ")
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(if (everything) "Everything" else "Custom") }
+                    },
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 // Collectibles: one box for all of them, the arrow opens the kinds
                 Line(role = Role.Checkbox, onClick = { if (offKinds.isEmpty()) offKinds.addAll(kinds.map { it.key }) else offKinds.clear() }) {
                     TriStateCheckbox(state = collectiblesState, onClick = null)
@@ -150,8 +166,8 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
                     Column(Modifier.weight(1f)) {
                         Text("Collectibles", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            if (offKinds.isEmpty()) n(kinds.sumOf { it.finds }, "find", "finds") + " · " + n(kinds.size, "type", "types")
-                            else "${picked.size} of ${kinds.size} types · " + n(picked.sumOf { it.finds }, "find", "finds"),
+                            boldNumbers(if (offKinds.isEmpty()) n(kinds.sumOf { it.finds }, "find", "finds") + " · " + n(kinds.size, "type", "types")
+                            else "${picked.size} of ${kinds.size} types · " + n(picked.sumOf { it.finds }, "find", "finds")),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -172,15 +188,15 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Text(k.customName ?: stringResource(k.type.label()), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                Text(k.finds.toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(boldNumbers(k.finds.toString()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
                 }
                 val photos = picked.sumOf { it.photos }
-                PartLine(Part.PHOTOS !in offParts, "Photos", if (picked.isEmpty()) "Tick a type to take its photos" else n(photos, "photo", "photos") + " of the types ticked", enabled = picked.isNotEmpty()) { toggle(Part.PHOTOS) }
+                PartLine(Part.PHOTOS !in offParts, "Photos", if (picked.isEmpty()) "Tick a type to take its photos" else n(photos, "photo", "photos") + " taken/added", enabled = picked.isNotEmpty()) { toggle(Part.PHOTOS) }
                 PartLine(Part.TRIPS !in offParts, "Trips", "Your trip routes, day by day") { toggle(Part.TRIPS) }
-                PartLine(Part.SETTINGS !in offParts, "Settings", "Alerts, appearance, your categories") { toggle(Part.SETTINGS) }
+                PartLine(Part.SETTINGS !in offParts, "Settings", "Your saved preferences") { toggle(Part.SETTINGS) }
                 if (restore) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Way(!replace, "Add to what's here", "Nothing is removed. Where they differ, you pick.") { replace = false }
@@ -212,7 +228,7 @@ private fun PartLine(on: Boolean, title: String, sub: String, enabled: Boolean =
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(boldNumbers(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
