@@ -98,12 +98,33 @@ private sealed interface Look {
     data class Found(val name: String, val source: String, val check: Boolean) : Look
     data object None : Look
     data object Offline : Look
-    data class Done(val name: String) : Look
+    /** Added; [link] is the full Google Maps address when the name was copied from Maps. */
+    data class Done(val name: String, val link: String? = null) : Look
 }
 
 /** What Google Maps' Share, Copy puts on the clipboard: the name first, then perhaps an address and a link. */
 private fun nameFromCopied(text: String): String? =
     text.substringBefore("http").lines().map { it.trim().trimEnd('·', '-', '|').trim() }.firstOrNull { it.isNotBlank() }?.takeIf { it.length <= 80 }
+
+/**
+ * The full Google Maps address for what was copied (owner, 2026-12-03: full links, never short ones). Share, Copy gives a
+ * maps.app.goo.gl link; following its redirects once, without opening the page, gives https://www.google.com/maps/place/...
+ */
+private suspend fun fullMapsLink(text: String): String? = withContext(Dispatchers.IO) {
+    var url = Regex("https?://\\S+").find(text)?.value ?: return@withContext null
+    repeat(6) {
+        val host = runCatching { java.net.URL(url).host }.getOrNull() ?: return@withContext null
+        if (host.endsWith("google.com") && url.contains("/maps")) return@withContext url
+        if (!host.endsWith("goo.gl") && !host.endsWith("google.com")) return@withContext null
+        val c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            instanceFollowRedirects = false; connectTimeout = 8_000; readTimeout = 8_000; requestMethod = "HEAD"
+            setRequestProperty("User-Agent", io.github.thisisartman.collectibles.data.UserAgent.value)
+        }
+        val next = runCatching { c.responseCode; c.getHeaderField("Location") }.getOrNull().also { c.disconnect() } ?: return@withContext null
+        url = java.net.URL(java.net.URL(url), next).toString()
+    }
+    null
+}
 
 /**
  * Owner, 2026-12-02: places named in one language only. Each is looked up on OpenStreetMap, then Wikidata, on its own or
@@ -124,7 +145,7 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
     var askAddAll by remember { mutableStateOf<Pair<List<OneName>, Int>?>(null) }
     // The place sent to Google Maps, read back from the clipboard on return
     var inMaps by remember { mutableStateOf<OneName?>(null) }
-    var fromMaps by remember { mutableStateOf<Pair<OneName, String>?>(null) }
+    var fromMaps by remember { mutableStateOf<Triple<OneName, String, String?>?>(null) }
 
     fun left(p: OneName) = state[p.item.id].let { it == null || it == Look.Idle || it == Look.Offline }
     val remaining = places.count { left(it) }
@@ -140,7 +161,8 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                     val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
                     val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
                     val name = text?.let { nameFromCopied(it) }
-                    if (name != null && name != p.item.nameJa) fromMaps = p to NameSources.keepStation(p.item.nameJa, name, p.missingEn)
+                    val link = text?.let { runCatching { fullMapsLink(it) }.getOrNull() }
+                    if (name != null && name != p.item.nameJa) fromMaps = Triple(p, NameSources.keepStation(p.item.nameJa, name, p.missingEn), link)
                     inMaps = null
                 }
             }
@@ -246,7 +268,7 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
         dismissButton = { TextButton(onClick = { askAddAll = null }) { Text("Cancel") } },
     ) }
 
-    fromMaps?.let { (p, name) ->
+    fromMaps?.let { (p, name, link) ->
         AlertDialog(
             onDismissRequest = { fromMaps = null },
             title = { Text("Use this name?") },
@@ -255,9 +277,10 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                     Text(p.item.nameJa, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
                     Text("Copied from Google Maps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    if (link != null) Text(link, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                 }
             },
-            confirmButton = { TextButton(onClick = { state[p.item.id] = Look.Done(name); fromMaps = null }) { Text("Use this") } },
+            confirmButton = { TextButton(onClick = { state[p.item.id] = Look.Done(name, link); fromMaps = null }) { Text("Use this") } },
             dismissButton = { TextButton(onClick = { editing = p to name; fromMaps = null }) { Text("Edit") } },
         )
     }
@@ -319,7 +342,10 @@ private fun PlaceRow(p: OneName, look: Look, runningAll: Boolean, lookUp: () -> 
                 }
             }
             Look.Offline -> Text("No connection. Try again when you're online.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
-            is Look.Done -> Text(bold("Added: ${look.name} (mockup, not saved)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+            is Look.Done -> Column {
+                Text(bold("Added: ${look.name} (mockup, not saved)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+                look.link?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 2.dp)) }
+            }
             else -> {}
         }
     }
