@@ -632,17 +632,16 @@
         <item quantity="other">It has %1$d collectibles. To remove the category, remove them first: open each, then More options, Remove collectible.</item>
     </plurals>
     <string name="cat_empty">No custom types yet.</string>
-    <string name="alerts_target_own">Custom distance. The other categories use the default.</string>
-    <string name="alerts_target_same">Uses the default. Move the slider to set a custom distance.</string>
-    <string name="alerts_use_main">Revert to default</string>
     <string name="cat_save">Save</string>
     <string name="about_dev_mode">Developer mode</string>
     <string name="about_dev_mode_sub">Logs every tap, page, import, backup and scan, so a problem can be traced. Open them in Help and about, then Logs.</string>
     <string name="about_dev_mode_dev">Always on in the dev build: every tap, page, import, backup and scan is logged.</string>
-    <string name="alerts_distances">Within distance</string>
+    <string name="alerts_distances">Set custom alert distance</string>
+    <string name="alerts_main_sub">Alerts for every category, unless set below.</string>
+    <string name="alerts_same_as">Same as above (%1$s)</string>
+    <string name="alerts_distance_for">Distance for %1$s</string>
     <string name="alerts_distances_hide">Hide distances</string>
     <string name="alerts_distances_show">Show distances</string>
-    <string name="alerts_default_mark">Default</string>
     <string name="cat_yours">Custom types</string>
     <string name="alerts_line_trip">Travelling</string>
     <plurals name="alerts_line_categories">

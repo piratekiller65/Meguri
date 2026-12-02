@@ -616,17 +616,16 @@
         <item quantity="other">%1$d件のアイテムがあります。カテゴリーを削除するには、各アイテムを開き、その他のオプションから削除してください。</item>
     </plurals>
     <string name="cat_empty">まだ自分のカテゴリーがありません。</string>
-    <string name="alerts_target_own">カスタムの距離です。ほかのカテゴリーはデフォルトを使います。</string>
-    <string name="alerts_target_same">デフォルトを使っています。スライダーを動かすとカスタムの距離になります。</string>
-    <string name="alerts_use_main">デフォルトに戻す</string>
     <string name="cat_save">保存</string>
     <string name="about_dev_mode">開発者モード</string>
     <string name="about_dev_mode_sub">タップ、画面、読み込み、バックアップ、スキャンをすべて記録し、不具合を追えるようにします。「ヘルプと情報」の「ログ」で見られます。</string>
     <string name="about_dev_mode_dev">開発版では常にオン：タップ、画面、読み込み、バックアップ、スキャンをすべて記録します。</string>
-    <string name="alerts_distances">通知する距離</string>
+    <string name="alerts_distances">カテゴリーごとの距離を設定</string>
+    <string name="alerts_main_sub">下で設定したもの以外は、すべてのカテゴリーでこの距離を使います。</string>
+    <string name="alerts_same_as">上と同じ（%1$s）</string>
+    <string name="alerts_distance_for">%1$sの距離</string>
     <string name="alerts_distances_hide">距離を隠す</string>
     <string name="alerts_distances_show">距離を表示</string>
-    <string name="alerts_default_mark">デフォルト</string>
     <string name="cat_yours">自分のカテゴリー</string>
     <string name="alerts_line_trip">移動中</string>
     <plurals name="alerts_line_categories">
