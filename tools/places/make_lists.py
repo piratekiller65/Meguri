@@ -15,7 +15,7 @@ from make_places import fetch, km, marks_from_kana, NOT_A_PLACE
 
 CATS = {
     #  osm filter (Overpass), Wikidata class, English word, Japanese word kept on the name, kana word on the reading
-    "stations":   ('nwr[railway=station][name]', "Q55488", "Station", "駅", "えき"),
+    "stations":   ('nwr[railway~"^(station|halt)$"][name]', "Q55488", "Station", "駅", "えき"),
     "dams":       ('nwr[waterway=dam][name]', "Q12323", "Dam", "ダム", "だむ"),
     "roadside":   ('nwr[name~"^道の駅"]', "Q1187691", "", "", ""),
     "museums":    ('nwr[tourism=museum][name]', "Q33506", "", "", ""),
@@ -27,7 +27,8 @@ HAS_JA = lambda s: any(ord(c) >= 0x3000 for c in s)
 
 
 def wikidata(cls, qid):
-    if not cls:
+    import os
+    if not cls or os.environ.get("SKIP_WDQS"):  # SKIP_WDQS=1 when the query service is down: linked labels still come
         return []
     q = f"""SELECT ?i ?ja ?en ?kana ?c WHERE {{
       ?i wdt:P31 ?t . ?t wdt:P279? wd:{cls} .
@@ -100,8 +101,26 @@ def build(cat, pref, qid, out):
             if jword and not p["ja"].endswith(jword) and o["ja"].endswith(jword):
                 p["ja"] = o["ja"]
         else:
-            places.append(dict(ja=o["ja"], en_wd="", en_osm=o["en"], kana=o["kana"], wd="", osm=o["osm"], lat=o["lat"], lng=o["lng"], operator=o["operator"]))
+            places.append(dict(ja=o["ja"], en_wd="", en_osm=o["en"], kana=o["kana"], wd=o["wd"], osm=o["osm"], lat=o["lat"], lng=o["lng"], operator=o["operator"]))
     places = [p for p in places if not NOT_A_PLACE.search(p["ja"])]
+    # Wikidata items that OpenStreetMap links to: English label and kana reading through the plain API, which keeps
+    # working when the query service is overloaded (it was, all night on 2026-12-02)
+    need = sorted({p["wd"] for p in places if re.fullmatch(r"Q\d+", p["wd"] or "") and not p["en_wd"]})
+    got = {}
+    for i in range(0, len(need), 50):
+        d = fetch("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels%7Cclaims&languages=en&ids=" + "%7C".join(need[i:i + 50]))
+        for k, v in d.get("entities", {}).items():
+            kana = ""
+            for c in v.get("claims", {}).get("P1814", []):
+                kana = c.get("mainsnak", {}).get("datavalue", {}).get("value", "") or kana
+            got[k] = (v.get("labels", {}).get("en", {}).get("value", ""), kana)
+        time.sleep(1)
+    for p in places:
+        if p["wd"] in got:
+            p["en_wd"] = p["en_wd"] or got[p["wd"]][0]
+            p["kana"] = p["kana"] or got[p["wd"]][1]
+    if need:
+        print(f"  Wikidata labels for {len(need)} linked items, {sum(bool(v[0]) for v in got.values())} with English")
     if cat == "stations":
         # The catalogue names stations with 駅; OpenStreetMap names them without it
         for p in places:
@@ -128,7 +147,7 @@ def build(cat, pref, qid, out):
         rows.append(dict(category=cat, name_ja=p["ja"], name_en=en, kana=p["kana"], source=src, sure=sure,
                          en_wikidata=p["en_wd"], en_osm=p["en_osm"], operator=p["operator"], checked="", official_name_seen_at="",
                          new_to_osm="yes" if en and not p["en_osm"] else "", lat=f"{p['lat']:.6f}", lng=f"{p['lng']:.6f}",
-                         google_maps=f"https://www.google.com/maps/search/?api=1&query={q}%20{p['lat']:.5f}%2C{p['lng']:.5f}",
+                         google_maps=f"https://www.google.com/maps/place/{q}/@{p['lat']:.6f},{p['lng']:.6f},17z",
                          wikidata=p["wd"], osm=p["osm"]))
     if rows:
         with open(f"{out}/{pref}-{cat}.csv", "w", encoding="utf-8", newline="") as f:

@@ -252,7 +252,7 @@ def main(pref, qid, pref_ja, out):
         review.append(dict(kind=p["kind"], name_ja=p["ja"], name_en=en, kana=p["kana"], source=src, sure=sure,
                            en_wikidata=p["en_wd"], en_osm=p["en_osm"], checked="", official_name_seen_at="",
                            new_to_osm="yes" if en and not p["en_osm"] else "", lat=f"{p['lat']:.6f}", lng=f"{p['lng']:.6f}",
-                           google_maps=f"https://www.google.com/maps/search/?api=1&query={q}%20{p['lat']:.5f}%2C{p['lng']:.5f}",
+                           google_maps=f"https://www.google.com/maps/place/{q}/@{p['lat']:.6f},{p['lng']:.6f},17z",
                            wikidata=p["wd"], osm=p["osm"]))
     for name, data in ((f"{pref}-goshuin.csv", rows), (f"{pref}-review.csv", review)):
         with open(f"{out}/{name}", "w", encoding="utf-8", newline="") as f:
