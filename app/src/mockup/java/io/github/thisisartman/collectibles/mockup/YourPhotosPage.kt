@@ -83,18 +83,35 @@ private class Shot(val photo: Photo, val item: Item, val kind: Int, val bytes: L
 
 private class Pair2(val a: Shot, val b: Shot, val exact: Boolean)
 
-private class Data(val shots: List<Shot>, val pairs: List<Pair2>)
+private class Data(val shots: List<Shot>, val pairs: List<Pair2>?) // pairs: null while still checking
 
 private sealed interface Screen {
     data object Home : Screen
     data class Group(val type: ItemType, val kind: Int?) : Screen
     data object Duplicates : Screen
     data object Space : Screen
+    data object Names : Screen
+}
+
+/** Plural names for a type's kinds of photo. In the app these become strings (en and ja). */
+@Composable
+private fun kindPlural(kind: Int): String = when (kind) {
+    io.github.thisisartman.collectibles.R.string.kind_card -> "Cards"
+    io.github.thisisartman.collectibles.R.string.kind_manhole -> "Manhole covers"
+    io.github.thisisartman.collectibles.R.string.kind_station_stamp -> "Station stamps"
+    io.github.thisisartman.collectibles.R.string.kind_ekitag -> "Ekitags"
+    io.github.thisisartman.collectibles.R.string.kind_station -> "Station photos"
+    io.github.thisisartman.collectibles.R.string.kind_place -> "Location photos"
+    io.github.thisisartman.collectibles.R.string.kind_goshuin -> "Goshuin"
+    io.github.thisisartman.collectibles.R.string.kind_shrine -> "Shrine and temple photos"
+    io.github.thisisartman.collectibles.R.string.photo_kind_stamp -> "Stamps"
+    io.github.thisisartman.collectibles.R.string.kind_item -> "Photos of the collectible"
+    else -> stringResource(kind)
 }
 
 private fun mb(b: Long) = if (b >= 1_000_000) "%.1f MB".format(b / 1_000_000.0) else "${b / 1000} KB"
 
-private fun bold(text: String) = androidx.compose.ui.text.buildAnnotatedString {
+internal fun bold(text: String) = androidx.compose.ui.text.buildAnnotatedString {
     var at = 0
     Regex("[0-9][0-9.]*").findAll(text).forEach { m ->
         append(text.substring(at, m.range.first))
@@ -115,15 +132,19 @@ private fun dHash(bmp: Bitmap): Long {
     return h
 }
 
-private suspend fun load(ctx: Context, db: CollectiblesDb): Data = withContext(Dispatchers.IO) {
+private suspend fun loadShots(ctx: Context, db: CollectiblesDb): List<Shot> = withContext(Dispatchers.IO) {
     val d = db.dao()
     val items = d.allItems().associateBy { it.id }
     val itemOfFind = d.allFinds().associate { it.id to it.itemId }
-    val shots = d.allPhotos().filter { PhotoStore.isApp(it.contentUri) }.mapNotNull { p ->
+    d.allPhotos().filter { PhotoStore.isApp(it.contentUri) }.mapNotNull { p ->
         val item = itemOfFind[p.acquisitionId]?.let { items[it] } ?: return@mapNotNull null
         val orig = p.originalUri?.let { PhotoStore.file(ctx, it).length() } ?: 0L
         Shot(p, item, kindLabel(item.type, p.role), PhotoStore.file(ctx, p.contentUri).length(), orig)
     }
+}
+
+/** The slow part, run after the page is up. In the app each photo's fingerprint is kept when it is added. */
+private suspend fun findPairs(ctx: Context, shots: List<Shot>): List<Pair2> = withContext(Dispatchers.IO) {
     // Exact copies: the same bytes. Looks alike: a near-identical picture (a few bits apart), not already an exact copy
     val md5 = shots.associateWith { s ->
         runCatching { MessageDigest.getInstance("MD5").digest(PhotoStore.file(ctx, s.photo.contentUri).readBytes()).joinToString("") { "%02x".format(it) } }.getOrDefault(s.photo.id)
@@ -141,7 +162,7 @@ private suspend fun load(ctx: Context, db: CollectiblesDb): Data = withContext(D
             if (java.lang.Long.bitCount(ha xor hb) <= limit) pairs += Pair2(a, b, false)
         }
     }
-    Data(shots, pairs)
+    pairs
 }
 
 /**
@@ -154,7 +175,12 @@ private suspend fun load(ctx: Context, db: CollectiblesDb): Data = withContext(D
 @Composable
 fun YourPhotosPage(db: CollectiblesDb) {
     val ctx = LocalContext.current
-    val data by produceState<Data?>(null) { value = load(ctx, db) }
+    val data by produceState<Data?>(null) {
+        val shots = loadShots(ctx, db)
+        value = Data(shots, null)
+        value = Data(shots, findPairs(ctx, shots))
+    }
+    val oneName by produceState(emptyList<OneName>()) { value = oneNamePlaces(db) }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var viewing by remember { mutableStateOf<Shot?>(null) }
     BackHandler(enabled = viewing != null || screen != Screen.Home) { if (viewing != null) viewing = null else screen = Screen.Home }
@@ -163,9 +189,10 @@ fun YourPhotosPage(db: CollectiblesDb) {
         when {
             d == null -> Column(Modifier.padding(24.dp)) { Text("Reading your photos…") }
             else -> when (val s = screen) {
-                Screen.Home -> Home(d, open = { screen = it })
+                Screen.Home -> Home(d, oneName, open = { screen = it })
+                Screen.Names -> NameReview(oneName, back = { screen = Screen.Home })
                 is Screen.Group -> GroupGrid(d.shots.filter { it.item.type == s.type && (s.kind == null || it.kind == s.kind) }, s, back = { screen = Screen.Home }) { viewing = it }
-                Screen.Duplicates -> Duplicates(d.pairs, back = { screen = Screen.Home }) { viewing = it }
+                Screen.Duplicates -> Duplicates(d.pairs.orEmpty(), back = { screen = Screen.Home }) { viewing = it }
                 Screen.Space -> Space(d.shots, back = { screen = Screen.Home })
             }
         }
@@ -182,23 +209,29 @@ private fun Bar(title: String, back: (() -> Unit)?, actions: @Composable () -> U
     }
 
 @Composable
-private fun Home(d: Data, open: (Screen) -> Unit) {
+private fun Home(d: Data, oneName: List<OneName>, open: (Screen) -> Unit) {
     val ctx = LocalContext.current
     val total = d.shots.sumOf { it.bytes }
     val origs = d.shots.filter { it.originalBytes > 0 }
-    val exact = d.pairs.count { it.exact }
-    val alike = d.pairs.size - exact
+    val exact = d.pairs?.count { it.exact } ?: 0
+    val alike = (d.pairs?.size ?: 0) - exact
     val byType = d.shots.groupBy { it.item.type }.toList().sortedByDescending { it.second.size }
     val openTypes = remember { mutableStateListOf<ItemType>() }
     LazyColumn(Modifier.fillMaxSize()) {
         item { Bar("Your Photos", back = { Toast.makeText(ctx, "Back to Data & backup", Toast.LENGTH_SHORT).show() }) }
+        // Owner, 2026-12-02: places named in one language only, pointed out at the top (also on My book)
+        if (oneName.isNotEmpty()) item { NameNotice(oneName) { open(Screen.Names) } }
         item {
             Text(bold("${d.shots.size} photos | ${mb(total + origs.sumOf { it.originalBytes })} on this phone"), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyLarge)
         }
         // Clean up first: the two things to do
         item {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Tile(Modifier.weight(1f), Icons.Outlined.ContentCopy, "Duplicates", if (d.pairs.isEmpty()) "None found" else "$exact exact | $alike look alike") { open(Screen.Duplicates) }
+                Tile(Modifier.weight(1f), Icons.Outlined.ContentCopy, "Duplicates", when {
+                    d.pairs == null -> "Checking…"
+                    d.pairs.isEmpty() -> "None found"
+                    else -> "$exact exact | $alike look alike"
+                }, busy = d.pairs == null) { if (d.pairs != null) open(Screen.Duplicates) }
                 Tile(Modifier.weight(1f), Icons.Outlined.Storage, "Free up space", if (origs.isEmpty()) "Nothing to clear" else "${mb(origs.sumOf { it.originalBytes })} can be cleared") { open(Screen.Space) }
             }
         }
@@ -207,10 +240,11 @@ private fun Home(d: Data, open: (Screen) -> Unit) {
             item(key = type.name) {
                 val expanded = type in openTypes
                 val color = LocalTypeColors.current.of(type)
-                Row(
-                    Modifier.fillMaxWidth().clickable { open(Screen.Group(type, null)) }.heightIn(min = 64.dp).padding(start = 16.dp, end = 4.dp),
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                  Row(
+                    Modifier.weight(1f).clickable { open(Screen.Group(type, null)) }.heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                ) {
+                  ) {
                     Box(Modifier.size(36.dp).clip(CircleShape).background(color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
                         Icon(androidx.compose.ui.res.painterResource(typeIcon(type)), contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
                     }
@@ -219,7 +253,9 @@ private fun Home(d: Data, open: (Screen) -> Unit) {
                         Text(stringResource(type.pluralLabel()), style = MaterialTheme.typography.bodyLarge)
                         Text(bold("${shots.size} photos | ${mb(shots.sumOf { it.bytes })}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { if (expanded) openTypes.remove(type) else openTypes.add(type) }) {
+                  }
+                    Box(Modifier.width(1.dp).heightIn(min = 32.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                    IconButton(modifier = Modifier.padding(horizontal = 8.dp), onClick = { if (expanded) openTypes.remove(type) else openTypes.add(type) }) {
                         Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = if (expanded) "Hide kinds" else "Show kinds")
                     }
                 }
@@ -229,7 +265,7 @@ private fun Home(d: Data, open: (Screen) -> Unit) {
                             Modifier.fillMaxWidth().clickable { open(Screen.Group(type, kind)) }.heightIn(min = 48.dp).padding(end = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(stringResource(kind), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(kindPlural(kind), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Text(bold("${ks.size} | ${mb(ks.sumOf { it.bytes })}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -241,10 +277,14 @@ private fun Home(d: Data, open: (Screen) -> Unit) {
 }
 
 @Composable
-private fun Tile(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: () -> Unit) =
+private fun Tile(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, busy: Boolean = false, onClick: () -> Unit) =
     Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(14.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.weight(1f))
+                if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            }
             Spacer(Modifier.heightIn(min = 8.dp))
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(bold(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -265,7 +305,7 @@ private fun GroupGrid(shots: List<Shot>, s: Screen.Group, back: () -> Unit, view
     val ctx = LocalContext.current
     var selecting by remember { mutableStateOf(false) }
     val picked = remember { mutableStateListOf<String>() }
-    val title = stringResource(s.type.label()) + (s.kind?.let { " | " + stringResource(it) } ?: "")
+    val title = stringResource(s.type.pluralLabel()) + (s.kind?.let { " | " + kindPlural(it) } ?: "")
     Column(Modifier.fillMaxSize()) {
         Bar(if (selecting) "${picked.size} selected" else title, back = { if (selecting) { selecting = false; picked.clear() } else back() }) {
             TextButton(onClick = { selecting = !selecting; picked.clear() }) { Text(if (selecting) "Done" else "Select") }

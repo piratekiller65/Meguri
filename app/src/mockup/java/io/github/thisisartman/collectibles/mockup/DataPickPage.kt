@@ -104,6 +104,13 @@ fun DataPickPage(db: CollectiblesDb) {
     }
     var open by remember { mutableStateOf<Boolean?>(null) } // false: Back up, true: Restore
     var weekly by remember { mutableStateOf(false) }
+    val oneName by androidx.compose.runtime.produceState(emptyList<OneName>()) { value = oneNamePlaces(db) }
+    var names by remember { mutableStateOf(false) }
+    if (names) {
+        androidx.activity.compose.BackHandler { names = false }
+        NameReview(oneName, back = { names = false })
+        return
+    }
     val ctx = LocalContext.current
     // The whole of Settings › Data & backup as it is today, rows in the same order with the same words; only
     // what Back up now and Restore backup open is new (owner, 2026-12-02: "mock up the whole page")
@@ -119,6 +126,7 @@ fun DataPickPage(db: CollectiblesDb) {
         SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.photos_kept), n(kinds.sumOf { it.photos }, "photo", "photos")) {
             Toast.makeText(ctx, "Opens Your Photos (next to rework)", Toast.LENGTH_SHORT).show()
         }
+        if (oneName.isNotEmpty()) NameNotice(oneName) { names = true }
         Section(stringResource(io.github.thisisartman.collectibles.R.string.backup_section))
         SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.more_backup), "Back up your data to your preferred folder") { open = false }
         // As today: the row opens the weekly page, the switch turns it on or off
