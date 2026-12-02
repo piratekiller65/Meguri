@@ -29,6 +29,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MockupActivity : ComponentActivity() {
     @Inject lateinit var repo: CollectionRepository
+    @Inject lateinit var db: io.github.thisisartman.collectibles.data.CollectiblesDb
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,7 +38,7 @@ class MockupActivity : ComponentActivity() {
         val dir = intent.getStringExtra("dir")
         setContent {
             CollectiblesTheme {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) { MockupPage(page, dir, repo) }
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) { MockupPage(page, dir, repo, db) }
             }
         }
     }
@@ -46,12 +47,14 @@ class MockupActivity : ComponentActivity() {
 /** Each page by its name; a new one adds its own line here. */
 val MOCKUP_PAGES = listOf(
     "bulk-suggest" to "Reads every picture in --es dir and shows what #206 suggests; writes files/bulk-suggest.csv",
+    "data-pick" to "Back up and Restore by kind, one button each (owner 2026-12-02); nothing is saved",
 )
 
 @Composable
-fun MockupPage(page: String, dir: String?, repo: CollectionRepository) {
+fun MockupPage(page: String, dir: String?, repo: CollectionRepository, db: io.github.thisisartman.collectibles.data.CollectiblesDb) {
     when (page) {
         "bulk-suggest" -> BulkSuggestPage(dir, repo)
+        "data-pick" -> DataPickPage(db)
         else -> Column(Modifier.padding(24.dp)) {
             Text(if (page.isEmpty()) "No page given" else "Unknown page: $page", style = MaterialTheme.typography.titleLarge)
             Text("Open one with --es page <name>. Pages:", Modifier.padding(top = 12.dp, bottom = 8.dp))
