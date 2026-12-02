@@ -99,6 +99,8 @@ private sealed interface Look {
     data object None : Look
     data object Offline : Look
     data class Done(val name: String) : Look
+    data object Translating : Look
+    data class Suggested(val name: String) : Look
 }
 
 /**
@@ -115,6 +117,17 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
     var runningAll by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(0) }
     var total by remember { mutableStateOf(0) }
+    var canTranslate by remember { mutableStateOf(false) }
+    var askDownload by remember { mutableStateOf<OneName?>(null) }
+    var downloading by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { canTranslate = NameTranslate.ready() }
+    fun left(p: OneName) = state[p.item.id].let { it == null || it == Look.Idle || it == Look.Offline }
+    val remaining = places.count { left(it) }
+
+    suspend fun translate(p: OneName) {
+        state[p.item.id] = Look.Translating
+        state[p.item.id] = NameTranslate.suggest(p.item.nameJa, toEnglish = p.missingEn)?.let { Look.Suggested(it) } ?: Look.None
+    }
 
     suspend fun lookUp(p: OneName) {
         state[p.item.id] = Look.Busy
@@ -125,6 +138,8 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
             name != null -> Look.Found(name)
             else -> Look.None
         }
+        // Nothing on OpenStreetMap: a translated suggestion, when the translator is on the phone
+        if (state[p.item.id] == Look.None && canTranslate) translate(p)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -141,15 +156,24 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                 runningAll = true
                 scope.launch {
                     // One request a second, as OpenStreetMap's lookup service asks
-                    val todo = places.filter { state[it.item.id] == null || state[it.item.id] == Look.Idle || state[it.item.id] == Look.Offline }
+                    val todo = places.filter { left(it) }
                     done = 0; total = todo.size
                     todo.forEach { lookUp(it); done++; delay(1100) }
                     runningAll = false
                 }
             },
-            enabled = !runningAll && places.isNotEmpty(),
+            enabled = !runningAll && remaining > 0,
             modifier = Modifier.padding(16.dp).fillMaxWidth(),
-        ) { Text(if (runningAll) "Looking up…" else "Look up all (${places.size})") }
+        ) {
+            Text(
+                when {
+                    runningAll -> "Looking up…"
+                    remaining == 0 -> "All ${places.size} looked up"
+                    remaining == places.size -> "Look up all ($remaining)"
+                    else -> "Look up all ($remaining left)"
+                },
+            )
+        }
         if (runningAll) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
             androidx.compose.material3.LinearProgressIndicator(progress = { if (total == 0) 0f else done / total.toFloat() }, modifier = Modifier.fillMaxWidth())
             Text(bold("Looking up ${done + 1} of $total"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
@@ -170,7 +194,7 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                         }
                         when (look) {
                             Look.Idle, Look.Offline -> OutlinedButton(onClick = { scope.launch { lookUp(p) } }, enabled = !runningAll) { Text(if (look == Look.Offline) "Try again" else "Look up") }
-                            Look.Busy -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            Look.Busy, Look.Translating -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                             is Look.Done -> Icon(Icons.Filled.CheckCircle, contentDescription = "Added", tint = MaterialTheme.colorScheme.primary)
                             else -> {}
                         }
@@ -186,7 +210,20 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                         }
                         Look.None -> Column(Modifier.padding(top = 8.dp)) {
                             Text("Could not find a name. Add it yourself?", style = MaterialTheme.typography.bodyMedium)
-                            OutlinedButton(onClick = { editing = p to "" }, modifier = Modifier.padding(top = 4.dp)) { Text("Add name") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                OutlinedButton(onClick = { editing = p to "" }) { Text("Add name") }
+                                OutlinedButton(onClick = { if (canTranslate) scope.launch { translate(p) } else askDownload = p }) { Text("Suggest a translation") }
+                            }
+                        }
+                        Look.Translating -> Text("Translating on this phone…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                        is Look.Suggested -> Column(Modifier.padding(top = 8.dp)) {
+                            Text("Not on OpenStreetMap.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(bold("Suggested translation: ${look.name}"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text("Translated on this phone. Check it before you add it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                Button(onClick = { state[p.item.id] = Look.Done(look.name) }) { Text("Use this") }
+                                OutlinedButton(onClick = { editing = p to look.name }) { Text("Edit") }
+                            }
                         }
                         Look.Offline -> Text("No connection. Try again when you're online.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
                         is Look.Done -> Text(bold("Added: ${look.name} (mockup, not saved)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
@@ -198,6 +235,35 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
             }
             item { Text("Names from OpenStreetMap contributors.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+
+    askDownload?.let { p ->
+        AlertDialog(
+            onDismissRequest = { if (!downloading) askDownload = null },
+            title = { Text("Download the translator?") },
+            text = {
+                Column {
+                    Text("Meguri can suggest a name by translating it on this phone. The Japanese–English translator is about 30 MB and is downloaded once. Names are not sent anywhere.")
+                    if (downloading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !downloading, onClick = {
+                    downloading = true
+                    scope.launch {
+                        val ok = NameTranslate.download()
+                        downloading = false; askDownload = null
+                        if (ok) {
+                            canTranslate = true
+                            // The one asked for, then every other place nothing was found for
+                            translate(p)
+                            places.filter { state[it.item.id] == Look.None }.forEach { translate(it) }
+                        } else Toast.makeText(ctx, "Could not download the translator. Try again on Wi-Fi.", Toast.LENGTH_LONG).show()
+                    }
+                }) { Text(if (downloading) "Downloading…" else "Download") }
+            },
+            dismissButton = { TextButton(enabled = !downloading, onClick = { askDownload = null }) { Text("Not now") } },
+        )
     }
 
     editing?.let { (p, start) ->

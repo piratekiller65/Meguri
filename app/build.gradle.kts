@@ -134,6 +134,9 @@ dependencies {
     // Scan a card (M7, M8): edge-finding scanner and Japanese text reading, both through Play services (small)
     implementation(libs.mlkit.doc.scanner)
     implementation(libs.mlkit.text.ja)
+    // On-device translation, for the place-names mockup only (owner, 2026-12-02); not in release builds
+    debugImplementation(libs.mlkit.translate)
+    add("devReleaseImplementation", libs.mlkit.translate)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
