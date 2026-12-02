@@ -17,6 +17,7 @@ The story and highlights are written at release time; this list grows with each 
 - Your own places are called Spots in English (スポット in Japanese, as before); Nearby's Places view keeps its name (#324)
 - Trip: Paste a Google Maps link sits under From and To instead of a chain icon in the top bar (#324)
 - Alerts: with Alert type Off, the settings that only matter when alerts are on are hidden, instead of faded but still working (#324)
+- Tablets: switching One-handed mode off (or turning the tablet) no longer leaves My book and Settings at the half height they had in one-handed mode; they open where they now should
 - Tablets, one-handed mode sideways: My book and Settings open at half height, as Nearby does, so the top stays in reach (#306)
 - Tablets, Appearance: the Interface alignment explanation shows once, not again under One-handed mode
 - Trip report: the day's card sits right under the day chips, without a gap above it (#324)

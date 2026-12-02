@@ -87,6 +87,12 @@ private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop>
     val w = rememberWideLayout()
     val open = WideLayout.pageOpenStop(w?.oneHanded == true, w?.portrait ?: true)
     val stop = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(open) }
+    // Where the page opened is saved with it: a page restored from the back stack after One-handed mode was switched (or
+    // the tablet turned) opens where it now should, not at the height it was left at (Tab S9, 2026-12-02: My book stayed
+    // half after One-handed mode was switched off). A key on rememberSaveable does not do this: a restored value wins.
+    val openedAt = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(open) }
+    if (openedAt.value != open) { openedAt.value = open; stop.value = open }
+    val openNow = androidx.compose.runtime.rememberUpdatedState(open)
     WideLayout.pageBackStep(stop.value, open)?.let { back -> BackHandler { stop.value = back } }
     val board = LocalWideSheet.current
     if (board != null) {
@@ -95,7 +101,7 @@ private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop>
         LaunchedEffect(raise) {
             if (raise > seen[0]) {
                 seen[0] = raise
-                if (stop.value == SheetStop.STOWED) stop.value = open
+                if (stop.value == SheetStop.STOWED) stop.value = openNow.value
             }
         }
     }
@@ -105,7 +111,7 @@ private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop>
         var left = false
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) left = true
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left) { left = false; stop.value = WideLayout.pageReturnStop(stop.value, open) }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left) { left = false; stop.value = WideLayout.pageReturnStop(stop.value, openNow.value) }
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }

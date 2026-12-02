@@ -42,7 +42,7 @@ object WhatsNew {
             listOf(
                 "Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands" to "タブレットと折りたたみ端末：地図が画面いっぱいに。どのページも角のボタンの横のシートに開きます",
                 "Tablets: One-handed mode in Settings, Appearance puts every button and the sheet on one side" to "タブレット：設定の「外観」の「片手モード」で、ボタンとシートを片側にまとめられます",
-                "Tablets: My book and Settings open full; stow them to see the map, and they come back full" to "タブレット：コレクションと設定は全画面で開きます。しまうと地図が見え、戻すと全画面に戻ります",
+                "Tablets: My book and Settings open full (half in one-handed mode sideways); stow them to see the map, and they come back" to "タブレット：コレクションと設定は全画面で開きます（横向きの片手モードでは半分）。しまうと地図が見え、また戻せます",
             ),
         ),
         Section(

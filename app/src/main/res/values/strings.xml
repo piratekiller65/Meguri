@@ -203,7 +203,7 @@
     <string name="welcome_other_ways">Moving from another phone? Settings › Data &amp; backup › Restore backup. Anything not in a catalogue can still be logged with +.</string>
 
     <!-- Colour setting (#57, Legion) -->
-    <string name="look_device_colours_sub">Use your phone\'s wallpaper colours instead of Meguri\'s own. The colours for each category stay the same.</string>
+    <string name="look_device_colours_sub">Use your wallpaper\'s colours instead of Meguri\'s own. The colours for each category stay the same.</string>
 
     <!-- Several photos per find (#54, Legion) -->
     <string name="photo_kind_stamp">Stamp</string>
