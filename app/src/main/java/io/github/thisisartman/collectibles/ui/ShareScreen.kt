@@ -237,7 +237,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(
-                groupTitle(g, row, ja) + " · " + pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size),
+                groupTitle(g, row, ja) + " | " + pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size),
                 style = MaterialTheme.typography.titleSmall,
             )
             LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -255,7 +255,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
                         Text(row.item.displayName(ja), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val d = g.centre?.let { c -> row.item.lat?.let { la -> row.item.lng?.let { lo -> distanceM(c.first, c.second, la, lo) } } }
                         Text(
-                            listOfNotNull(stringResource(row.item.type.label()), distanceText(d)).joinToString(" · "),
+                            listOfNotNull(stringResource(row.item.type.label()), distanceText(d)).joinToString(" | "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -374,7 +374,7 @@ private fun SuggestionCard(
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(type, if (new != null) stringResource(R.string.share_new) else null, pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size)).joinToString(" · "),
+                        listOfNotNull(type, if (new != null) stringResource(R.string.share_new) else null, pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size)).joinToString(" | "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

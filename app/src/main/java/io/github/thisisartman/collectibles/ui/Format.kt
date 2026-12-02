@@ -63,7 +63,7 @@ object CardName {
             if (short != null && place.endsWith(" $short")) return place.removeSuffix(" $short").trim() to code
             return place to code?.takeIf { it !in place }
         }
-        return design to listOfNotNull(place, code).joinToString(" · ")
+        return design to listOfNotNull(place, code).joinToString(" | ")
     }
 }
 
@@ -166,7 +166,7 @@ internal fun ekitagNote(note: String, japanese: Boolean): String? {
     else "Ekitag since ${MONTHS[month - 1]} $day, $y" + (branch?.let { " ($it)" } ?: "") + ". The Ekitag app shows where to tap it."
 }
 
-/** The separator between parts of a line: " · " in English, "・" in Japanese. */
+/** The separator between parts of a line: " | " in English (owner, 2026-12-02: the dot felt odd), "・" in Japanese. */
 @androidx.compose.runtime.Composable
 fun sep(): String = androidx.compose.ui.res.stringResource(R.string.sep)
 

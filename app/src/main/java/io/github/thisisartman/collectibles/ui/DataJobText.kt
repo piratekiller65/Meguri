@@ -119,6 +119,6 @@ object DataJobText {
             line.finds?.let { res.getQuantityString(R.plurals.finds, it, it) },
             line.photos?.let { res.getQuantityString(R.plurals.photos, it, it) },
         ).joinToString(res.getString(R.string.count_sep)).ifEmpty { null }
-        return listOfNotNull(res.getString(line.head, whenText(res, line.day, r.atMs, locale)), counts, line.file).joinToString(" · ")
+        return listOfNotNull(res.getString(line.head, whenText(res, line.day, r.atMs, locale)), counts, line.file).joinToString(" | ")
     }
 }

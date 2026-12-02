@@ -150,7 +150,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             val tagTarget = s.ekitag?.let { findsById[it.item.id]?.firstOrNull()?.find?.id }
             fun owner(kind: String): Pair<ItemRow, String?> =
                 if (s.ekitag != null && kind == PhotoKind.EKITAG) s.ekitag to tagTarget else s.main to target
-            fun named(who: ItemRow) = who.item.displayName(ja).let { if (who.item.type == ItemType.EKITAG) "$it · $ekitagLabel" else it }
+            fun named(who: ItemRow) = who.item.displayName(ja).let { if (who.item.type == ItemType.EKITAG) "$it | $ekitagLabel" else it }
             return FindPhotoActions(
                 takePhoto = { kind ->
                     val (who, t) = owner(kind)
@@ -306,7 +306,7 @@ private fun PlaceActions(
                 onClick = {
                     confirm()
                     onCollect()
-                    vm.gotIt(t, if (t.item.type == ItemType.EKITAG) "$name · $ekitagLabel" else name)
+                    vm.gotIt(t, if (t.item.type == ItemType.EKITAG) "$name | $ekitagLabel" else name)
                 },
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).tourTarget(TourStep.PLACE),
             ) {

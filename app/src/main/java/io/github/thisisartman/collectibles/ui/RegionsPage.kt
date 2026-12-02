@@ -126,7 +126,7 @@ fun RegionsPage(vm: MoreViewModel) {
                         // A type this version doesn't know (added to the online list later) is left out, not a crash (audit RG1)
                         (catalogue.filter { it.core }.sortedBy { it.type?.ordinal } + catalogue.filter { !it.core }).mapNotNull { p ->
                             p.type?.let { t -> context.getString(t.pluralLabel()).replace(" ", "\u00A0") + "\u00A0" + p.items }
-                        }.joinToString(" · "),
+                        }.joinToString(" | "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (busy) {

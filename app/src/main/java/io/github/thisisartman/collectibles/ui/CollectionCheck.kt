@@ -105,16 +105,16 @@ fun CollectionCheckScreen(
             .filter { only == null || it.item.id in only }
         val out = mutableListOf<CheckGroup>()
         candidates.filter { it.item.type == ItemType.MANHOLE_CARD }.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER).forEach { (p, l) ->
-            out += CheckGroup("m:$p", manholeLabel + (if (p.isNotEmpty()) " · " + prefectureName(p, ja) else ""), l.sortedBy { it.item.code ?: it.item.nameJa })
+            out += CheckGroup("m:$p", manholeLabel + (if (p.isNotEmpty()) " | " + prefectureName(p, ja) else ""), l.sortedBy { it.item.code ?: it.item.nameJa })
         }
         val eki = candidates.filter { it.item.type == ItemType.EKI_STAMP || it.item.type == ItemType.EKITAG }
         val placed = mutableSetOf<String>()
         lines.forEach { line ->
             val ids = stations.filter { it.lineId == line.id }.sortedBy { it.seq }.map { it.itemId }
             val l = ids.mapNotNull { id -> eki.firstOrNull { it.item.id == id } }.filter { it.item.id !in placed }
-            if (l.isNotEmpty()) { placed += l.map { it.item.id }; out += CheckGroup("e:${line.id}", ekiLabel + " · " + (if (ja) line.nameJa else line.nameRomaji ?: line.nameJa), l) }
+            if (l.isNotEmpty()) { placed += l.map { it.item.id }; out += CheckGroup("e:${line.id}", ekiLabel + " | " + (if (ja) line.nameJa else line.nameRomaji ?: line.nameJa), l) }
         }
-        eki.filter { it.item.id !in placed }.takeIf { it.isNotEmpty() }?.let { out += CheckGroup("e:_", "$ekiLabel · $otherStations", it) }
+        eki.filter { it.item.id !in placed }.takeIf { it.isNotEmpty() }?.let { out += CheckGroup("e:_", "$ekiLabel | $otherStations", it) }
         candidates.filter { it.item.type == ItemType.GOSHUIN }.takeIf { it.isNotEmpty() }?.let { out += CheckGroup("g", goshuinLabel, it) }
         candidates.filter { it.item.type == ItemType.DAM_CARD }.takeIf { it.isNotEmpty() }?.let { out += CheckGroup("dam", damLabel, it) }
         candidates.filter { it.item.type == ItemType.MUSEUM_STAMP }.takeIf { it.isNotEmpty() }?.let { out += CheckGroup("mus", museumLabel, it) }

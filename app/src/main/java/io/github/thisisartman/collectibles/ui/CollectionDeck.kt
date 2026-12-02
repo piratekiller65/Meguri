@@ -108,7 +108,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
         }
     }
     val title = when {
-        category != null && prefecture != null -> category.name + " · " + prefectureLabel(prefecture!!, ja)
+        category != null && prefecture != null -> category.name + " | " + prefectureLabel(prefecture!!, ja)
         category != null -> category.name
         else -> stringResource(R.string.check_title)
     }
@@ -226,7 +226,7 @@ private fun CardPicturesOffer(cards: List<ItemRow>, more: MoreViewModel = androi
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         androidx.compose.ui.res.pluralStringResource(R.plurals.cards_ask_count, missing, missing) +
-                            (estimate?.let { " · " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(context, it)) } ?: ""),
+                            (estimate?.let { " | " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(context, it)) } ?: ""),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(stringResource(R.string.cards_ask_body))

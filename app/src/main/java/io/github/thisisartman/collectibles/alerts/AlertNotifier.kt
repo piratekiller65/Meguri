@@ -101,7 +101,7 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
             }
         }
         val dismiss = broadcast(AlertReceiver.ACTION_DISMISS, id + 3) { putExtra(AlertReceiver.EXTRA_ITEM, item.id) }
-        val where = listOfNotNull(item.placeName?.takeIf { it != item.nameJa }, item.hoursText).joinToString(" · ")
+        val where = listOfNotNull(item.placeName?.takeIf { it != item.nameJa }, item.hoursText).joinToString(" | ")
         val text = if (meters < HERE_M) context.getString(R.string.alert_text_here, typeLabel(item.type))
         else context.getString(R.string.alert_text, typeLabel(item.type), distance(meters))
         val n = NotificationCompat.Builder(context, CH_ALERTS)

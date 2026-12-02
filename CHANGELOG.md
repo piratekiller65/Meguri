@@ -18,6 +18,7 @@ The story and highlights are written at release time; this list grows with each 
 - Nearby tapped again on Nearby pulls the sheet up to full height (searching stays on + and in the search bar)
 - Holds work from any page: hold Nearby to open it at full height, hold My book to open Settings
 - Every tap on the bar and the islands gives a light tick; a hold keeps its stronger buzz
+- Parts of a line are separated by | in place of the dot ("Open now | until 17:00"); Japanese keeps its own ・
 - Alerts: the slider sets one distance for every category; "Set custom alert distance" gives a category its own from a menu on its row (the category menu above the slider is gone)
 - First start: "I have a Meguri backup" brings your collection back from a backup file straight away, in place of "I have a catalogue file" (a catalogue file still loads from Settings › Catalogue)
 - Test versions say so on their icon: a banner along the bottom reads DEV (blue), ALPHA (green) or BETA (black); stable releases keep the plain icon

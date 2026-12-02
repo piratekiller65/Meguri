@@ -416,7 +416,7 @@ private fun StopRow(
                             add(kindName(own.row.item))
                             if (own.row.collected) add(stringResource(R.string.state_collected))
                             else if (!own.counts) add(stringResource(R.string.trip_if_off))
-                        }.joinToString(" · ")
+                        }.joinToString(" | ")
                         if (own.row.collected) Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp).padding(end = 2.dp))
                         Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -446,7 +446,7 @@ private fun StopRow(
                             add(kindName(r.item))
                             if (t.meters >= 25) add(distanceLabel(LocalContext.current, t.meters))
                             if (!t.counts && !r.collected) add(stringResource(R.string.trip_if_off))
-                        }.joinToString(" · ")
+                        }.joinToString(" | ")
                         Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (!r.collected) ClosedWarning(r.item)
                     }

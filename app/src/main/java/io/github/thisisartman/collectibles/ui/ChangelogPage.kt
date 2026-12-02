@@ -112,7 +112,7 @@ private fun ReleaseCard(r: WhatsNew.Release, latest: Boolean, startOpen: Boolean
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        listOfNotNull(if (latest) releaseDate(r.date) else null, if (ja) "${count}件の変更" else if (count == 1) "1 change" else "$count changes").joinToString(" · "),
+                        listOfNotNull(if (latest) releaseDate(r.date) else null, if (ja) "${count}件の変更" else if (count == 1) "1 change" else "$count changes").joinToString(" | "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

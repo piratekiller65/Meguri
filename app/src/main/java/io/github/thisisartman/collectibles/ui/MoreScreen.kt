@@ -769,7 +769,7 @@ fun MoreScreen(
                             Text(t.name, style = MaterialTheme.typography.bodyLarge)
                             val n = counts[t.id] ?: 0
                             Text(
-                                stringResource(t.category().label()) + " · " + pluralStringResource(R.plurals.items, n, n),
+                                stringResource(t.category().label()) + " | " + pluralStringResource(R.plurals.items, n, n),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -952,7 +952,7 @@ fun MoreScreen(
                         AutoBackup.Where.SERVER -> R.string.where_server
                         else -> R.string.where_folder
                     }
-                    MoreRow(stringResource(R.string.where_row), stringResource(whereLabel) + " · " + (whereName ?: "?")) {
+                    MoreRow(stringResource(R.string.where_row), stringResource(whereLabel) + " | " + (whereName ?: "?")) {
                         askWhere = true
                     }
                     var photos by remember { mutableStateOf(vm.auto.includePhotos) }
@@ -990,7 +990,7 @@ fun MoreScreen(
                         g.lines.forEach { l ->
                             InfoRow(
                                 stringResource(l.kindLabel),
-                                pluralStringResource(R.plurals.photos_count, l.count, l.count) + " · " +
+                                pluralStringResource(R.plurals.photos_count, l.count, l.count) + " | " +
                                     android.text.format.Formatter.formatShortFileSize(context, l.bytes),
                             )
                         }
@@ -1044,7 +1044,7 @@ fun MoreScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (toFetch > 0) Text(
                                     pluralStringResource(R.plurals.cards_ask_count, toFetch, toFetch) +
-                                        (estimate?.let { " · " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(ctx, it)) } ?: ""),
+                                        (estimate?.let { " | " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(ctx, it)) } ?: ""),
                                     style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(if (toFetch > 0) stringResource(R.string.cards_ask_body) else stringResource(R.string.cards_all, have.size))

@@ -437,7 +437,7 @@
     <string name="share_somewhere">撮った場所</string>
     <string name="share_choose">何の写真か選ぶ</string>
     <string name="share_change">変更</string>
-    <plurals name="share_add_all"><item quantity="other">まとめて追加 · %d 件</item></plurals>
+    <plurals name="share_add_all"><item quantity="other">まとめて追加 | %d 件</item></plurals>
     <plurals name="share_added"><item quantity="other">%1$d 枚を %2$s に追加しました</item></plurals>
     <plurals name="share_items"><item quantity="other">%d 件</item></plurals>
     <string name="share_search">駅、カード、場所を検索</string>
@@ -573,7 +573,7 @@
     <string name="look_language_old">このAndroidでは言語はスマホの設定で変えます。タップすると設定が開きます。</string>
     <string name="settings_installed">入っているカタログ</string>
     <plurals name="settings_installed_sub">
-        <item quantity="other">%1$d都県 · CSVで追加</item>
+        <item quantity="other">%1$d都県 | CSVで追加</item>
     </plurals>
     <string name="help_whats_new">新機能</string>
     <string name="help_logs_sub">アプリの記録。不具合のときに送ってください</string>

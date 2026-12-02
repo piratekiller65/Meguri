@@ -160,7 +160,7 @@ private fun ConflictCard(c: MergeConflict, pick: MergePick, backupPicture: (Stri
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(sub, stringResource(c.phone.type.label())).joinToString(" · "),
+                listOfNotNull(sub, stringResource(c.phone.type.label())).joinToString(" | "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
