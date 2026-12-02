@@ -128,7 +128,7 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
     val offKinds = remember { mutableStateListOf<String>() }
     val offParts = remember { mutableStateListOf<Part>() }
     var expanded by remember { mutableStateOf(false) }
-    var replace by remember { mutableStateOf(false) }
+    var clash by remember { mutableStateOf(false) }
     val everything = offKinds.isEmpty() && offParts.isEmpty()
     val collectiblesState = when (offKinds.size) { 0 -> ToggleableState.On; kinds.size -> ToggleableState.Off; else -> ToggleableState.Indeterminate }
     val picked = kinds.filter { it.key !in offKinds }
@@ -143,7 +143,8 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
                 if (restore) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("meguri-backup-2026-12-01.zip", style = MaterialTheme.typography.bodyMedium)
+                            // One line; a long name loses its middle, keeping the date at the end
+                            Text("meguri-backup-2026-12-01.zip", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis)
                             Text("1 Dec, 21:40", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton(onClick = { Toast.makeText(ctx, "Would open the file picker", Toast.LENGTH_SHORT).show() }) { Text("Change") }
@@ -197,20 +198,48 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
                 PartLine(Part.PHOTOS !in offParts, "Photos", if (picked.isEmpty()) "Tick a type to take its photos" else n(photos, "photo", "photos") + " taken/added", enabled = picked.isNotEmpty()) { toggle(Part.PHOTOS) }
                 PartLine(Part.TRIPS !in offParts, "Trips", "Your trip routes, day by day") { toggle(Part.TRIPS) }
                 PartLine(Part.SETTINGS !in offParts, "Settings", "Your saved preferences") { toggle(Part.SETTINGS) }
-                if (restore) {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Way(!replace, "Add to what's here", "Nothing is removed. Where they differ, you pick.") { replace = false }
-                    Way(replace, "Replace what's here", "Only what's ticked. A copy of what's here is saved first.") { replace = true }
-                }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = !nothing,
-                onClick = { Toast.makeText(ctx, "Mockup: nothing was " + if (restore) "restored" else "saved", Toast.LENGTH_SHORT).show(); onClose() },
+                // Restore asks only when some of it is already here (here: the backup is this phone's own, so all of it)
+                onClick = { if (restore && picked.isNotEmpty()) clash = true else { Toast.makeText(ctx, "Mockup: nothing was " + if (restore) "restored" else "saved", Toast.LENGTH_SHORT).show(); onClose() } },
             ) { Text(if (restore) "Restore" else "Back up") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
+    if (clash) ClashDialog(picked.sumOf { it.finds }, onCancel = { clash = false }) { way ->
+        Toast.makeText(ctx, "Mockup: would $way", Toast.LENGTH_SHORT).show(); clash = false; onClose()
+    }
+}
+
+/**
+ * Asked after Restore when some of what is restored is already on the phone (owner, 2026-12-02), in Android's file
+ * words (owner: "use Android"): Replace, Skip, Keep both.
+ */
+@Composable
+private fun ClashDialog(already: Int, onCancel: () -> Unit, onPick: (String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Some items are already here") },
+        text = {
+            Column {
+                Text(boldNumbers(n(already, "find", "finds") + " in this backup " + (if (already == 1) "is" else "are") + " already on this phone."), Modifier.padding(bottom = 8.dp))
+                listOf(
+                    Triple("Replace", "Use the backup's copy. What's on the phone is saved to Downloads first.", "replace them"),
+                    Triple("Skip", "Keep what's on the phone and add only what's new.", "skip them"),
+                    Triple("Keep both", "Keep both as separate finds, like collecting it twice.", "keep both"),
+                ).forEach { (title, sub, way) ->
+                    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(way) }.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 10.dp)) {
+                        Text(title, style = MaterialTheme.typography.bodyLarge)
+                        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
 }
 
@@ -229,15 +258,5 @@ private fun PartLine(on: Boolean, title: String, sub: String, enabled: Boolean =
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(boldNumbers(sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-
-@Composable
-private fun Way(selected: Boolean, title: String, sub: String, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().clickable(role = Role.RadioButton, onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        RadioButton(selected = selected, onClick = null, modifier = Modifier.padding(end = 12.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
