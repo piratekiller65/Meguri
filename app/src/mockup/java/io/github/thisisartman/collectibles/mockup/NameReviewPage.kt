@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import io.github.thisisartman.collectibles.data.CollectiblesDb
 import io.github.thisisartman.collectibles.data.Item
 import io.github.thisisartman.collectibles.data.ItemType
-import io.github.thisisartman.collectibles.data.PlaceLookup
 import io.github.thisisartman.collectibles.ui.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -95,17 +94,21 @@ internal fun NameNotice(places: List<OneName>, onReview: () -> Unit) {
 private sealed interface Look {
     data object Idle : Look
     data object Busy : Look
-    data class Found(val name: String) : Look
+    /** A name found; [check] when it was matched by name alone, so it is left out of Add all. */
+    data class Found(val name: String, val source: String, val check: Boolean) : Look
     data object None : Look
     data object Offline : Look
     data class Done(val name: String) : Look
-    data object Translating : Look
-    data class Suggested(val name: String) : Look
 }
 
+/** What Google Maps' Share, Copy puts on the clipboard: the name first, then perhaps an address and a link. */
+private fun nameFromCopied(text: String): String? =
+    text.substringBefore("http").lines().map { it.trim().trimEnd('·', '-', '|').trim() }.firstOrNull { it.isNotBlank() }?.takeIf { it.length <= 80 }
+
 /**
- * Owner, 2026-12-02: places named in one language only, each looked up on OpenStreetMap on its own or all at once.
- * A name found is shown to confirm or edit; none found offers to type it. Mockup: the lookups are real, nothing is saved.
+ * Owner, 2026-12-02: places named in one language only. Each is looked up on OpenStreetMap, then Wikidata, on its own or
+ * all at once; a name found is confirmed, edited, or added with the rest (Add all leaves name-only matches out). None
+ * found: search Google Maps, copy the name there, and come back to it. Mockup: the lookups are real, nothing is saved.
  *   adb shell am start -n io.github.thisisartman.collectibles.dev/io.github.thisisartman.collectibles.mockup.MockupActivity --es page names-review
  */
 @Composable
@@ -117,29 +120,51 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
     var runningAll by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(0) }
     var total by remember { mutableStateOf(0) }
-    var canTranslate by remember { mutableStateOf(false) }
-    var askDownload by remember { mutableStateOf<OneName?>(null) }
-    var downloading by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { canTranslate = NameTranslate.ready() }
+    var askAddAll by remember { mutableStateOf(false) }
+    // The place sent to Google Maps, read back from the clipboard on return
+    var inMaps by remember { mutableStateOf<OneName?>(null) }
+    var fromMaps by remember { mutableStateOf<Pair<OneName, String>?>(null) }
+
     fun left(p: OneName) = state[p.item.id].let { it == null || it == Look.Idle || it == Look.Offline }
     val remaining = places.count { left(it) }
+    val sure = places.filter { (state[it.item.id] as? Look.Found)?.check == false }
+    val toCheck = places.count { (state[it.item.id] as? Look.Found)?.check == true }
 
-    suspend fun translate(p: OneName) {
-        state[p.item.id] = Look.Translating
-        state[p.item.id] = NameTranslate.suggest(p.item.nameJa, toEnglish = p.missingEn)?.let { Look.Suggested(it) } ?: Look.None
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) inMaps?.let { p ->
+                scope.launch {
+                    delay(400) // the clipboard can be read once the window has focus again
+                    val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                    val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()
+                    val name = text?.let { nameFromCopied(it) }
+                    if (name != null && name != p.item.nameJa) fromMaps = p to NameSources.keepStation(p.item.nameJa, name, p.missingEn)
+                    inMaps = null
+                }
+            }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
     }
 
     suspend fun lookUp(p: OneName) {
         state[p.item.id] = Look.Busy
-        val r = PlaceLookup.lookup(p.item.nameJa, p.item.lat, p.item.lng, japanese = !p.missingEn)
-        val name = r.hits.firstNotNullOfOrNull { if (p.missingEn) it.nameEn else it.nameJa }
+        val r = NameSources.lookup(p.item.nameJa, p.item.lat, p.item.lng, wantEnglish = p.missingEn)
         state[p.item.id] = when {
+            r.hit != null -> Look.Found(r.hit.name, r.hit.source, r.hit.byNameOnly)
             r.offline -> Look.Offline
-            name != null -> Look.Found(name)
             else -> Look.None
         }
-        // Nothing on OpenStreetMap: a translated suggestion, when the translator is on the phone
-        if (state[p.item.id] == Look.None && canTranslate) translate(p)
+    }
+
+    fun openMaps(p: OneName) {
+        val area = listOfNotNull(p.item.municipality, p.item.prefecture).firstOrNull()
+        val q = NameSources.core(p.item.nameJa) + (area?.let { " $it" } ?: "")
+        val geo = if (p.item.lat != null && p.item.lng != null) "geo:${p.item.lat},${p.item.lng}?q=" else "geo:0,0?q="
+        inMaps = p
+        runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(geo + android.net.Uri.encode(q)))) }
+            .onFailure { inMaps = null; Toast.makeText(ctx, "No maps app on this phone", Toast.LENGTH_SHORT).show() }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -148,121 +173,91 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
             Text("Review place names", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         }
         Text(
-            "Look each one up on OpenStreetMap, or all of them at once. You check every name before it is added.",
+            "Look each one up, or all of them at once. Names come from OpenStreetMap and Wikidata, and you check them before they are added.",
             Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(
-            onClick = {
-                runningAll = true
-                scope.launch {
-                    // One request a second, as OpenStreetMap's lookup service asks
-                    val todo = places.filter { left(it) }
-                    done = 0; total = todo.size
-                    todo.forEach { lookUp(it); done++; delay(1100) }
-                    runningAll = false
-                }
-            },
-            enabled = !runningAll && remaining > 0,
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-        ) {
-            Text(
-                when {
-                    runningAll -> "Looking up…"
-                    remaining == 0 -> "All ${places.size} looked up"
-                    remaining == places.size -> "Look up all ($remaining)"
-                    else -> "Look up all ($remaining left)"
+        Row(Modifier.padding(16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    runningAll = true
+                    scope.launch {
+                        val todo = places.filter { left(it) }
+                        done = 0; total = todo.size
+                        // One place a second, as OpenStreetMap's lookup service asks
+                        todo.forEach { lookUp(it); done++; delay(1100) }
+                        runningAll = false
+                    }
                 },
-            )
+                enabled = !runningAll && remaining > 0,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    when {
+                        runningAll -> "Looking up…"
+                        remaining == 0 -> "All looked up"
+                        remaining == places.size -> "Look up all ($remaining)"
+                        else -> "Look up all ($remaining left)"
+                    },
+                    maxLines = 1,
+                )
+            }
+            OutlinedButton(onClick = { askAddAll = true }, enabled = sure.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Text(if (sure.isEmpty()) "Add all found" else "Add all found (${sure.size})", maxLines = 1)
+            }
         }
         if (runningAll) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
             androidx.compose.material3.LinearProgressIndicator(progress = { if (total == 0) 0f else done / total.toFloat() }, modifier = Modifier.fillMaxWidth())
-            Text(bold("Looking up ${done + 1} of $total"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            Text(bold("Looking up ${minOf(done + 1, total)} of $total"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
         LazyColumn(Modifier.weight(1f)) {
             listOf(false to "No Japanese name", true to "No English name").forEach { (missingEn, head) ->
-            val group = places.filter { it.missingEn == missingEn }
-            if (group.isNotEmpty()) item(key = "head-$missingEn") {
-                Text(bold("$head (${group.size})"), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
-            items(group, key = { it.item.id }) { p ->
-                val look = state[p.item.id] ?: Look.Idle
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.item.nameJa, style = MaterialTheme.typography.bodyLarge)
-                            Text(stringResource(p.item.type.label()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        when (look) {
-                            Look.Idle, Look.Offline -> OutlinedButton(onClick = { scope.launch { lookUp(p) } }, enabled = !runningAll) { Text(if (look == Look.Offline) "Try again" else "Look up") }
-                            Look.Busy, Look.Translating -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                            is Look.Done -> Icon(Icons.Filled.CheckCircle, contentDescription = "Added", tint = MaterialTheme.colorScheme.primary)
-                            else -> {}
-                        }
-                    }
-                    when (look) {
-                        is Look.Found -> Column(Modifier.padding(top = 8.dp)) {
-                            Text(bold("Found: ${look.name}"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Is this name correct?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                Button(onClick = { state[p.item.id] = Look.Done(look.name) }) { Text("Yes, add it") }
-                                OutlinedButton(onClick = { editing = p to look.name }) { Text("Edit") }
-                            }
-                        }
-                        Look.None -> Column(Modifier.padding(top = 8.dp)) {
-                            Text("Could not find a name. Add it yourself?", style = MaterialTheme.typography.bodyMedium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                OutlinedButton(onClick = { editing = p to "" }) { Text("Add name") }
-                                OutlinedButton(onClick = { if (canTranslate) scope.launch { translate(p) } else askDownload = p }) { Text("Suggest a translation") }
-                            }
-                        }
-                        Look.Translating -> Text("Translating on this phone…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                        is Look.Suggested -> Column(Modifier.padding(top = 8.dp)) {
-                            Text("Not on OpenStreetMap.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(bold("Suggested translation: ${look.name}"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text("Translated on this phone. Check it before you add it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                                Button(onClick = { state[p.item.id] = Look.Done(look.name) }) { Text("Use this") }
-                                OutlinedButton(onClick = { editing = p to look.name }) { Text("Edit") }
-                            }
-                        }
-                        Look.Offline -> Text("No connection. Try again when you're online.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
-                        is Look.Done -> Text(bold("Added: ${look.name} (mockup, not saved)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
-                        else -> {}
-                    }
+                val group = places.filter { it.missingEn == missingEn }
+                if (group.isNotEmpty()) item(key = "head-$missingEn") {
+                    Text(bold("$head (${group.size})"), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                HorizontalDivider()
+                items(group, key = { it.item.id }) { p -> PlaceRow(p, state[p.item.id] ?: Look.Idle, runningAll,
+                    lookUp = { scope.launch { lookUp(p) } },
+                    accept = { state[p.item.id] = Look.Done(it) },
+                    edit = { editing = p to it },
+                    maps = { openMaps(p) },
+                ) }
             }
-            }
-            item { Text("Names from OpenStreetMap contributors.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Names from OpenStreetMap contributors and Wikidata.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 
-    askDownload?.let { p ->
+    if (askAddAll) AlertDialog(
+        onDismissRequest = { askAddAll = false },
+        title = { Text(bold("Add ${sure.size} names?")) },
+        text = {
+            Text(
+                if (toCheck > 0) bold("$toCheck more were matched by name only. They are left for you to check one by one.")
+                else androidx.compose.ui.text.AnnotatedString("Each name is added to its place. You can still change any of them later."),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                sure.forEach { p -> (state[p.item.id] as? Look.Found)?.let { state[p.item.id] = Look.Done(it.name) } }
+                Toast.makeText(ctx, "${sure.size} names added (mockup, not saved)", Toast.LENGTH_SHORT).show()
+                askAddAll = false
+            }) { Text("Add") }
+        },
+        dismissButton = { TextButton(onClick = { askAddAll = false }) { Text("Cancel") } },
+    )
+
+    fromMaps?.let { (p, name) ->
         AlertDialog(
-            onDismissRequest = { if (!downloading) askDownload = null },
-            title = { Text("Download the translator?") },
+            onDismissRequest = { fromMaps = null },
+            title = { Text("Use this name?") },
             text = {
                 Column {
-                    Text("Meguri can suggest a name by translating it on this phone. The Japanese–English translator is about 30 MB and is downloaded once. Names are not sent anywhere.")
-                    if (downloading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+                    Text(p.item.nameJa, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+                    Text("Copied from Google Maps.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 }
             },
-            confirmButton = {
-                TextButton(enabled = !downloading, onClick = {
-                    downloading = true
-                    scope.launch {
-                        val ok = NameTranslate.download()
-                        downloading = false; askDownload = null
-                        if (ok) {
-                            canTranslate = true
-                            // The one asked for, then every other place nothing was found for
-                            translate(p)
-                            places.filter { state[it.item.id] == Look.None }.forEach { translate(it) }
-                        } else Toast.makeText(ctx, "Could not download the translator. Try again on Wi-Fi.", Toast.LENGTH_LONG).show()
-                    }
-                }) { Text(if (downloading) "Downloading…" else "Download") }
-            },
-            dismissButton = { TextButton(enabled = !downloading, onClick = { askDownload = null }) { Text("Not now") } },
+            confirmButton = { TextButton(onClick = { state[p.item.id] = Look.Done(name); fromMaps = null }) { Text("Use this") } },
+            dismissButton = { TextButton(onClick = { editing = p to name; fromMaps = null }) { Text("Edit") } },
         )
     }
 
@@ -283,6 +278,51 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
             dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun PlaceRow(p: OneName, look: Look, runningAll: Boolean, lookUp: () -> Unit, accept: (String) -> Unit, edit: (String) -> Unit, maps: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(p.item.nameJa, style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(p.item.type.label()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            when (look) {
+                Look.Idle, Look.Offline -> OutlinedButton(onClick = lookUp, enabled = !runningAll) { Text(if (look == Look.Offline) "Try again" else "Look up") }
+                Look.Busy -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                is Look.Done -> Icon(Icons.Filled.CheckCircle, contentDescription = "Added", tint = MaterialTheme.colorScheme.primary)
+                else -> {}
+            }
+        }
+        when (look) {
+            is Look.Found -> Column(Modifier.padding(top = 8.dp)) {
+                Text(bold("Found: ${look.name}"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(
+                    if (look.check) "Matched by name only, from ${look.source}. Check it is the right place."
+                    else "From ${look.source}. Is this name correct?",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (look.check) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Button(onClick = { accept(look.name) }) { Text("Yes, add it") }
+                    OutlinedButton(onClick = { edit(look.name) }) { Text("Edit") }
+                }
+            }
+            Look.None -> Column(Modifier.padding(top = 8.dp)) {
+                Text("Not found on OpenStreetMap or Wikidata.", style = MaterialTheme.typography.bodyMedium)
+                Text("Search Google Maps, then tap Share, then Copy, and come back here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Button(onClick = maps) { Text("Search Google Maps") }
+                    OutlinedButton(onClick = { edit("") }) { Text("Type it") }
+                }
+            }
+            Look.Offline -> Text("No connection. Try again when you're online.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp))
+            is Look.Done -> Text(bold("Added: ${look.name} (mockup, not saved)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+            else -> {}
+        }
+    }
+    HorizontalDivider()
 }
 
 @Composable
