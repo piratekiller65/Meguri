@@ -163,6 +163,15 @@ def osm(pref):
     return out
 
 
+# Not somewhere to visit for a goshuin: gates, offices, ruins, cemeteries, placeholder names (found in the Niigata run:
+# 一の鳥居, 新潟県神社庁, 某神社)
+NOT_A_PLACE = re.compile(r"鳥居|社務所|神社庁|宗務所|教区|^某|跡$|跡地|旧跡|霊園|墓地|墓所|納骨|斎場|会館$|幼稚園|保育園")
+
+
+def keep(p):
+    return not NOT_A_PLACE.search(re.sub(r"[（(].*$", "", p["ja"]))
+
+
 # ---- merge ---------------------------------------------------------------------------------------------------
 def merge(wd, om):
     places = [dict(kind=w["kind"], ja=w["ja"], lat=w["lat"], lng=w["lng"], kana=w["kana"], wd=w["wd"], osm="",
@@ -226,7 +235,9 @@ def main(pref, qid, pref_ja, out):
     print("Wikidata", qid); wd = wikidata(qid); print(" ", len(wd))
     print("OpenStreetMap", pref); om = osm(pref); print(" ", len(om))
     places, matched = merge(wd, om)
-    print("merged:", len(places), "places,", matched, "OSM entries matched to Wikidata")
+    dropped = [p["ja"] for p in places if not keep(p)]
+    places = [p for p in places if keep(p)]
+    print("merged:", len(places), "places,", matched, "OSM entries matched to Wikidata,", len(dropped), "dropped (gates, offices, ruins...):", dropped[:12])
     rows, review = [], []
     for p in sorted(places, key=lambda p: (p["kind"], p["ja"], p["lat"])):
         en, src, sure = decide(p)
