@@ -473,6 +473,7 @@ private fun IslandItem(
     square: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
+    val tick = rememberTick()
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
     val ink = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val source = remember { MutableInteractionSource() }
@@ -482,7 +483,7 @@ private fun IslandItem(
             .then(if (square) Modifier.clip(RoundedCornerShape(16.dp)).indication(source, ripple()) else Modifier)
             .combinedClickable(
                 interactionSource = source, indication = null, role = Role.Tab,
-                onClick = onClick,
+                onClick = { tick(); onClick() },
                 onLongClick = onHold?.let { h -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); h() } },
             )
             .semantics {
@@ -508,11 +509,12 @@ private fun IslandItem(
 @Composable
 private fun IslandPlus(label: String, onClick: () -> Unit, onHold: () -> Unit, holdLabel: String) {
     val haptic = LocalHapticFeedback.current
+    val tick = rememberTick()
     Box(
         Modifier.tourTarget(TourStep.PLUS).size(56.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
             .combinedClickable(
                 role = Role.Button, onClickLabel = label,
-                onClick = onClick,
+                onClick = { tick(); onClick() },
                 onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onHold() },
                 onLongClickLabel = holdLabel,
             )

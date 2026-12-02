@@ -12,7 +12,12 @@ The story and highlights are written at release time; this list grows with each 
 - Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
 - Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
 - Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
-- Fixed Edit photo opening on the original after a saved edit: it now opens where you left it (straightening, turn, crop, corners), so switching on Filter later no longer undoes the straightening
+- Fixed Edit photo opening on the original after a saved edit: it now opens where you left it (straightening, turn, crop, corners), so switching on Boost image later no longer undoes the straightening
+- Edit photo: the Filter switch is now called Boost image, and the button that opens the editor shows a pencil instead of a crop mark, since it does more than crop
+- Fixed the Nearby list staying hidden after a search: closing the keyboard on an empty search brings it back, and tapping Nearby calls it back from any search, where before only a second Back did. The list slides away into the search bar and back out
+- Nearby tapped again on Nearby pulls the sheet up to full height (searching stays on + and in the search bar)
+- Holds work from any page: hold Nearby to open it at full height, hold My book to open Settings
+- Every tap on the bar and the islands gives a light tick; a hold keeps its stronger buzz
 - Rapid check counts everything, as My book does, so the same category shows the same numbers on both (#324)
 - My book: a category with no total (Goshuin, Museum stamps, Spots) shows its count in a plain circle, not a full ring that looked complete (#324)
 - Your own places are called Spots in English (スポット in Japanese, as before); Nearby's Places view keeps its name (#324)

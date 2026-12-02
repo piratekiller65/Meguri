@@ -144,6 +144,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     var scanTrigger by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // + → Search: each tap focuses Nearby's search bar once
     var searchTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Nearby tapped again on Nearby (owner, 2026-12-02): calls the sheet back, then pulls it up ([NearbyAgain])
+    var nearbyTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // A hold on Nearby: the sheet opens to full screen (#223)
     var expandTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // One-handed mode's island (#306): Search opens the sheet's search bar; My location goes to you
@@ -296,7 +298,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val showIslands = wide != null && (showBar || WideRoutes.sheetOf(route) != null)
     // The bar's actions, shared by the bottom bar and the tablet's islands.
     // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
-    // on My book opens Settings. The holds act on the page you are on, else they are a tap
+    // on My book opens Settings. A hold does its action from any page (owner, 2026-12-02: hold My book on Nearby opens
+    // Settings, hold Nearby on My book opens Nearby at full height)
     val here = route ?: NEARBY
     val search: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); searchTick++ }
     val expand: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); expandTick++ }
@@ -307,11 +310,11 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val wideSheet = remember { WideSheetBoard() }
     // An island tap on the page already shown brings its sheet back up if stowed, as Nearby's does (#309)
     val settings: () -> Unit = { showLog = false; if (here == MORE) wideSheet.raise.intValue++; nav.openMore() }
-    val onNearby: () -> Unit = { if (here == NEARBY && !showLog) search() else { showLog = false; nav.openTab(NEARBY) } }
-    val onNearbyHold: () -> Unit = { if (here == NEARBY) expand() else { showLog = false; nav.openTab(NEARBY) } }
+    val onNearby: () -> Unit = { if (here == NEARBY && !showLog) nearbyTick++ else { showLog = false; nav.openTab(NEARBY) } }
+    val onNearbyHold: () -> Unit = expand
     val nearbyActions = listOf(HoldAction(stringResource(R.string.bar_action_search), search), HoldAction(stringResource(R.string.bar_action_expand), expand))
     val onBook: () -> Unit = { showLog = false; if (here == BOOK) wideSheet.raise.intValue++; nav.openTab(BOOK) }
-    val onBookHold: () -> Unit = { if (here == BOOK) settings() else { showLog = false; nav.openTab(BOOK) } }
+    val onBookHold: () -> Unit = settings
     val bookActions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings))
 
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
@@ -381,7 +384,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     popEnterTransition = { if (wide != null) Motion.sheetIn else Motion.pagePopEnter },
                     popExitTransition = { if (wide != null) Motion.sheetOut else Motion.pagePopExit },
                 ) {
-                    composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation, openSearch = openSearchTick, locate = locateTick) }
+                    composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, nearbyAgain = nearbyTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation, openSearch = openSearchTick, locate = locateTick) }
                     // Every page but the maps sits on a solid background: the item page had none, so for a moment
                     // after a tap the Nearby map showed through it (screen recording on the Poco, 2026-11-07)
                     // Tablets (#151): My book and Settings are sheets over a map, so no solid page under them (it hid the

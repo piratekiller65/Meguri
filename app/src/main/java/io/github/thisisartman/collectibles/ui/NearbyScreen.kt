@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
@@ -118,10 +119,10 @@ import io.github.thisisartman.collectibles.data.ItemType
 import io.github.thisisartman.collectibles.data.Origin
 
 /** Nearby, layout B (owner's pick, 2026-11-06): the map fills the screen and a sheet of tiles sits over it. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NearbyScreen(
-    vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = {}, focusSearch: Int = 0, expandSheet: Int = 0, locationBlocked: Boolean = false, onAllowLocation: () -> Unit,
+    vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = {}, focusSearch: Int = 0, nearbyAgain: Int = 0, expandSheet: Int = 0, locationBlocked: Boolean = false, onAllowLocation: () -> Unit,
     /** One-handed mode's island (#306): Search and My location, each tick acting once, as [focusSearch]. */
     openSearch: Int = 0, locate: Int = 0,
 ) {
@@ -404,6 +405,27 @@ fun NearbyScreen(
         if (searchFocused && wideStop != SheetStop.FULL && placeId == null) { raisedFrom = wideStop; wideStop = SheetStop.FULL }
         else if (!searchFocused && query.isEmpty()) { raisedFrom?.let { wideStop = it }; raisedFrom = null }
     }
+    // Nearby tapped again on Nearby (owner, 2026-12-02): stowed comes back, a place goes back to the list, a search
+    // steps aside (as Back does), else the sheet goes to full height. Each tick acts once, as focusSearch
+    var againDone by rememberSaveable { mutableIntStateOf(nearbyAgain) }
+    LaunchedEffect(nearbyAgain) {
+        if (nearbyAgain > againDone) {
+            againDone = nearbyAgain
+            val stowed = if (wide != null) wideStop == SheetStop.STOWED else phoneStowed
+            val full = if (wide != null) wideStop == SheetStop.FULL else sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
+            when (NearbyAgain.step(stowed, wide != null && placeId != null, searchFocused || (searching && listOpen) || searchOpen, full)) {
+                NearbyAgain.Step.RAISE -> if (wide != null) wideStop = SheetStop.HALF else phoneStowed = false
+                NearbyAgain.Step.LEAVE_PLACE -> leavePlace()
+                NearbyAgain.Step.CLOSE_SEARCH -> clearSearch()
+                NearbyAgain.Step.FULL -> if (wide != null) wideStop = SheetStop.FULL else runCatching { sheet.bottomSheetState.expand() }
+                NearbyAgain.Step.NONE -> Unit
+            }
+        }
+    }
+    // Closing the keyboard on an empty search leaves the search (owner, 2026-12-02): the list comes back on the first
+    // Back, where before the field kept focus and hid the list until a second Back
+    val imeUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    LaunchedEffect(imeUp) { if (!imeUp && searchFocused && query.isBlank()) clearSearch() }
     // Tablets: the onboarding runs in the sheet, so it is never pulled down to its handle meanwhile
     LaunchedEffect(inOnboarding, wide != null) { if (inOnboarding && wide != null && wideStop == SheetStop.STOWED) wideStop = SheetStop.HALF }
     // A hold on Nearby in the bottom bar opens the list to full screen (#223), once per hold
@@ -1042,7 +1064,12 @@ fun NearbyScreen(
                             // Upright: search at the bottom, in thumb reach (owner, 2026-12-01)
                             // While results show, the sheet is only as tall as they need (at most the 8 the list shows,
                             // and full height): the tiles step aside (owner, 2026-12-01)
-                            if (!(searching && (searchFocused || listOpen))) Box(Modifier.weight(1f, fill = false)) { sheetBody() }
+                            // and step back in when the search closes, sliding down into the bar and back out (owner, 2026-12-02)
+                            AnimatedVisibility(
+                                visible = !(searching && (searchFocused || listOpen)), modifier = Modifier.weight(1f, fill = false),
+                                enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom) + androidx.compose.animation.fadeIn(),
+                                exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.fadeOut(),
+                            ) { sheetBody() }
                             searchBox(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(), true)
                         } else {
                             searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth(), false)

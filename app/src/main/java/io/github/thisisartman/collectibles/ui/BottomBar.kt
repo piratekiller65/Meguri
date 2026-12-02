@@ -52,6 +52,7 @@ fun RowScope.BarItem(
     onHold: (() -> Unit)? = null, actions: List<HoldAction> = emptyList(), tour: TourStep? = null, tip: String? = null,
 ) {
     val haptic = LocalHapticFeedback.current
+    val tick = rememberTick()
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
     val ink = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val source = remember { MutableInteractionSource() }
@@ -62,7 +63,7 @@ fun RowScope.BarItem(
             .then(if (tour != null) Modifier.tourTarget(tour) else Modifier)
             .combinedClickable(
                 interactionSource = source, indication = null, role = Role.Tab,
-                onClick = onClick,
+                onClick = { tick(); onClick() },
                 onLongClick = onHold?.let { h -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); h() } },
             )
             .semantics {
@@ -88,12 +89,13 @@ fun RowScope.BarItem(
 @Composable
 fun RowScope.PlusItem(label: String, icon: ImageVector, onClick: () -> Unit, onHold: () -> Unit, holdLabel: String) {
     val haptic = LocalHapticFeedback.current
+    val tick = rememberTick()
     Box(Modifier.weight(1f).align(Alignment.CenterVertically), contentAlignment = Alignment.Center) {
         Box(
             Modifier.tourTarget(TourStep.PLUS).size(56.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
                 .combinedClickable(
                     role = Role.Button, onClickLabel = label,
-                    onClick = onClick,
+                    onClick = { tick(); onClick() },
                     onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onHold() },
                     onLongClickLabel = holdLabel,
                 )
