@@ -100,7 +100,10 @@ internal object NameSources {
             }.minByOrNull { it.second }?.let { NameHit(it.first, "Wikidata", false) }
         }
         // No position: the same name exactly, and for a station with its line in brackets, a station on that line
-        val line = bracket(have)?.removePrefix("都営")?.removePrefix("JR")?.trim()?.takeIf { it.endsWith("線") }
+        // The operator counts too: 三田駅 (都営三田線) is on 都営地下鉄三田線, and Sanda Station in Hyogo is on 神戸電鉄三田線
+        val raw = bracket(have)?.trim()
+        val operator = listOf("都営", "東京メトロ", "京成", "京急", "東武", "西武", "小田急", "京王", "東急", "相鉄").firstOrNull { raw?.startsWith(it) == true }
+        val line = raw?.removePrefix(operator ?: "")?.removePrefix("JR")?.trim()?.takeIf { it.endsWith("線") }
         for (id in ids) {
             val e = ents.optJSONObject(id) ?: continue
             if (label(e, haveLang) != q) continue
@@ -110,7 +113,10 @@ internal object NameSources {
                 if (lineIds.isEmpty()) continue
                 Thread.sleep(500)
                 val lines = JSONObject(read("https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels&languages=ja&ids=${lineIds.joinToString("%7C")}")).getJSONObject("entities")
-                val onLine = lineIds.any { lid -> lines.optJSONObject(lid)?.let { label(it, "ja") }?.contains(line) == true }
+                val onLine = lineIds.any { lid ->
+                    val l = lines.optJSONObject(lid)?.let { label(it, "ja") } ?: return@any false
+                    l.contains(line) && (operator == null || l.contains(operator))
+                }
                 if (!onLine) continue
             }
             return NameHit(name, "Wikidata", byNameOnly = true)

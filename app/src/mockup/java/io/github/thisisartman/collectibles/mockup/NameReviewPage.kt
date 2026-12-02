@@ -120,7 +120,8 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
     var runningAll by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(0) }
     var total by remember { mutableStateOf(0) }
-    var askAddAll by remember { mutableStateOf(false) }
+    // The names in the confirmation, fixed when it opens (lookups still running must not change what you agreed to)
+    var askAddAll by remember { mutableStateOf<Pair<List<OneName>, Int>?>(null) }
     // The place sent to Google Maps, read back from the clipboard on return
     var inMaps by remember { mutableStateOf<OneName?>(null) }
     var fromMaps by remember { mutableStateOf<Pair<OneName, String>?>(null) }
@@ -201,7 +202,7 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                     maxLines = 1,
                 )
             }
-            OutlinedButton(onClick = { askAddAll = true }, enabled = sure.isNotEmpty(), modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { askAddAll = sure to toCheck }, enabled = sure.isNotEmpty(), modifier = Modifier.weight(1f)) {
                 Text(if (sure.isEmpty()) "Add all found" else "Add all found (${sure.size})", maxLines = 1)
             }
         }
@@ -226,8 +227,8 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
         }
     }
 
-    if (askAddAll) AlertDialog(
-        onDismissRequest = { askAddAll = false },
+    askAddAll?.let { (sure, toCheck) -> AlertDialog(
+        onDismissRequest = { askAddAll = null },
         title = { Text(bold("Add ${sure.size} names?")) },
         text = {
             Text(
@@ -239,11 +240,11 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
             TextButton(onClick = {
                 sure.forEach { p -> (state[p.item.id] as? Look.Found)?.let { state[p.item.id] = Look.Done(it.name) } }
                 Toast.makeText(ctx, "${sure.size} names added (mockup, not saved)", Toast.LENGTH_SHORT).show()
-                askAddAll = false
+                askAddAll = null
             }) { Text("Add") }
         },
-        dismissButton = { TextButton(onClick = { askAddAll = false }) { Text("Cancel") } },
-    )
+        dismissButton = { TextButton(onClick = { askAddAll = null }) { Text("Cancel") } },
+    ) }
 
     fromMaps?.let { (p, name) ->
         AlertDialog(
