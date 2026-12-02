@@ -3,6 +3,7 @@ package io.github.thisisartman.collectibles.mockup
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,18 +103,52 @@ fun DataPickPage(db: CollectiblesDb) {
         }
     }
     var open by remember { mutableStateOf<Boolean?>(null) } // false: Back up, true: Restore
-    // Stand-in for Settings › Data & backup, so the popups open where they will live
-    Column(Modifier.fillMaxSize()) {
+    var weekly by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    // The whole of Settings › Data & backup as it is today, rows in the same order with the same words; only
+    // what Back up now and Restore backup open is new (owner, 2026-12-02: "mock up the whole page")
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = {}) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }
-            Text("Data & backup", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(io.github.thisisartman.collectibles.R.string.settings_data), style = MaterialTheme.typography.headlineSmall)
         }
-        Text("Mockup: tap a row", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        SettingRow("Back up now", "Saves a backup to Downloads") { open = false }
-        SettingRow("Restore backup", "Brings back what a backup holds") { open = true }
+        Section(stringResource(io.github.thisisartman.collectibles.R.string.data_section))
+        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.cat_yours), stringResource(io.github.thisisartman.collectibles.R.string.settings_collections_sub)) {
+            Toast.makeText(ctx, "Opens Custom types (unchanged)", Toast.LENGTH_SHORT).show()
+        }
+        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.photos_kept), n(kinds.sumOf { it.photos }, "photo", "photos")) {
+            Toast.makeText(ctx, "Opens Photos kept in Meguri (unchanged)", Toast.LENGTH_SHORT).show()
+        }
+        Section(stringResource(io.github.thisisartman.collectibles.R.string.backup_section))
+        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.more_backup), "Choose what goes in, then save it to Downloads") { open = false }
+        // As today: the row opens the weekly page, the switch turns it on or off
+        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).clickable { Toast.makeText(ctx, "Opens Weekly backup (unchanged)", Toast.LENGTH_SHORT).show() }.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Text(stringResource(io.github.thisisartman.collectibles.R.string.more_auto), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (weekly) stringResource(io.github.thisisartman.collectibles.R.string.more_auto_sub_on) else stringResource(io.github.thisisartman.collectibles.R.string.more_auto_sub_off),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box(Modifier.width(1.dp).heightIn(min = 32.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            androidx.compose.material3.Switch(
+                checked = weekly,
+                onCheckedChange = { weekly = it; Toast.makeText(ctx, if (it) "Weekly backup on. Always takes everything" else "Weekly backup off", Toast.LENGTH_SHORT).show() },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
+        SettingRow(stringResource(io.github.thisisartman.collectibles.R.string.restore_backup), "Bring back all of a backup, or only some of it") { open = true }
+        Text(
+            "Mockup: the rows are today's; Back up now and Restore backup open the new popups. Nothing is saved or restored.",
+            Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+        )
     }
     open?.let { restore -> PickDialog(restore, kinds) { open = null } }
 }
+
+@Composable
+private fun Section(text: String) =
+    Text(text, Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun SettingRow(title: String, sub: String, onClick: () -> Unit) =
@@ -167,8 +202,8 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
                     Column(Modifier.weight(1f)) {
                         Text("Collectibles", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            boldNumbers(if (offKinds.isEmpty()) n(kinds.sumOf { it.finds }, "find", "finds") + " · " + n(kinds.size, "type", "types")
-                            else "${picked.size} of ${kinds.size} types · " + n(picked.sumOf { it.finds }, "find", "finds")),
+                            boldNumbers(if (offKinds.isEmpty()) n(kinds.sumOf { it.finds }, "find", "finds") + " | " + n(kinds.size, "type", "types")
+                            else "${picked.size} of ${kinds.size} types | " + n(picked.sumOf { it.finds }, "find", "finds")),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -204,13 +239,13 @@ private fun PickDialog(restore: Boolean, kinds: List<Kind>, onClose: () -> Unit)
             TextButton(
                 enabled = !nothing,
                 // Restore asks only when some of it is already here (here: the backup is this phone's own, so all of it)
-                onClick = { if (restore && picked.isNotEmpty()) clash = true else { Toast.makeText(ctx, "Mockup: nothing was " + if (restore) "restored" else "saved", Toast.LENGTH_SHORT).show(); onClose() } },
+                onClick = { if (restore && picked.isNotEmpty()) clash = true else { Toast.makeText(ctx, "Backup saved: meguri-backup-2026-12-02.zip (mockup)", Toast.LENGTH_SHORT).show(); onClose() } },
             ) { Text(if (restore) "Restore" else "Back up") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
     )
     if (clash) ClashDialog(picked.sumOf { it.finds }, onCancel = { clash = false }) { way ->
-        Toast.makeText(ctx, "Mockup: would $way", Toast.LENGTH_SHORT).show(); clash = false; onClose()
+        Toast.makeText(ctx, "Restored: $way (mockup)", Toast.LENGTH_SHORT).show(); clash = false; onClose()
     }
 }
 
@@ -227,11 +262,11 @@ private fun ClashDialog(already: Int, onCancel: () -> Unit, onPick: (String) -> 
             Column {
                 Text(boldNumbers(n(already, "find", "finds") + " in this backup " + (if (already == 1) "is" else "are") + " already on this phone."), Modifier.padding(bottom = 8.dp))
                 listOf(
-                    Triple("Replace", "Use the backup's copy. What's on the phone is saved to Downloads first.", "replace them"),
-                    Triple("Skip", "Keep what's on the phone and add only what's new.", "skip them"),
-                    Triple("Keep both", "Keep both as separate finds, like collecting it twice.", "keep both"),
+                    Triple("Replace", "Use the backup's copy. What's on the phone is saved to Downloads first.", "the backup's copies used"),
+                    Triple("Skip", "Keep what's on the phone and add only what's new.", "only what was new added"),
+                    Triple("Keep both", "Keep both as separate finds, like collecting it twice.", "both kept"),
                 ).forEach { (title, sub, way) ->
-                    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(way) }.heightIn(min = 56.dp).padding(horizontal = 8.dp, vertical = 10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(MaterialTheme.shapes.medium).border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(way) }.heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text(title, style = MaterialTheme.typography.bodyLarge)
                         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
