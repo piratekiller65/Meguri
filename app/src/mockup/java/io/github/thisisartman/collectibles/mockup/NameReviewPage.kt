@@ -113,6 +113,8 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
     val state = remember { mutableStateMapOf<String, Look>() }
     var editing by remember { mutableStateOf<Pair<OneName, String>?>(null) }
     var runningAll by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(0) }
+    var total by remember { mutableStateOf(0) }
 
     suspend fun lookUp(p: OneName) {
         state[p.item.id] = Look.Busy
@@ -128,7 +130,7 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }
-            Text("Places with one name", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            Text("Review place names", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         }
         Text(
             "Look each one up on OpenStreetMap, or all of them at once. You check every name before it is added.",
@@ -139,21 +141,32 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                 runningAll = true
                 scope.launch {
                     // One request a second, as OpenStreetMap's lookup service asks
-                    places.filter { state[it.item.id] == null || state[it.item.id] == Look.Idle || state[it.item.id] == Look.Offline }.forEach { lookUp(it); delay(1100) }
+                    val todo = places.filter { state[it.item.id] == null || state[it.item.id] == Look.Idle || state[it.item.id] == Look.Offline }
+                    done = 0; total = todo.size
+                    todo.forEach { lookUp(it); done++; delay(1100) }
                     runningAll = false
                 }
             },
             enabled = !runningAll && places.isNotEmpty(),
             modifier = Modifier.padding(16.dp).fillMaxWidth(),
         ) { Text(if (runningAll) "Looking up…" else "Look up all (${places.size})") }
+        if (runningAll) Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+            androidx.compose.material3.LinearProgressIndicator(progress = { if (total == 0) 0f else done / total.toFloat() }, modifier = Modifier.fillMaxWidth())
+            Text(bold("Looking up ${done + 1} of $total"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        }
         LazyColumn(Modifier.weight(1f)) {
-            items(places, key = { it.item.id }) { p ->
+            listOf(false to "No Japanese name", true to "No English name").forEach { (missingEn, head) ->
+            val group = places.filter { it.missingEn == missingEn }
+            if (group.isNotEmpty()) item(key = "head-$missingEn") {
+                Text(bold("$head (${group.size})"), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+            items(group, key = { it.item.id }) { p ->
                 val look = state[p.item.id] ?: Look.Idle
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.item.nameJa, style = MaterialTheme.typography.bodyLarge)
-                            Text(stringResource(p.item.type.label()) + " | " + (if (p.missingEn) "No English name" else "No Japanese name"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(p.item.type.label()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         when (look) {
                             Look.Idle, Look.Offline -> OutlinedButton(onClick = { scope.launch { lookUp(p) } }, enabled = !runningAll) { Text(if (look == Look.Offline) "Try again" else "Look up") }
@@ -181,6 +194,7 @@ internal fun NameReview(places: List<OneName>, back: () -> Unit) {
                     }
                 }
                 HorizontalDivider()
+            }
             }
             item { Text("Names from OpenStreetMap contributors.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
