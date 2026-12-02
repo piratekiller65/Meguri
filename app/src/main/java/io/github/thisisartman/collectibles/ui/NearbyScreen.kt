@@ -280,11 +280,11 @@ fun NearbyScreen(
     // "I have a catalogue file" opens the file picker straight away, the same CSV load as in Settings (finding 36).
     // Registered here, not in the onboarding branch, which leaves the screen once the catalogue has loaded
     val more: MoreViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-    val openCatalog = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val app = ctxOnb.applicationContext
-        more.run { more.work.say(catalogueMessage(app, runCatching { more.io.importCatalog(uri) })) }
-    }
+    // The onboarding's "I have a Meguri backup" (owner, 2026-12-02), and how far a restore is while it runs
+    val restoreBackup = rememberOnboardingRestore(more)
+    val dataRun by more.jobs.running.collectAsStateWithLifecycle()
+    val restoringText = dataRun?.takeIf { it.job == io.github.thisisartman.collectibles.data.DataJob.RESTORE }
+        ?.let { DataJobText.progressText(ctxOnb.resources, it) }
     // The picker and closing sheet carry on after the catalogue has loaded (#81 O3). The loading step stays too: the
     // first pack fills the catalogue long before the last one is in (#134)
     val loadingRegions = onboarding.step == OnboardingStep.LOADING
@@ -516,7 +516,8 @@ fun NearbyScreen(
                         if (!loaded) more.work.say(partialText)
                         onboarding.step = if (already) OnboardingStep.HAVE else OnboardingStep.START
                     },
-                    onLoadFile = { openCatalog.launch(CATALOGUE_TYPES) },
+                    onRestore = restoreBackup,
+                    restoring = restoringText,
                     // The onboarding has asked: the app does not ask again as the catalogue loads, nor at later
                     // starts after a no (finding 42)
                     onPermissionsAnswered = {

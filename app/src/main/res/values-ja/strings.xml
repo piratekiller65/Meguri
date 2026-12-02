@@ -352,7 +352,8 @@
     <string name="onb_fresh_sub">集める地域を選んで始めます</string>
     <string name="onb_already">もう持っているものがある</string>
     <string name="onb_already_sub">地域を選んでから、持っているものにチェックします</string>
-    <string name="onb_file">カタログファイルがある</string>
+    <string name="onb_backup">Meguriのバックアップがある</string>
+    <string name="onb_backup_sub">バックアップファイルからコレクションを戻す</string>
     <string name="onb_perm_title">Meguriに必要な許可</string>
     <string name="onb_perm_sub">このあとAndroidが一つずつ確認します。設定からいつでも変更できます。</string>
     <string name="onb_perm_location">位置情報</string>

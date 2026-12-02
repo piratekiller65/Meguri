@@ -1125,7 +1125,7 @@ Covered under Catalogue above. During onboarding, region choice happens in Nearb
   - Tablet: a draggable sheet where Nearby's sits. The back arrow, Back, or going to any other page closes it and marks it seen (`WidePages.kt:292-308`, `App.kt:513-521`).
   - "More" opens Settings › Changelog.
 - **Onboarding** (in Nearby's sheet, while there is no catalogue)
-  - **"I'm starting fresh"** / **"I already have some"** / **"I have a catalogue file"** (`Onboarding.kt:134-137`).
+  - **"I'm starting fresh"** / **"I already have some"** / **"I have a Meguri backup"** (`Onboarding.kt:134-147`). Owner rule (2026-12-02): a backup is offered in the onboarding in place of a catalogue file; it restores as Settings' Restore does and the app restarts on the collection.
   - **"Next"** asks for location (and notifications), then moves on whatever the answer (`:151-160`).
   - **Region rows**, **"Select all of Japan"**, **"Offline map"** (ticked by default, whatever the network), **"Load N regions"** (`:180-214`).
   - **Picker "What do you already have?"**:

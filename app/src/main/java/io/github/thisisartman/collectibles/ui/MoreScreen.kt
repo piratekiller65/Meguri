@@ -1335,12 +1335,13 @@ internal val CATALOGUE_TYPES = arrayOf("text/csv", "text/comma-separated-values"
 /** The picker's storage root is refused by Android, so open it somewhere it accepts. */
 private val STARTING_FOLDER = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
 
-private class PendingRestore(val info: BackupInfo, val now: CurrentCounts)
+/** A read backup waiting on the person's OK; also the onboarding's ([rememberOnboardingRestore]). */
+internal class PendingRestore(val info: BackupInfo, val now: CurrentCounts)
 
 private class PendingMerge(val info: BackupInfo, val plan: io.github.thisisartman.collectibles.data.BackupMerge.Plan)
 
 @Composable
-private fun RestoreDialog(p: PendingRestore, onCancel: () -> Unit, onConfirm: () -> Unit) {
+internal fun RestoreDialog(p: PendingRestore, onCancel: () -> Unit, onConfirm: () -> Unit) {
     val date = p.info.createdMs?.let { dateTimeText(it) } ?: "?"
     // A valid but empty backup would wipe everything: it needs a second, explicit step.
     val wipes = p.info.finds == 0 && p.now.finds > 0

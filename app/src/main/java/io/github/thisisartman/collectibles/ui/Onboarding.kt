@@ -109,7 +109,10 @@ fun OnboardingSheet(
     /** Size of the offline maps of these regions, or null when the list of downloads isn't in (#135). */
     mapBytes: (Set<String>) -> Long? = { null },
     onFinished: (already: Boolean, loaded: Boolean) -> Unit,
-    onLoadFile: () -> Unit,
+    /** "I have a Meguri backup" (owner, 2026-12-02): pick a backup and restore it. */
+    onRestore: () -> Unit,
+    /** While a restore runs, how far it is ("Restoring… 12 of 40 photos"); null otherwise. */
+    restoring: String? = null,
     onPermissionsAnswered: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -134,7 +137,15 @@ fun OnboardingSheet(
                 Choice(stringResource(R.string.onb_fresh), stringResource(R.string.onb_fresh_sub)) { state.already = false; state.step = OnboardingStep.PERMISSIONS }
                 Spacer(Modifier.height(10.dp))
                 Choice(stringResource(R.string.onb_already), stringResource(R.string.onb_already_sub)) { state.already = true; state.step = OnboardingStep.PERMISSIONS }
-                TextButton(onClick = onLoadFile, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.onb_file)) }
+                Spacer(Modifier.height(10.dp))
+                // Owner, 2026-12-02: someone with a backup brings their collection back here, in place of the
+                // catalogue file (which stays in Settings › Catalogue)
+                if (restoring == null) {
+                    Choice(stringResource(R.string.onb_backup), stringResource(R.string.onb_backup_sub), onRestore)
+                } else {
+                    Text(restoring, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
+                    androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
             }
             OnboardingStep.PERMISSIONS -> {
                 Text(stringResource(R.string.onb_perm_title), style = MaterialTheme.typography.headlineSmall)

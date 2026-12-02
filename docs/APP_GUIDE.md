@@ -135,7 +135,7 @@ The sheet sits at the height of its content, capped per step (60% of the screen 
 - Text "Are you starting fresh, or do you already have cards, stamps or goshuin to put in?".
 - Choice card "I'm starting fresh", with "Pick where you collect and start". Tap: go to step 2; at the end you land on Nearby.
 - Choice card "I already have some", with "Pick where you collect, then tick off what you have". Tap: go to step 2; after loading you get the picker (step 5).
-- Text button "I have a catalogue file". Tap: opens the Settings page (top list) (`ui/NearbyScreen.kt:251`). From there the CSV loader is under "Catalogue", "Installed catalogues", "Load catalogue (CSV)".
+- Card "I have a Meguri backup" ("Bring your collection back from a backup file"). Tap: pick a backup file; the same question as Settings' Restore shows what the backup holds against what is here, photo access is asked if the backup has photos, then the collection comes back with a progress line in the sheet and the app restarts on it, with the onboarding over (`ui/OnboardingRestore.kt`). Offline maps are not in a backup: Regions offers them again. A catalogue file still loads from Settings, "Catalogue", "Installed catalogues", "Load catalogue (CSV)".
 
 **Step 2, permissions.**
 - Title "What Meguri needs", text "Android asks for each one next. You can change them any time in Settings."
@@ -823,7 +823,7 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 
 ### 2.21 Settings
 
-**How you get there.** "Settings" in the My book menu (route `more`, `ui/MoreScreen.kt`). Also "I have a catalogue file" in the onboarding.
+**How you get there.** "Settings" in the My book menu (route `more`, `ui/MoreScreen.kt`). A catalogue file loads from here ("Catalogue").
 
 **Work started here.** Backups, restores, catalogue loads and card picture downloads started from Settings run in the Settings page's own scope (`ui/MoreScreen.kt:87`). Not confirmed from code, but likely: leaving Settings while one runs stops it, and its result message is not shown. Weekly backups and "Back up now" on the Weekly backup page run as background jobs and are not affected.
 
@@ -1627,7 +1627,7 @@ From `ui/App.kt:62-78` and `ui/App.kt:276-353`.
 |---|---|---|
 | `nearby` | Nearby (start page; onboarding inside) | Bottom bar; + then "Search" |
 | `book` | My book | Bottom bar; "Go to My book" |
-| `more` | Settings and all its sub-pages | My book menu "Settings"; "I have a catalogue file"; a refused tile start |
+| `more` | Settings and all its sub-pages | My book menu "Settings"; a refused tile start |
 | `item/{id}` | Item page | Tiles, lists, search, pins, alerts, scans, Add |
 | `line/{id}` (`_other` for stations on no line) | Line stamp book | Category page for station stamps |
 | `map/{section}` (`ALL`, `STAMPS`, `CARDS`, `MINE`, `COLLECTED`) | Map; only `COLLECTED` ("Where you collected") is opened | My book and category page maps |
