@@ -31,6 +31,8 @@ data class EditRect(val left: Float, val top: Float, val right: Float, val botto
 data class PhotoEdit(
     val quarterTurns: Int, val degrees: Float, val crop: EditRect, val circle: Boolean, val fromOriginal: Boolean,
     val quad: List<Float>? = null, val clean: Boolean? = null,
+    /** The edit screen's state as saved ([EditMemory.encode]), so it opens there next time. */
+    val memory: String? = null,
 )
 
 /**

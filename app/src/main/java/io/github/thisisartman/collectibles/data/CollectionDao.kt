@@ -313,6 +313,10 @@ interface CollectionDao {
     @Query("UPDATE photo SET cleaned = :cleaned WHERE id = :id")
     suspend fun setPhotoCleaned(id: String, cleaned: Boolean)
 
+    /** A photo's last saved edit, for the edit screen to open on. */
+    @Query("UPDATE photo SET last_edit = :edit WHERE id = :id")
+    suspend fun setPhotoLastEdit(id: String, edit: String?)
+
     @Query("UPDATE photo SET missing = :missing WHERE id = :id")
     suspend fun setPhotoMissing(id: String, missing: Boolean)
 

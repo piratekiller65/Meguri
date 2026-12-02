@@ -544,6 +544,8 @@ class CollectionRepository @Inject constructor(
             }
             dao.setPhotoUri(photoId, uri)
             edit.clean?.let { dao.setPhotoCleaned(photoId, it) }
+            // Where the edit screen opens next time: this edit, made on the original kept above
+            edit.memory?.let { dao.setPhotoLastEdit(photoId, it) }
             if (p.contentUri != uri && p.contentUri != original) store.delete(context, p.contentUri)
             log.i("Photo", "Edited $photoId: ${edit.quarterTurns} turns, ${edit.degrees} degrees, circle ${edit.circle}, corners ${edit.quad != null}, filter ${edit.clean}, original stored now ${plan.storeOriginal != null}")
             true

@@ -83,6 +83,7 @@ import io.github.thisisartman.collectibles.photo.CardTrim
 import io.github.thisisartman.collectibles.photo.CoverCrop
 import io.github.thisisartman.collectibles.photo.EditFilter
 import io.github.thisisartman.collectibles.photo.EditGeometry
+import io.github.thisisartman.collectibles.photo.EditMemory
 import io.github.thisisartman.collectibles.photo.EditOriginal
 import io.github.thisisartman.collectibles.photo.EditQuad
 import io.github.thisisartman.collectibles.photo.EditRect
@@ -211,9 +212,11 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
     var startFrame by rememberSaveable(photo.id, stateSaver = FRAME_SAVER) { mutableStateOf(Frame.FREE) }
     var startQuad by rememberSaveable(photo.id, stateSaver = QUAD_SAVER) { mutableStateOf(FloatArray(0)) }
     var startFilter by rememberSaveable(photo.id) { mutableStateOf(false) }
+    var startTurns by rememberSaveable(photo.id) { mutableStateOf(0) }
+    var startDegrees by rememberSaveable(photo.id) { mutableStateOf(0f) }
     var started by rememberSaveable(photo.id) { mutableStateOf(false) }
     var loaded by remember(photo.id) { mutableStateOf(false) }
-    val changed = loaded && started && (turns != 0 || degrees != 0f || crop != startCrop || frame != startFrame ||
+    val changed = loaded && started && (turns != startTurns || degrees != startDegrees || crop != startCrop || frame != startFrame ||
         (frame == Frame.FREE && !quad.contentEquals(startQuad)) || filter != startFilter)
     var askDiscard by remember { mutableStateOf(false) }
     // While Save runs, Back and Cancel wait: offering Discard then saved anyway and closed the view behind (#282 PE1)
@@ -276,6 +279,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                 }
                 // Filter: as last saved, else on where the app cut (and so cleaned) the stamp (#295)
                 val filterOn = EditFilter.startsOn(cleanable, photo.cleaned, orig != null && (wasCircle || wasSquare))
+                // The last saved edit, made on this original: open there, so a second Save keeps the first (2026-12-02)
+                val memory = if (b != null && orig != null) EditMemory.decode(photo.lastEdit) else null
                 withContext(Dispatchers.Main) {
                     bmp = b
                     autoQuad = found
@@ -284,8 +289,16 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                         frame = openFrame
                         start?.let { crop = it }
                         found?.let { quad = it }
+                        if (memory != null && b != null) {
+                            val (tw, th) = EditGeometry.turnedSize(b.width.toFloat(), b.height.toFloat(), memory.turns)
+                            turns = memory.turns; degrees = memory.degrees
+                            frame = runCatching { Frame.valueOf(memory.frame) }.getOrDefault(Frame.FREE)
+                            crop = EditGeometry.fromShares(memory.crop, tw, th)
+                            quad = memory.quad?.let { EditQuad.fromShares(it, tw, th) } ?: EditQuad.fromRect(crop)
+                        }
                         filter = filterOn
-                        startCrop = crop; startFrame = frame; startQuad = quad; startFilter = filter; started = true
+                        startCrop = crop; startFrame = frame; startQuad = quad; startFilter = filter
+                        startTurns = turns; startDegrees = degrees; started = true
                     }
                     loaded = true
                 }
@@ -382,6 +395,10 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             val edit = PhotoEdit(
                 turns, if (q != null) 0f else degrees, EditGeometry.toShares(c, fw, fh), circle, fromOriginal,
                 quad = q, clean = if (cleanable || filter || photo.cleaned != null) filter else null,
+                memory = EditMemory(
+                    turns, if (q != null) 0f else degrees, frame.name, EditGeometry.toShares(crop, fw, fh),
+                    if (quad.size == EditQuad.SIZE) EditQuad.toShares(quad, fw, fh) else null,
+                ).encode(),
             )
             onSave(edit) { ok ->
                 saving = false

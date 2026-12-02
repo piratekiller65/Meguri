@@ -172,6 +172,9 @@ data class Photo(
     @ColumnInfo(name = "original_uri") val originalUri: String? = null,
     // Schema v8 (#295): the edit screen's Filter, saved: true cleaned as a stamp, false kept as taken; null never chosen
     val cleaned: Boolean? = null,
+    // Schema v9 (2026-12-02): the last saved edit ([io.github.thisisartman.collectibles.photo.EditMemory]), so the edit
+    // screen opens where it was left; null for a photo never edited since
+    @ColumnInfo(name = "last_edit") val lastEdit: String? = null,
 )
 
 /** A railway line, for the eki-stamp book. */
