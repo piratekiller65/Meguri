@@ -25,7 +25,10 @@ def about(m, cx, cy): return mul(tr(cx, cy), mul(m, tr(-cx, -cy)))
 def ap(m, x, y): return (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
 
 # Owner, 2026-12-03 (round 8, D): the whole drawing turned a further 10 degrees anticlockwise about the icon centre.
-GLOBAL = mul(about(sc(2 / 3), 54, 54), rot(-10, 54, 54))
+# Owner's hand placement in Lunacy (2026-12-03): the logo sits 5.41 left and 3.77 lower, midway between the spots
+# picked for the round mask (2.27 lower) and the squircle (5.27 lower); one foreground serves every launcher shape
+LOGO_SHIFT = (-5.41, 3.765)
+GLOBAL = mul(tr(*LOGO_SHIFT), mul(about(sc(2 / 3), 54, 54), rot(-10, 54, 54)))
 
 
 def path(cmds, m):
