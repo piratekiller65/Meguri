@@ -135,7 +135,7 @@ open(f"{RES}/drawable/ic_launcher_foreground.xml", "w", encoding="utf-8").write(
 open(f"{RES}/drawable/ic_launcher_monochrome.xml", "w", encoding="utf-8").write(mono)
 
 # --- test copies: the house band standard (owner, 2026-12-03; Handbook "App icons") ------------------------------
-# A band across the bottom from y=74 of the 108 canvas, white Noto Sans Bold capitals 8.4 tall on baseline y=85 with
+# A band across the bottom from y=74 of the 108 canvas, white Noto Sans Bold capitals 8.9 tall on baseline y=85 with
 # 0.4 extra spacing, centred; alpha copies show a Greek alpha scaled to cap height (owner, 2026-12-03). Lower than 74,
 # or wider spacing, and a round mask clips the longer words.
 # Themed icons carry the band too (owner, 2026-12-03): a solid bar with the letters cut out, and the mark cut off 1.5
@@ -143,7 +143,8 @@ open(f"{RES}/drawable/ic_launcher_monochrome.xml", "w", encoding="utf-8").write(
 BG = json.load(open(os.path.join(HERE, "band_glyphs.json")))  # made by band_glyphs.py
 STAGES = {"dev": ("DEV", "#1E5AA8"), "alpha": ("\u03b1", "#2E7D32"), "beta": ("BETA", "#111111")}
 TO_CAP = {"\u03b1"}  # lowercase letters drawn at cap height (the alpha is only about 6.7 tall at its own size)
-BAND_TOP, CAP, BASE, TRACK, GAP = 74.0, 8.4, 85.0, 0.4, 1.5
+# cap height 8.9 (was 8.4): the owner sized BETA up by hand in Lunacy (2026-12-03); the largest that clears a round mask
+BAND_TOP, CAP, BASE, TRACK, GAP = 74.0, 8.9, 85.0, 0.4, 1.5
 
 
 def word_cmds(word):
