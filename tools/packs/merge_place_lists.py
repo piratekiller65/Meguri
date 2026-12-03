@@ -5,14 +5,9 @@ Merge one prefecture's checked place lists into the catalogue, for its region pa
     python3 tools/packs/merge_place_lists.py <catalogue.csv> <place list folder> <prefecture code> <out.csv>
     e.g. ... app/src/main/assets/catalogue/trip-niigata.csv "Place lists/Niigata 2026-12-03" JP-15 catalogue-packs.csv
 
-What it does, for every row of the catalogue (all prefectures):
-- adds `availability`: `confirmed` when an official list says the thing is handed out there (Ekitag, manhole cards,
-  dam cards, roadside station stamps, station stamps without the "not confirmed" note), else `unconfirmed`;
-- drops sources: `source_url` is emptied, and the credit and status sentences come out of `notes` (the OpenStreetMap
-  credit, the ministry credit, "not confirmed", "name not checked"). The credits live once in the data repository's
-  licence file and on the app's About page. Every other note (where a card is handed out, closing days) stays.
+make_packs.py then takes the sources out of every pack and sets `availability` (see its docstring).
 
-And for the prefecture's place lists (stations, dams, roadside, goshuin; rows marked `drop` are left out):
+For the prefecture's place lists (stations, dams, roadside, goshuin; rows marked `drop` are left out):
 - a place already in the catalogue keeps its key and Japanese name, and takes the list's English name;
 - a place not in the catalogue is added as `unconfirmed`, with its position and no source.
 Matching is by Japanese name, then by position (within 300 m, same type). Museums, castles, ferries and viewpoints wait
@@ -27,31 +22,6 @@ import re
 import sys
 
 LISTS = {"stations": "EKI_STAMP", "dams": "DAM_CARD", "roadside": "ROADSIDE_STATION"}
-DROP_SENTENCES = [
-    r"Map data © OpenStreetMap contributors\.",
-    r"(Data: )?出典：国土交通省ウェブサイト\.?",
-    r"Paper stamp not confirmed at this station\.",
-    r"Name not checked yet\.",
-    r"No English name yet\.",
-]
-NOT_CONFIRMED = "Paper stamp not confirmed at this station."
-
-
-def clean_notes(text):
-    for pat in DROP_SENTENCES:
-        text = re.sub(pat, "", text)
-    return re.sub(r"\s{2,}", " ", text).strip()
-
-
-def availability(row):
-    t = row["type"]
-    if t == "GOSHUIN":
-        return "unconfirmed"
-    if t == "EKI_STAMP" and NOT_CONFIRMED in row["notes"]:
-        return "unconfirmed"
-    return "confirmed"
-
-
 def metres(a, b):
     la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     x = (lo2 - lo1) * math.cos((la1 + la2) / 2)
@@ -81,7 +51,7 @@ def main(argv):
         header = list(reader.fieldnames) + ["availability"]
         rows = list(reader)
     for r in rows:
-        r["availability"] = availability(r)
+        r.setdefault("availability", "")
 
     report = []
     for slug, kind in LISTS.items():
@@ -135,9 +105,6 @@ def main(argv):
         kept += 1
     report.append(f"goshuin: {kept} kept, {len(gos) - kept} dropped")
 
-    for r in rows:
-        r["source_url"] = ""
-        r["notes"] = clean_notes(r["notes"])
     with open(out, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=header, lineterminator="\n")
         w.writeheader()

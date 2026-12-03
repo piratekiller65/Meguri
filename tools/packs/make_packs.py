@@ -6,7 +6,10 @@ an index.json the app reads to know what it can download.
     python3 tools/packs/make_packs.py <catalogue.csv> <prefectures.json> <out dir> [--map JP-15=map-niigata.pmtiles ...]
 
 Catalogue packs are gzip CSV with the catalogue's own header, so the app imports them the same way as a catalogue
-file. A station on two lines keeps both rows in its prefecture's pack. Map packs are PMTiles cut along a widened
+file. Packs carry no sources (owner, 2026-12-03): `source_url` is emptied and the credit and status sentences come out
+of `notes` (the credits are given once, in the data repository's licence file and on the app's About page and map).
+Every row gets `availability`: `confirmed` where an official list says the thing is handed out there, else
+`unconfirmed`; a value already in the catalogue is kept. A station on two lines keeps both rows in its prefecture's pack. Map packs are PMTiles cut along a widened
 prefecture outline (tools/packs/README.md). Re-running with the same input gives the same files and checksums.
 """
 import csv
@@ -15,6 +18,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 from datetime import date
@@ -29,6 +33,28 @@ TYPES = {
     "ROADSIDE_STATION": ("roadside", False),
     "GOSHUIN": ("goshuin", False),
 }
+
+
+DROP_SENTENCES = [
+    r"Map data © OpenStreetMap contributors\.",
+    r"(Data: )?出典：国土交通省ウェブサイト\.?",
+    r"Paper stamp not confirmed at this station\.",
+    r"Name not checked yet\.",
+    r"No English name yet\.",
+]
+NOT_CONFIRMED = "Paper stamp not confirmed at this station."
+
+
+def clean_notes(text):
+    for pat in DROP_SENTENCES:
+        text = re.sub(pat, "", text)
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+
+def availability(kind, notes):
+    if kind == "GOSHUIN" or (kind == "EKI_STAMP" and NOT_CONFIRMED in notes):
+        return "unconfirmed"
+    return "confirmed"
 
 
 def sha256(path):
@@ -62,7 +88,16 @@ def main(argv):
         reader = csv.reader(f)
         header = next(reader)
         rows = list(reader)
+    if "availability" not in header:
+        header = header + ["availability"]
+        rows = [r + [""] for r in rows]
+    rows = [r + [""] * (len(header) - len(r)) for r in rows]
     col = {name: i for i, name in enumerate(header)}
+    for r in rows:
+        if not r[col["availability"]]:
+            r[col["availability"]] = availability(r[col["type"]].strip(), r[col["notes"]])
+        r[col["source_url"]] = ""
+        r[col["notes"]] = clean_notes(r[col["notes"]])
 
     groups = {}
     unknown = set()
