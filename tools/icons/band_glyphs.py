@@ -1,4 +1,4 @@
-"""Capital letters A-Z from Noto Sans JP at Bold (SIL Open Font Licence; its Latin letters are the Noto Sans design), as SVG
+"""Capital letters A-Z and the Greek alpha from Noto Sans JP at Bold (SIL Open Font Licence; its Latin letters are the Noto Sans design), as SVG
 paths in font units (y up) with their advance widths, into band_glyphs.json. make_icons.py draws the DEV / ALPHA / BETA
 test-copy bands from it, so building the icons does not need the font.
 
@@ -11,6 +11,7 @@ import json, os, sys
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
+from fontTools.pens.boundsPen import BoundsPen
 from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -78,8 +79,10 @@ if "fvar" in f:
     f = instantiateVariableFont(f, {"wght": 700})
 gs, cmap, hmtx = f.getGlyphSet(), f.getBestCmap(), f["hmtx"]
 out = {"capHeight": f["OS/2"].sCapHeight, "glyphs": {}}
-for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ":
+# A-Z, plus the Greek alpha that alpha test copies show (owner, 2026-12-03)
+for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ\u03b1":
     n = cmap[ord(c)]
-    out["glyphs"][c] = {"adv": hmtx[n][0], "d": merged(gs, n)}
+    bp = BoundsPen(gs); gs[n].draw(bp)
+    out["glyphs"][c] = {"adv": hmtx[n][0], "top": bp.bounds[3], "d": merged(gs, n)}
 json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "band_glyphs.json"), "w"))
 print("cap", out["capHeight"], "letters", len(out["glyphs"]), "chars", sum(len(g["d"]) for g in out["glyphs"].values()))

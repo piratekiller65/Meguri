@@ -132,20 +132,23 @@ open(f"{RES}/drawable/ic_launcher_foreground.xml", "w", encoding="utf-8").write(
 open(f"{RES}/drawable/ic_launcher_monochrome.xml", "w", encoding="utf-8").write(mono)
 
 # --- test copies: the house band standard (owner, 2026-12-03; Handbook "App icons") ------------------------------
-# A band across the bottom from y=74 of the 108 canvas, white Noto Sans Bold capitals 8.4 tall on baseline y=84 with
-# 0.4 extra spacing, centred. Lower than 74, or wider spacing, and a round mask clips a five-letter word like ALPHA.
+# A band across the bottom from y=74 of the 108 canvas, white Noto Sans Bold capitals 8.4 tall on baseline y=85 with
+# 0.4 extra spacing, centred; alpha copies show a Greek alpha scaled to cap height (owner, 2026-12-03). Lower than 74,
+# or wider spacing, and a round mask clips the longer words.
 # Themed icons carry the band too (owner, 2026-12-03): a solid bar with the letters cut out, and the mark cut off 1.5
 # above the bar so the tint does not run the two together.
 BG = json.load(open(os.path.join(HERE, "band_glyphs.json")))  # made by band_glyphs.py
-STAGES = {"dev": ("DEV", "#1E5AA8"), "alpha": ("ALPHA", "#2E7D32"), "beta": ("BETA", "#111111")}
-BAND_TOP, CAP, BASE, TRACK, GAP = 74.0, 8.4, 84.0, 0.4, 1.5
+STAGES = {"dev": ("DEV", "#1E5AA8"), "alpha": ("\u03b1", "#2E7D32"), "beta": ("BETA", "#111111")}
+TO_CAP = {"\u03b1"}  # lowercase letters drawn at cap height (the alpha is only about 6.7 tall at its own size)
+BAND_TOP, CAP, BASE, TRACK, GAP = 74.0, 8.4, 85.0, 0.4, 1.5
 
 
 def word_cmds(word):
-    k = CAP / BG["capHeight"]
-    width = sum(BG["glyphs"][c]["adv"] * k for c in word) + TRACK * (len(word) - 1)
+    scale = {c: CAP / (BG["glyphs"][c]["top"] if c in TO_CAP else BG["capHeight"]) for c in word}
+    width = sum(BG["glyphs"][c]["adv"] * scale[c] for c in word) + TRACK * (len(word) - 1)
     x, out = 54 - width / 2, []
     for c in word:
+        k = scale[c]
         for op in parse_svg(BG["glyphs"][c]["d"]):
             out.append(op if op[0] == "Z" else (op[0], *[(x + v * k) if i % 2 == 0 else (BASE - v * k) for i, v in enumerate(op[1:])]))
         x += BG["glyphs"][c]["adv"] * k + TRACK
@@ -165,7 +168,7 @@ BAR = rect(0, BAND_TOP, 108, 108 - BAND_TOP)
 for stage, (word, col) in STAGES.items():
     letters = word_cmds(word)
     open(f"{RES}/drawable/ic_launcher_banner_{stage}.xml", "w", encoding="utf-8").write(
-        HEAD.format(note=f"The {word} band for test copies (house standard, owner 2026-12-03): Noto Sans Bold letters on a band from y=74; it may cover the bottom of the mark.")
+        HEAD.format(note=f"The {word} band for test copies (house standard, owner 2026-12-03): Noto Sans Bold letters on a band from y=74, baseline 85; it may cover the bottom of the mark.")
         + fill(path(BAR, tr(0, 0)), col)
         + fill(path(letters, tr(0, 0)), "#FFFFFF")
         + "</vector>\n")
