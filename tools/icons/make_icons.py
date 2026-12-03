@@ -133,10 +133,12 @@ open(f"{RES}/drawable/ic_launcher_monochrome.xml", "w", encoding="utf-8").write(
 
 # --- test copies: the house band standard (owner, 2026-12-03; Handbook "App icons") ------------------------------
 # A band across the bottom from y=74 of the 108 canvas, white Noto Sans Bold capitals 8.4 tall on baseline y=84 with
-# 0.6 extra spacing, centred. Lower than 74 a round mask clips a five-letter word like ALPHA.
+# 0.4 extra spacing, centred. Lower than 74, or wider spacing, and a round mask clips a five-letter word like ALPHA.
+# Themed icons carry the band too (owner, 2026-12-03): a solid bar with the letters cut out, and the mark cut off 1.5
+# above the bar so the tint does not run the two together.
 BG = json.load(open(os.path.join(HERE, "band_glyphs.json")))  # made by band_glyphs.py
 STAGES = {"dev": ("DEV", "#1E5AA8"), "alpha": ("ALPHA", "#2E7D32"), "beta": ("BETA", "#111111")}
-BAND_TOP, CAP, BASE, TRACK = 74.0, 8.4, 84.0, 0.6
+BAND_TOP, CAP, BASE, TRACK, GAP = 74.0, 8.4, 84.0, 0.4, 1.5
 
 
 def word_cmds(word):
@@ -150,17 +152,38 @@ def word_cmds(word):
     return out
 
 
+def first_contour(cmds):
+    out = []
+    for c in cmds:
+        out.append(c)
+        if c[0] == "Z":
+            return out
+    return out
+
+
+BAR = rect(0, BAND_TOP, 108, 108 - BAND_TOP)
 for stage, (word, col) in STAGES.items():
+    letters = word_cmds(word)
     open(f"{RES}/drawable/ic_launcher_banner_{stage}.xml", "w", encoding="utf-8").write(
         HEAD.format(note=f"The {word} band for test copies (house standard, owner 2026-12-03): Noto Sans Bold letters on a band from y=74; it may cover the bottom of the mark.")
-        + fill(path(rect(0, BAND_TOP, 108, 108 - BAND_TOP), tr(0, 0)), col)
-        + fill(path(word_cmds(word), tr(0, 0)), "#FFFFFF")
+        + fill(path(BAR, tr(0, 0)), col)
+        + fill(path(letters, tr(0, 0)), "#FFFFFF")
+        + "</vector>\n")
+    # One-colour band: the bar wound against the letters' outer edges, so the letters come out as holes (non-zero fill)
+    bar = BAR if (area(BAR, tr(0, 0)) > 0) != (area(first_contour(letters), tr(0, 0)) > 0) else [BAR[0]] + list(reversed(BAR[1:-1])) + [("Z",)]
+    inner = mono.split(">\n", 1)[1].split("<vector", 1)[1].split(">\n", 1)[1].rsplit("</vector>", 1)[0]
+    open(f"{RES}/drawable/ic_launcher_monochrome_{stage}.xml", "w", encoding="utf-8").write(
+        HEAD.format(note=f"Themed icon for {word} test copies (owner, 2026-12-03): the one-colour mark cut off 1.5 above a solid band with the letters cut out.")
+        + f'    <group>\n        <clip-path android:pathData="{path(rect(0, 0, 108, BAND_TOP - GAP), tr(0, 0))}" />\n'
+        + inner + "    </group>\n"
+        + fill(path(bar, tr(0, 0)) + " " + path(letters, tr(0, 0)), "#FFFFFF")
         + "</vector>\n")
 
 for name in ["ic_launcher", "ic_launcher_dev", "ic_launcher_alpha", "ic_launcher_beta"]:
     p = f"{RES}/mipmap-anydpi/{name}.xml"
     s = open(p, encoding="utf-8").read()
-    s2 = s.replace('<monochrome android:drawable="@drawable/ic_launcher_foreground" />', '<monochrome android:drawable="@drawable/ic_launcher_monochrome" />')
-    assert "ic_launcher_monochrome" in s2, name
+    want = "ic_launcher_monochrome" + ("" if name == "ic_launcher" else name[len("ic_launcher"):])
+    s2 = re.sub(r'<monochrome android:drawable="@drawable/[a-z_]+" />', f'<monochrome android:drawable="@drawable/{want}" />', s)
+    assert want in s2, name
     open(p, "w", encoding="utf-8").write(s2)
 print("ok", len(colour), len(mono))
