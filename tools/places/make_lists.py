@@ -147,7 +147,7 @@ def build(cat, pref, qid, out):
         rows.append(dict(category=cat, name_ja=p["ja"], name_en=en, kana=p["kana"], source=src, sure=sure,
                          en_wikidata=p["en_wd"], en_osm=p["en_osm"], operator=p["operator"], checked="", official_name_seen_at="",
                          new_to_osm="yes" if en and not p["en_osm"] else "", lat=f"{p['lat']:.6f}", lng=f"{p['lng']:.6f}",
-                         google_maps=f"https://www.google.com/maps/place/{q}/@{p['lat']:.6f},{p['lng']:.6f},17z",
+                         google_maps=f"https://www.google.com/maps/search/{q}/@{p['lat']:.6f},{p['lng']:.6f},15z",
                          wikidata=p["wd"], osm=p["osm"]))
     if rows:
         with open(f"{out}/{pref}-{cat}.csv", "w", encoding="utf-8", newline="") as f:
