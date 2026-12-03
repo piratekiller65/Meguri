@@ -24,7 +24,8 @@ def rot(deg, cx=0, cy=0):
 def about(m, cx, cy): return mul(tr(cx, cy), mul(m, tr(-cx, -cy)))
 def ap(m, x, y): return (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
 
-GLOBAL = about(sc(2 / 3), 54, 54)
+# Owner, 2026-12-03 (round 8, D): the whole drawing turned a further 10 degrees anticlockwise about the icon centre.
+GLOBAL = mul(about(sc(2 / 3), 54, 54), rot(-10, 54, 54))
 
 
 def path(cmds, m):
