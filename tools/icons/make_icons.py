@@ -1,9 +1,9 @@
 """Meguri launcher icon M3 (owner, 2026-12-03): the 駅 station-stamp mark with a rubber stamp just lifted, on the cream page.
 Writes the vector drawables into the app: colour foreground, one-colour themed icon, and the DEV / ALPHA / BETA test copies
-with a thinner band and bold letters. Run from the repo root: python tools/icons/make_icons.py. Every shape is baked into absolute paths (rotations and scales applied here), so
+with the house band (Noto Sans Bold letters). Run from the repo root: python tools/icons/make_icons.py. Every shape is baked into absolute paths (rotations and scales applied here), so
 Android draws exactly what was designed. The design was drawn on the full 108 canvas; the launcher shows only the middle
 72 (18..90), so the whole drawing is scaled by 2/3 about the centre to keep the approved look.
-The 駅 comes from Kosugi Maru (Apache License 2.0)."""
+The band letters are Noto Sans Bold (SIL Open Font Licence). The 駅 comes from Kosugi Maru (Apache License 2.0)."""
 import json, math, re
 import os
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -131,37 +131,30 @@ mono = (HEAD.format(note="Themed icon (Android 13+): the Meguri mark in one colo
 open(f"{RES}/drawable/ic_launcher_foreground.xml", "w", encoding="utf-8").write(colour)
 open(f"{RES}/drawable/ic_launcher_monochrome.xml", "w", encoding="utf-8").write(mono)
 
-# --- test copies: a thinner band with bold letters (owner, 2026-12-03) ---------------------------------------
-LET = {
-    "D": [["M", 0, 0], ["L", 0, 8], ["L", 2.6, 8], ["Q", 5, 8, 5, 5.4], ["L", 5, 2.6], ["Q", 5, 0, 2.6, 0], ["Z"]],
-    "E": [["M", 4.8, 0], ["L", 0, 0], ["L", 0, 8], ["L", 4.8, 8], ["M", 0, 4], ["L", 4, 4]],
-    "V": [["M", 0, 0], ["L", 2.5, 8], ["L", 5, 0]],
-    "A": [["M", 0, 8], ["L", 2.5, 0], ["L", 5, 8], ["M", 0.95, 5.1], ["L", 4.05, 5.1]],
-    "L": [["M", 0, 0], ["L", 0, 8], ["L", 4.8, 8]],
-    "P": [["M", 0, 8], ["L", 0, 0], ["L", 3, 0], ["Q", 5, 0, 5, 2.1], ["Q", 5, 4.2, 3, 4.2], ["L", 0, 4.2]],
-    "H": [["M", 0, 0], ["L", 0, 8], ["M", 5, 0], ["L", 5, 8], ["M", 0, 4], ["L", 5, 4]],
-    "B": [["M", 0, 4], ["L", 3.2, 4], ["Q", 5, 4, 5, 6], ["Q", 5, 8, 3.2, 8], ["L", 0, 8], ["L", 0, 0], ["L", 2.9, 0], ["Q", 4.6, 0, 4.6, 2], ["Q", 4.6, 4, 2.9, 4]],
-    "T": [["M", 0, 0], ["L", 5, 0], ["M", 2.5, 0], ["L", 2.5, 8]],
-}
+# --- test copies: the house band standard (owner, 2026-12-03; Handbook "App icons") ------------------------------
+# A band across the bottom from y=74 of the 108 canvas, white Noto Sans Bold capitals 8.4 tall on baseline y=84 with
+# 0.6 extra spacing, centred. Lower than 74 a round mask clips a five-letter word like ALPHA.
+BG = json.load(open(os.path.join(HERE, "band_glyphs.json")))  # made by band_glyphs.py
 STAGES = {"dev": ("DEV", "#1E5AA8"), "alpha": ("ALPHA", "#2E7D32"), "beta": ("BETA", "#111111")}
-BAND_TOP, LET_TOP, ADV, BOLD = 74.0, 76.0, 7.6, 2.4
+BAND_TOP, CAP, BASE, TRACK = 74.0, 8.4, 84.0, 0.6
 
 
 def word_cmds(word):
-    w = (len(word) - 1) * ADV + 5
-    ox0 = 54 - w / 2
-    out = []
-    for i, ch in enumerate(word):
-        for c in LET[ch]:
-            out.append(("Z",) if c[0] == "Z" else (c[0], *[(ox0 + i * ADV + v) if k % 2 == 0 else (LET_TOP + v) for k, v in enumerate(c[1:])]))
+    k = CAP / BG["capHeight"]
+    width = sum(BG["glyphs"][c]["adv"] * k for c in word) + TRACK * (len(word) - 1)
+    x, out = 54 - width / 2, []
+    for c in word:
+        for op in parse_svg(BG["glyphs"][c]["d"]):
+            out.append(op if op[0] == "Z" else (op[0], *[(x + v * k) if i % 2 == 0 else (BASE - v * k) for i, v in enumerate(op[1:])]))
+        x += BG["glyphs"][c]["adv"] * k + TRACK
     return out
 
 
 for stage, (word, col) in STAGES.items():
     open(f"{RES}/drawable/ic_launcher_banner_{stage}.xml", "w", encoding="utf-8").write(
-        HEAD.format(note=f"The {word} band for test copies: thinner, bold letters (owner, 2026-12-03); it may cover the bottom of the mark.")
+        HEAD.format(note=f"The {word} band for test copies (house standard, owner 2026-12-03): Noto Sans Bold letters on a band from y=74; it may cover the bottom of the mark.")
         + fill(path(rect(0, BAND_TOP, 108, 108 - BAND_TOP), tr(0, 0)), col)
-        + f'    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="{BOLD}" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="{path(word_cmds(word), tr(0, 0))}" />\n'
+        + fill(path(word_cmds(word), tr(0, 0)), "#FFFFFF")
         + "</vector>\n")
 
 for name in ["ic_launcher", "ic_launcher_dev", "ic_launcher_alpha", "ic_launcher_beta"]:
