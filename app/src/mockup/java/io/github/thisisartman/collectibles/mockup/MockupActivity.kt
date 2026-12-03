@@ -46,12 +46,14 @@ class MockupActivity : ComponentActivity() {
 /** Each page by its name; a new one adds its own line here. */
 val MOCKUP_PAGES = listOf(
     "bulk-suggest" to "Reads every picture in --es dir and shows what #206 suggests; writes files/bulk-suggest.csv",
+    "region-types" to "Regions card with a tick for every type: A list or B chips, new or on the phone (2026-12-03)",
 )
 
 @Composable
 fun MockupPage(page: String, dir: String?, repo: CollectionRepository) {
     when (page) {
         "bulk-suggest" -> BulkSuggestPage(dir, repo)
+        "region-types" -> RegionTypesPage()
         else -> Column(Modifier.padding(24.dp)) {
             Text(if (page.isEmpty()) "No page given" else "Unknown page: $page", style = MaterialTheme.typography.titleLarge)
             Text("Open one with --es page <name>. Pages:", Modifier.padding(top = 12.dp, bottom = 8.dp))
