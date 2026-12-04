@@ -135,6 +135,10 @@ interface CollectionDao {
         AND id NOT IN (SELECT item_id FROM acquisition)""")
     suspend fun deleteUntouched(prefecture: String, type: String): Int
 
+    /** A Spot's place kind (schema v10), set when it is added; null makes it a plain Spot again. */
+    @Query("UPDATE item SET place_kind = :kind, updated_at = :now WHERE id = :itemId AND type = 'PLACE'")
+    suspend fun setPlaceKind(itemId: String, kind: String?, now: Long): Int
+
     /** A cover position read off a scanned card (#203): only where there is none yet, and not counted as your edit. */
     @Query("UPDATE item SET cover_lat = :lat, cover_lng = :lng, updated_at = :now WHERE id = :itemId AND cover_lat IS NULL")
     suspend fun setCoverIfEmpty(itemId: String, lat: Double, lng: Double, now: Long): Int

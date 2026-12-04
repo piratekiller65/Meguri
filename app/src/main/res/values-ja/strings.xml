@@ -777,6 +777,7 @@
     <string name="place_kind_shrine">寺社</string>
     <string name="place_kind_dam">ダム</string>
     <string name="place_kind_place">場所</string>
+    <string name="spot_kind_question">ここはどんな場所？</string>
     <string name="place_kind_heading">%1$s・%2$d</string>
     <string name="place_of">%2$d件中%1$d件</string>
     <string name="place_to_get">未取得</string>

@@ -496,6 +496,11 @@ class CollectionRepository @Inject constructor(
      * The cover position read off a scanned card (#203). Only fills an empty one, so a position you set in Edit details
      * (or one the catalogue gave) stays; and it is not an edit, so catalogue updates still reach the card.
      */
+    /** What your new Spot is (owner, 2026-12-05): a station, shrine, roadside station, dam, city or town. */
+    suspend fun setPlaceKind(itemId: String, kind: String?) {
+        if (dao.setPlaceKind(itemId, kind, now()) > 0) log.i("Add", "Spot $itemId is a ${kind ?: "plain Spot"}")
+    }
+
     suspend fun setScannedCover(itemId: String, lat: Double, lng: Double): Boolean {
         val n = dao.setCoverIfEmpty(itemId, lat, lng, now())
         if (n > 0) log.i("Scan", "Cover position for $itemId read off the card")
@@ -625,6 +630,6 @@ internal object EditedFields {
     fun onto(current: Item, edited: Item): Item = current.copy(
         type = edited.type, nameJa = edited.nameJa, nameRomaji = edited.nameRomaji, placeName = edited.placeName,
         address = edited.address, hoursText = edited.hoursText, notes = edited.notes, lat = edited.lat, lng = edited.lng,
-        coverLat = edited.coverLat, coverLng = edited.coverLng,
+        coverLat = edited.coverLat, coverLng = edited.coverLng, placeKind = edited.placeKind,
     )
 }

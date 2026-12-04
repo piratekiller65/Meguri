@@ -85,6 +85,7 @@ fun ItemRow.toPin(): MapPin? {
         picture = photoUri,
         cardCode = item.code.takeIf { item.type == ItemType.MANHOLE_CARD },
         customTypeId = item.customTypeId,
+        spotKind = item.spotKind(),
     )
 }
 

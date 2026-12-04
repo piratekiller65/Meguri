@@ -47,6 +47,8 @@ import kotlinx.coroutines.ensureActive
 data class MapPin(
     val id: String, val lat: Double, val lng: Double, val type: ItemType, val collected: Boolean,
     val picture: String? = null, val cardCode: String? = null, val customTypeId: String? = null,
+    // A Spot's own place kind (schema v10): drawn with that kind's icon
+    val spotKind: PlaceKind? = null,
 )
 
 /**
@@ -335,7 +337,11 @@ fun MeguriMap(
             p to MapMarkers.Look(
                 picture = p.picture,
                 cardCode = p.cardCode?.takeIf { it in cardsHave },
-                icon = if (p.type == ItemType.CUSTOM && custom != null) customIconRes(custom.icon) else typeIcon(p.type),
+                icon = when {
+                    p.type == ItemType.CUSTOM && custom != null -> customIconRes(custom.icon)
+                    p.type == ItemType.PLACE -> spotIcon(p.spotKind)
+                    else -> typeIcon(p.type)
+                },
                 ring = if (p.type == ItemType.CUSTOM && custom != null) custom.color.toInt() else types.of(p.type).toArgb(),
                 collected = p.collected, sizePx = markerPx,
             )

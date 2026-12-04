@@ -112,6 +112,9 @@ data class Item(
     // Schema v6: where a manhole or dam card's own cover is, as printed on the card; lat/lng is where it is handed out (#203)
     @ColumnInfo(name = "cover_lat") val coverLat: Double? = null,
     @ColumnInfo(name = "cover_lng") val coverLng: Double? = null,
+    // Schema v10: what one of your own places (a Spot) is, by the place kind's name (STATION, CITY, SHRINE, ROADSIDE,
+    // DAM); null = a plain Spot (owner, 2026-12-05: chips, option A)
+    @ColumnInfo(name = "place_kind") val placeKind: String? = null,
 )
 
 /**

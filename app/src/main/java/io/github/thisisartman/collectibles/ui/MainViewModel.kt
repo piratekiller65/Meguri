@@ -182,10 +182,13 @@ class MainViewModel @Inject constructor(
     fun addNew(
         type: ItemType, nameJa: String, nameRomaji: String?,
         customTypeId: String? = null, place: io.github.thisisartman.collectibles.data.PlaceHit? = null, costYen: Int? = null,
+        // A Spot's place kind (schema v10), saved before onDone so the page it opens already shows it
+        placeKind: String? = null,
         onDone: (itemId: String, findId: String) -> Unit = { _, _ -> },
     ) {
         viewModelScope.launch {
             val (itemId, findId) = repo.addItemWithFind(type, nameJa, nameRomaji, customTypeId, place, costYen)
+            if (placeKind != null) repo.setPlaceKind(itemId, placeKind)
             emit(Logged(findId, nameRomaji?.ifBlank { null } ?: nameJa, System.currentTimeMillis()))
             onDone(itemId, findId)
         }
@@ -195,9 +198,14 @@ class MainViewModel @Inject constructor(
     fun addItemOnly(
         type: ItemType, nameJa: String, nameRomaji: String?,
         customTypeId: String? = null, place: io.github.thisisartman.collectibles.data.PlaceHit? = null,
+        placeKind: String? = null,
         onDone: (itemId: String) -> Unit,
     ) {
-        viewModelScope.launch { onDone(repo.addItem(type, nameJa, nameRomaji, customTypeId, place)) }
+        viewModelScope.launch {
+            val id = repo.addItem(type, nameJa, nameRomaji, customTypeId, place)
+            if (placeKind != null) repo.setPlaceKind(id, placeKind)
+            onDone(id)
+        }
     }
 
     private var lastLogged: Logged? = null

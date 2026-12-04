@@ -89,6 +89,8 @@ fun NewItemScreen(
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var kindText by rememberSaveable { mutableStateOf("") }
     var cost by rememberSaveable { mutableStateOf("") }
+    // A Spot's place kind (owner, 2026-12-05), by name; null = a plain Spot
+    var spotKind by rememberSaveable { mutableStateOf<String?>(null) }
     var place by remember { mutableStateOf<PlaceHit?>(null) }
     var hits by remember { mutableStateOf<List<PlaceHit>?>(null) }
     var offline by remember { mutableStateOf(false) }
@@ -133,8 +135,9 @@ fun NewItemScreen(
         val yen = cost.toIntOrNull()?.takeIf { hasCost }
         val done = { itemId: String, findId: String -> onSaved(itemId, findId, withPhoto) }
         fun add(type: ItemType, customId: String?) {
-            if (forNotebook) vm.addItemOnly(type, nameJa, romaji, customId, place) { itemId -> onSaved(itemId, "", false) }
-            else vm.addNew(type, nameJa, romaji, customId, place, yen, done)
+            val kind = spotKind.takeIf { type == ItemType.PLACE }
+            if (forNotebook) vm.addItemOnly(type, nameJa, romaji, customId, place, placeKind = kind) { itemId -> onSaved(itemId, "", false) }
+            else vm.addNew(type, nameJa, romaji, customId, place, yen, placeKind = kind, onDone = done)
         }
         if (exact != null) {
             add(exact.type, exact.customId)
@@ -242,6 +245,12 @@ fun NewItemScreen(
                     androidx.compose.material3.Switch(checked = newKindCost, onCheckedChange = null)
                 }
             }
+
+            // Your own place: what it is, so it shows as a station, shrine... (owner, 2026-12-05)
+            if (exact?.type == ItemType.PLACE) SpotKindChips(
+                selected = spotKind?.let { k -> PlaceKind.entries.firstOrNull { it.name == k } },
+                onPick = { spotKind = it?.name },
+            )
 
             existing?.let { item ->
                 androidx.compose.material3.Surface(

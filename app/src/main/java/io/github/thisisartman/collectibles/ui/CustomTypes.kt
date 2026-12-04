@@ -118,6 +118,7 @@ fun iconOf(item: Item): Int {
     return when {
         item.type == ItemType.CUSTOM && custom != null -> customIconRes(custom.icon)
         item.type == ItemType.GOSHUIN -> goshuinIcon(item.nameJa)
+        item.type == ItemType.PLACE -> spotIcon(item.spotKind())
         else -> typeIcon(item.type)
     }
 }

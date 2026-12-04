@@ -87,6 +87,10 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
     // a goshuin (owner, 2026-11-15, Hakkaisan). Catalogue items keep theirs.
     var type by rememberSaveable { mutableStateOf(item.type) }
     val canRetype = item.origin == io.github.thisisartman.collectibles.data.Origin.USER && item.type != io.github.thisisartman.collectibles.data.ItemType.CUSTOM
+    // A Spot's place kind (owner, 2026-12-05), by name; null = a plain Spot
+    val spotKindStart = item.spotKind()?.name
+    var spotKind by rememberSaveable { mutableStateOf(spotKindStart) }
+    val isSpot = type == io.github.thisisartman.collectibles.data.ItemType.PLACE
     val noLink = stringResource(R.string.edit_link_failed)
     val noHere = stringResource(R.string.edit_no_position)
     val nothing = stringResource(R.string.edit_search_none)
@@ -113,7 +117,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
     // Typed work is not dropped without asking (ergonomics review, finding 5): a swipe, a tap outside or Back asks first
     val changed = nameJa != item.nameJa || nameEn != item.nameRomaji.orEmpty() || place != item.placeName.orEmpty() ||
         address != item.address.orEmpty() || hours != item.hoursText.orEmpty() || notes != item.notes.orEmpty() ||
-        lat != item.lat || lng != item.lng || cover != coverStart || type != item.type
+        lat != item.lat || lng != item.lng || cover != coverStart || type != item.type || (isSpot && spotKind != spotKindStart)
     var askDiscard by remember { mutableStateOf(false) }
     val sheetState = rememberGuardedSheetState(changed = { changed }, onAsk = { askDiscard = true })
     if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onDismiss() }, onKeep = { askDiscard = false })
@@ -134,6 +138,11 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
                 }
                 Spacer(Modifier.height(4.dp))
             }
+            if (isSpot) SpotKindChips(
+                selected = spotKind?.let { k -> PlaceKind.entries.firstOrNull { it.name == k } },
+                onPick = { spotKind = it?.name },
+                modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+            )
             Field(stringResource(R.string.edit_name_ja), nameJa) { nameJa = it }
             Field(stringResource(R.string.edit_name_en), nameEn) { nameEn = it }
             Field(stringResource(placeLabel(type)), place) { place = it }
@@ -147,7 +156,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
                 // Where the pin is, as a small map (#154: it was "37.95116, 139.12404"); redrawn when it moves
                 androidx.compose.runtime.key(la, ln) {
                     MeguriMap(
-                        listOf(MapPin(item.id, la, ln, item.type, collected = false)), null,
+                        listOf(MapPin(item.id, la, ln, type, collected = false, spotKind = spotKind?.let { k -> PlaceKind.entries.firstOrNull { it.name == k } }.takeIf { isSpot })), null,
                         Modifier.fillMaxWidth().height(140.dp).padding(top = 6.dp)
                             .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
                         interactive = false, inCard = true,
@@ -249,6 +258,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
                                 type = type, nameJa = nameJa.trim(), nameRomaji = opt(nameEn), placeName = opt(place), address = opt(address),
                                 hoursText = opt(hours), notes = opt(notes), lat = lat, lng = lng,
                                 coverLat = if (cardType) coverAt?.lat else item.coverLat, coverLng = if (cardType) coverAt?.lng else item.coverLng,
+                                placeKind = if (isSpot) spotKind else null,
                             ),
                         )
                         onDismiss()
