@@ -19,7 +19,7 @@
     <string name="install_help_link">Play プロテクトの警告が出たら</string>
     <string name="install_help_intro">Meguri は Play ストアではなく GitHub から配布しています。ストア以外のアプリは Android が慎重に確認するため、最初のアップデートで警告が出ることがあります。Meguri に問題があるという意味ではありません。</string>
     <string name="install_help_1">1. 初回は、Meguri にアプリのインストールを許可するか聞かれます。「設定」をタップし、「この提供元のアプリを許可」をオンにして戻ります。</string>
-    <string name="install_help_2">2. Play プロテクトに「アプリのスキャンを推奨」または「安全でないアプリをブロックしました」と表示されたら、「詳細」をタップし、「インストールする」をタップします。スキャンを勧められたら、そのままスキャンしても構いません（数秒で終わります）。</string>
+    <string name="install_help_2">2. Play プロテクトに「アプリのスキャンを推奨」または「安全でないアプリをブロックしました」と表示されたら、「詳細」をタップし、「インストールする」をタップします。スキャンを勧められたら、そのままスキャンしても構いません。</string>
     <string name="install_help_3">3. 「このアプリを更新しますか？」と聞かれたら「更新」をタップします。コレクション、写真、設定はそのまま残ります。</string>
     <string name="install_help_4">4. 何も起きないときは、Meguri をもう一度開いて「更新」をタップします。</string>
     <string name="install_help_safe">Meguri は、今のアプリと署名が一致し、リリースページのファイルと同じであることを確認したファイルだけをインストーラーに渡します。</string>
