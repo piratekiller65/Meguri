@@ -247,6 +247,90 @@ object EditGeometry {
         return EditRect(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
     }
 
+    /**
+     * [panZoom] for a picture straightened by [degrees] (owner, 2026-12-04: the circle stopped short of the photo's
+     * side). The shape only has to stay on the turned photo and in the [fw] by [fh] frame, not in [allowed]'s one
+     * centred box, which shrinks every side for the corners. A [circle] stays on the photo when its centre is at least
+     * its radius from each turned side; a square when its turned outline is (half side times |cos| + |sin| each way).
+     * The centre may go where both hold: the frame's box clipped by the turned photo's, a convex shape; a centre
+     * outside it goes to its nearest point. The side is at most what fits, so the frame's centre always holds.
+     */
+    fun panZoomTurned(
+        r: EditRect, dx: Float, dy: Float, zoom: Float, fw: Float, fh: Float, degrees: Float, circle: Boolean, minSide: Float,
+    ): EditRect {
+        val a = Math.toRadians(degrees.toDouble())
+        val c = cos(a).toFloat(); val s = sin(a).toFloat()
+        val k = if (circle) 1f else abs(c) + abs(s)
+        val most = min(fw, fh) / k
+        val z = if (zoom.isFinite() && zoom > 0f) zoom else 1f
+        val side = (r.width / z).within(min(minSide, most), most)
+        val half = side / 2; val e = half * k
+        val ox = fw / 2; val oy = fh / 2
+        // Where the centre may go in the frame, then cut by the turned photo's four sides (in its own axes, a radius
+        // or the turned half side in from each): px = c(x-ox) + s(y-oy), py = -s(x-ox) + c(y-oy)
+        var poly = listOf(half to half, fw - half to half, fw - half to fh - half, half to fh - half)
+        val ax = ox - e; val ay = oy - e
+        // Each side as a x + b y <= k
+        val sides = listOf(
+            Triple(c, s, ax + c * ox + s * oy), Triple(-c, -s, ax - c * ox - s * oy),
+            Triple(-s, c, ay - s * ox + c * oy), Triple(s, -c, ay + s * ox - c * oy),
+        )
+        for ((a, b, k) in sides) poly = cut(poly, a, b, k)
+        val x = r.cx + dx; val y = r.cy + dy
+        val holds = x >= half && x <= fw - half && y >= half && y <= fh - half && sides.all { (a, b, k) -> a * x + b * y <= k }
+        val (nx, ny) = when {
+            holds -> x to y
+            poly.isEmpty() -> ox to oy
+            else -> nearest(poly, x, y)
+        }
+        return EditRect(nx - half, ny - half, nx + half, ny + half)
+    }
+
+    /** [poly] (convex, in order) cut to where a x + b y <= k, with a hair of slack so a shape squeezed to a line stays. */
+    private fun cut(poly: List<Pair<Float, Float>>, a: Float, b: Float, k: Float): List<Pair<Float, Float>> {
+        val out = ArrayList<Pair<Float, Float>>()
+        val kk = k + 1e-3f
+        for (i in poly.indices) {
+            val p = poly[i]; val q = poly[(i + 1) % poly.size]
+            val fp = a * p.first + b * p.second - kk; val fq = a * q.first + b * q.second - kk
+            if (fp <= 0f) out.add(p)
+            if ((fp < 0f && fq > 0f) || (fp > 0f && fq < 0f)) {
+                val t = fp / (fp - fq)
+                out.add((p.first + t * (q.first - p.first)) to (p.second + t * (q.second - p.second)))
+            }
+        }
+        return out
+    }
+
+    /** The nearest point to ([x], [y]) on [poly]'s outline. */
+    private fun nearest(poly: List<Pair<Float, Float>>, x: Float, y: Float): Pair<Float, Float> {
+        var best = poly[0]; var bestD = Float.MAX_VALUE
+        for (i in poly.indices) {
+            val p = poly[i]; val q = poly[(i + 1) % poly.size]
+            val vx = q.first - p.first; val vy = q.second - p.second
+            val len = vx * vx + vy * vy
+            val t = if (len < 1e-9f) 0f else (((x - p.first) * vx + (y - p.second) * vy) / len).coerceIn(0f, 1f)
+            val cx = p.first + t * vx; val cy = p.second + t * vy
+            val d = (cx - x) * (cx - x) + (cy - y) * (cy - y)
+            if (d < bestD) { bestD = d; best = cx to cy }
+        }
+        return best
+    }
+
+    /** [nudge] for [panZoomTurned]. */
+    fun nudgeTurned(r: EditRect, n: Nudge, fw: Float, fh: Float, degrees: Float, circle: Boolean, minSide: Float): EditRect {
+        val step = r.width / 10
+        fun go(dx: Float, dy: Float, zoom: Float) = panZoomTurned(r, dx, dy, zoom, fw, fh, degrees, circle, minSide)
+        return when (n) {
+            Nudge.LEFT -> go(-step, 0f, 1f)
+            Nudge.RIGHT -> go(step, 0f, 1f)
+            Nudge.UP -> go(0f, -step, 1f)
+            Nudge.DOWN -> go(0f, step, 1f)
+            Nudge.ZOOM_IN -> go(0f, 0f, 1.25f)
+            Nudge.ZOOM_OUT -> go(0f, 0f, 0.8f)
+        }
+    }
+
     /** The steps a screen reader offers for a fixed frame: move a tenth of the box, zoom by a quarter. */
     enum class Nudge { LEFT, RIGHT, UP, DOWN, ZOOM_IN, ZOOM_OUT }
 
