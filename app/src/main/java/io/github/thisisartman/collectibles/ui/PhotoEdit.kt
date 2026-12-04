@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material.icons.outlined.Straighten
@@ -94,6 +95,7 @@ import io.github.thisisartman.collectibles.photo.StampCrop
 import io.github.thisisartman.collectibles.photo.StampFind
 import io.github.thisisartman.collectibles.photo.StampShape
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
@@ -107,6 +109,39 @@ private const val PREVIEW_PX = 1600
  * with sides between them (#294; Corners merged into Free, owner 2026-12-01).
  */
 private enum class Frame { CIRCLE, SQUARE, FREE }
+
+/**
+ * Auto-crop in the editor (owner, 2026-12-04): the find the app runs when a photo comes in, run again on the photo
+ * being edited ([full], unturned, the kept original when there is one). A cover is found as a circle; a stamp the app
+ * cleans ([cleanable]) or a goshuin page as its circle or square, else as a card; anything else as a card's four
+ * corners in Free. Null when nothing is found.
+ */
+private class AutoCut(val frame: Frame, val crop: EditRect? = null, val quad: FloatArray? = null) {
+    companion object {
+        fun find(full: Bitmap, role: String, cleanable: Boolean): AutoCut? {
+            val w = full.width.toFloat(); val h = full.height.toFloat()
+            val whole = EditRect.of(w, h)
+            fun cover(): AutoCut? = runCatching { CoverCrop.find(full) }.getOrNull()?.let { c ->
+                val r = c.r * 1.03f
+                AutoCut(Frame.CIRCLE, EditGeometry.square(EditGeometry.clamp(EditRect(c.cx - r, c.cy - r, c.cx + r, c.cy + r), whole, 32f)))
+            }
+            fun stamp(): AutoCut? = runCatching { StampCrop.plan(full) ?: StampCrop.plan(full, page = true) }.getOrNull()?.let { p ->
+                val q = p.square
+                AutoCut(
+                    if (p.shape == StampShape.Shape.ROUND) Frame.CIRCLE else Frame.SQUARE,
+                    EditGeometry.toShape(EditRect(q.left * w, q.top * h, q.right * w, q.bottom * h), whole, 32f),
+                )
+            }
+            fun card(): AutoCut? = runCatching { CardTrim.corners(full).first }.getOrNull()
+                ?.let { EditQuad.clamp(it, w, h) }?.takeIf { EditQuad.isConvex(it) }?.let { AutoCut(Frame.FREE, quad = it) }
+            return when {
+                role == PhotoKind.MANHOLE -> cover() ?: card()
+                cleanable || role == PhotoKind.GOSHUIN -> stamp() ?: card()
+                else -> card()
+            }
+        }
+    }
+}
 
 /** A frame in saved state by name, so a name no longer known (the old CORNERS) comes back as Free. */
 private val FRAME_SAVER = androidx.compose.runtime.saveable.Saver<Frame, String>(
@@ -326,7 +361,31 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         val free = frame == Frame.FREE && quad.size == EditQuad.SIZE
         // Free with its corners moved off an upright rectangle: Save warps it, and the shape straightens the photo itself
         val warped = free && EditQuad.asRect(quad) == null
-        val enabled = b != null && !saving
+        // Auto-crop (owner, 2026-12-04): the app's own find, run again on the full photo
+        var autoBusy by remember(photo.id) { mutableStateOf(false) }
+        var autoNone by remember(photo.id) { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val enabled = b != null && !saving && !autoBusy
+
+        // Circle and Square stay on the turned photo and in the frame (owner, 2026-12-04: they stopped short of the
+        // photo's side), not in allowed()'s one centred box
+        fun fitShape(r: EditRect, w: Float, h: Float, round: Boolean) =
+            EditGeometry.panZoomTurned(EditGeometry.square(r), 0f, 0f, 1f, w, h, degrees, round, minSide)
+
+        fun auto() {
+            val s = b ?: return
+            autoBusy = true; autoNone = false
+            scope.launch {
+                val cut = withContext(Dispatchers.Default) { AutoCut.find(s, photo.role, cleanable) }
+                autoBusy = false
+                if (cut == null) { autoNone = true; return@launch }
+                // The find ran on the photo as it is, so the turn and the straightening start again
+                turns = 0; degrees = 0f
+                frame = cut.frame
+                cut.crop?.let { crop = it }
+                cut.quad?.let { quad = it }
+            }
+        }
 
         fun reset() {
             val s = b ?: return
@@ -343,8 +402,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             if (quad.size == EditQuad.SIZE) quad = EditQuad.turn(quad, fw, fh)
             turns = (turns + 1) % 4
             val (nw, nh) = EditGeometry.turnedSize(s.width.toFloat(), s.height.toFloat(), turns)
-            crop = EditGeometry.fitAfterStraighten(turned, nw, nh, degrees, minSide)
-            if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(nw, nh, degrees), minSide)
+            crop = if (shaped) fitShape(turned, nw, nh, circle) else EditGeometry.fitAfterStraighten(turned, nw, nh, degrees, minSide)
             // A straightened rectangle stays inside the straightened picture (a warped shape has no straightening)
             if (frame == Frame.FREE && degrees != 0f) EditQuad.asRect(quad)?.let {
                 quad = EditQuad.fromRect(EditGeometry.fitAfterStraighten(it, nw, nh, degrees, minSide))
@@ -359,7 +417,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             } else {
                 // A circle or square takes the box around Free's corners
                 if (frame == Frame.FREE && quad.size == EditQuad.SIZE) crop = EditGeometry.clamp(EditQuad.bounds(quad), bounds, minSide)
-                crop = EditGeometry.toShape(crop, bounds, minSide)
+                crop = fitShape(crop, fw, fh, f == Frame.CIRCLE)
             }
             frame = f
         }
@@ -367,8 +425,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         fun straighten(v: Float) {
             // Steps of a tenth of a degree; the box shrinks only as much as the turned picture needs
             degrees = (v * 10).roundToInt() / 10f
-            crop = EditGeometry.fitAfterStraighten(crop, fw, fh, degrees, minSide)
-            if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(fw, fh, degrees), minSide)
+            crop = if (shaped) fitShape(crop, fw, fh, circle) else EditGeometry.fitAfterStraighten(crop, fw, fh, degrees, minSide)
             if (frame == Frame.FREE) EditQuad.asRect(quad)?.let {
                 quad = EditQuad.fromRect(EditGeometry.fitAfterStraighten(it, fw, fh, degrees, minSide))
             }
@@ -410,8 +467,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             when {
                 shownBmp != null && shaped -> FixedFrameCanvas(
                     shownBmp, turns, degrees, crop, circle,
-                    onPanZoom = { dx, dy, zoom -> crop = EditGeometry.panZoom(crop, dx, dy, zoom, bounds, minSide) },
-                    onNudge = { n -> crop = EditGeometry.nudge(crop, n, bounds, minSide) },
+                    onPanZoom = { dx, dy, zoom -> crop = EditGeometry.panZoomTurned(crop, dx, dy, zoom, fw, fh, degrees, circle, minSide) },
+                    onNudge = { n -> crop = EditGeometry.nudgeTurned(crop, n, fw, fh, degrees, circle, minSide) },
                 )
                 shownBmp != null && free -> FreeCanvas(shownBmp, turns, degrees, quad) { handle, dx, dy -> dragFree(handle, dx, dy) }
                 loaded && b != null -> CircularProgressIndicator(color = Color.White)
@@ -460,6 +517,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                         Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {})
                     }
                     IslandButton(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.photo_edit_rotate), enabled) { rotate() }
+                    IslandButton(Icons.Outlined.AutoFixHigh, stringResource(R.string.photo_edit_auto), enabled) { auto() }
                     IslandButton(Icons.Outlined.RestartAlt, stringResource(R.string.photo_edit_reset), enabled) { reset() }
                     Button(
                         onClick = { save() }, enabled = enabled,
@@ -505,10 +563,18 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                     enabled = enabled,
                     colors = frameColors,
                 ) { Icon(icon, contentDescription = stringResource(label)) }
+                IconButton(onClick = { auto() }, enabled = enabled, colors = toolColors) {
+                    if (autoBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                    else Icon(Icons.Outlined.AutoFixHigh, contentDescription = stringResource(R.string.photo_edit_auto))
+                }
                 IconButton(onClick = { reset() }, enabled = enabled, colors = toolColors) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.photo_edit_reset))
                 }
             }
+            if (autoNone) Text(
+                stringResource(R.string.photo_edit_auto_none), color = Color.LightGray, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
             // Straighten, for every photo (owner, 2026-11-28: it was missing for photos with no original); off while Free's corners are off a rectangle, since that shape straightens itself
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Straighten, contentDescription = stringResource(R.string.photo_edit_straighten), tint = Color.White)
