@@ -2,6 +2,33 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [0.8.1] - 2026-12-04
+
+I was using my phone to look things up, but then I thought I should open it up on my tablet. On my tablet, the application just stretched across the screen. It did not look good at all. That's when I realized that Meguri needs to be optimized for tablet layouts. Additionally, it's very tough to use tablets with either one hand or both hands. So there is a special one-handed mode for people who are so busy that they can't even use their tablet with both hands.
+
+If you are installing the application on a new device, whether or not you have a backup anywhere else, you can now import a backup on the onboarding screen to bring back all of your collection directly. The Nearby and My book navigation buttons, when you press and hold them, now give you the hold actions from any screen.
+
+Also, fun fact, we now have a new icon, because the previous one made no sense. What is this random Japanese flag with a circle around it? It made no sense. Now you see a stamp with the Eki kanji on it. Is it very cliché and generic? Yes. Do I still like it because it's the icon that I made myself? Also yes.
+
+Some improvements made in this version. The photo editing option is now a lot better. Places that you add are called Spots. You can add your own places if they're not available. The alert settings have been improved. The photo management system for all of the photos you have added has been streamlined. The trip mode now has a refined layout. Previously, when you edited a photo and went back into the photo editor, it reset to the original version. It did not remember the edits you had made. It was incredibly infuriating. Now it remembers them, like a normal application would.
+
+### Highlights
+- Tablets and foldables get their own layout: the map fills the screen and every page opens in a sheet beside the corner buttons
+- One-handed mode for tablets (Settings › Appearance)
+- A new icon: a stamp with 駅 on it
+- Photo editor: Circle and Square reach the edge of a straightened photo, a new Auto-crop button, and Edit from the item's own picture
+
+### Everything in this release
+- Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands; My book and Settings open full height, and stow to show the map (#302, #300, #301, #304)
+- Tablets: One-handed mode puts the buttons and the sheet on one side (#306)
+- New icon: a stamp with the 駅 kanji; test versions keep their DEV, ALPHA or BETA band
+- Photo editor: Circle and Square now reach the photo's edge after straightening (they stopped short in a smaller centred box)
+- Photo editor: Auto-crop (the wand) finds the cover, stamp or card in the photo you're editing again
+- The item's own picture on a place page has Edit in its full-screen view, like the photo squares, when it is one of your photos (a downloaded card picture has nothing to edit)
+- The update notification opens Meguri on the update note instead of the release page in the browser, and its Update button starts the download
+- Help: "Installing updates" explains Android's and Play Protect's warnings for an app from GitHub, and the update note links to it
+- Region packs no longer carry source links, and loading a pack again clears the old ones
+
 ## [0.8.0] - 2026-12-02
 
 Phones. The lines marked Tablets describe the large-screen layout, which is built in but switched off until 0.8.1; in 0.8.0 tablets use the phone layout.

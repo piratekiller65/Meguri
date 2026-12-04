@@ -203,18 +203,24 @@ class AlertNotifier @Inject constructor(@ApplicationContext private val context:
 
     fun cancelNudge() = nm.cancel(NUDGE_ID)
 
-    /** A newer Meguri (#228, Updates): opens the release page. Only when Check for updates found one. */
+    /**
+     * A newer Meguri (#228, Updates). Only when Check for updates found one. A tap opens More with the update note;
+     * Update starts the download there (owner, 2026-12-04: it opened the release page in the browser). [url] is kept
+     * for a release with no APK, where the note's button opens the page.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun notifyUpdate(tag: String, url: String) {
         if (!canPost(NotifyCategory.UPDATES)) return
-        val open = PendingIntent.getActivity(
-            context, UPDATE_ID, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val open = PendingIntent.getActivity(context, UPDATE_ID, MainActivity.updateIntent(context, start = false), flags)
+        val start = PendingIntent.getActivity(context, UPDATE_ID + 100, MainActivity.updateIntent(context, start = true), flags)
         val n = NotificationCompat.Builder(context, CH_UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.getString(R.string.update_notify_title, tag.removePrefix("v")))
             .setContentText(context.getString(R.string.update_notify_text))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
+            .addAction(0, context.getString(R.string.update_button), start)
             .setAutoCancel(true)
             .build()
         post(UPDATE_ID, n)

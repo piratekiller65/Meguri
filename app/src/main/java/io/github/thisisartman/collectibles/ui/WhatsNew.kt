@@ -43,6 +43,11 @@ object WhatsNew {
                 "Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands" to "タブレットと折りたたみ端末：地図が画面いっぱいに。どのページも角のボタンの横のシートに開きます",
                 "Tablets: One-handed mode in Settings, Appearance puts every button and the sheet on one side" to "タブレット：設定の「外観」の「片手モード」で、ボタンとシートを片側にまとめられます",
                 "Tablets: My book and Settings open full (half in one-handed mode sideways); stow them to see the map, and they come back" to "タブレット：コレクションと設定は全画面で開きます（横向きの片手モードでは半分）。しまうと地図が見え、また戻せます",
+                "New icon: a stamp with 駅 on it" to "新しいアイコン：「駅」のスタンプ",
+                "Photo editor: Circle and Square reach the photo's edge after straightening, and Auto-crop finds the card, stamp or cover again" to "写真の編集：まっすぐにした写真でも、円と四角が端まで届きます。「自動で切り抜く」でカード・スタンプ・マンホールを探し直せます",
+                "Edit the item's own picture from its full-screen view" to "アイテムの画像も、全画面表示から編集できます",
+                "The update notification opens Meguri, and Update downloads it there" to "アップデートの通知からMeguriが開き、「更新」でそのままダウンロードします",
+                "Help: Installing updates, for Play Protect warnings" to "ヘルプ：「アップデートのインストール」（Play プロテクトの警告について）",
             ),
         ),
         Section(

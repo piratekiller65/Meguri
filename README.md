@@ -150,3 +150,13 @@ Meguri is free and open source under the MIT licence. See [LICENSE](LICENSE).
 Meguri（巡り）は、マンホールカード、駅スタンプ、エキタグ、御朱印、ダムカード、道の駅スタンプなど、日本のさまざまな「集めもの」をひとつにまとめるアプリです。近くで集められるもの、もう集めたもの、まだ集めていないものがどこにあるかが、ひと目でわかります。アカウントもサーバーも使わず、記録や写真はすべてお使いの端末の中に保存されます。電波のない場所でも使えます。
 
 [最新版のAPKはこちらからダウンロードできます](https://github.com/thisisartman/Meguri/releases/latest)（Android 10以降、64ビットARM）。アプリは日本語と英語に対応しています。新しいスポットや集めもの、配布状況の変化、データの誤りに気づいたら、[Issues](https://github.com/thisisartman/Meguri/issues/new/choose) か、アプリの「フィードバックを送る」から気軽にお知らせください。
+
+### Play Protect warnings
+
+Meguri is installed from GitHub, not the Play Store, so Android may warn you when you install or update it:
+
+1. The first time, Android asks whether Meguri may install apps. Tap "Settings" and turn on "Allow from this source".
+2. If Play Protect says "App scan recommended" or "Unsafe app blocked", tap "More details", then "Install anyway".
+3. When Android asks "Do you want to update this app?", tap "Update". Your collection, photos and settings stay.
+
+The same steps are in the app under Settings › Help › Installing updates.

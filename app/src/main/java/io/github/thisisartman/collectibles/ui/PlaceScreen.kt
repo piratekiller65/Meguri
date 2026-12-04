@@ -430,7 +430,19 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                     if (picture != null) Modifier.tapShape(RoundedCornerShape(84.dp * 0.22f), onClickLabel = openPicture) { big = true }
                         .semantics { contentDescription = openPicture } else Modifier,
                 )
-                if (big && picture != null) FullscreenPhoto(picture, onClose = { big = false })
+                // Edit from here too (owner, 2026-12-04: no edit button on the item's picture), when it is one of your
+                // photos the app keeps a copy of; a downloaded card picture has nothing to edit
+                val ownPhoto = if (picture == null || !io.github.thisisartman.collectibles.photo.PhotoStore.isApp(picture)) null
+                else finds.firstNotNullOfOrNull { f -> f.photos.firstOrNull { it.contentUri == picture } }
+                var cropping by remember { mutableStateOf<io.github.thisisartman.collectibles.data.Photo?>(null) }
+                if (big && picture != null) FullscreenPhoto(picture, onClose = { big = false }, onEdit = ownPhoto?.let { p -> { cropping = p } })
+                cropping?.let { p ->
+                    PhotoEditScreen(
+                        p, cleanable = io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp(item.type, p.role),
+                        onCancel = { cropping = null },
+                        onSave = { e, done -> vm.editPhoto(p.id, e) { ok -> done(ok); if (ok) big = false } },
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(item.cardTitle(ja).first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)

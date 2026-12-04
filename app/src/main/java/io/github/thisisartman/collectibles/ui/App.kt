@@ -265,6 +265,16 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 androidx.core.app.NotificationManagerCompat.from(context).cancel(io.github.thisisartman.collectibles.alerts.AlertNotifier.NUDGE_ID)
                 vm.placePhoto(r.findId) { photo.capture(r.findId) }
             }
+            // The update notification (owner, 2026-12-04): More with the update note, and Update starts the download there
+            is AppRequest.Update -> {
+                androidx.core.app.NotificationManagerCompat.from(context).cancel(io.github.thisisartman.collectibles.alerts.AlertNotifier.UPDATE_ID)
+                io.github.thisisartman.collectibles.data.UpdateCheck.refreshNote(context)
+                showLog = false
+                nav.openMore()
+                val release = io.github.thisisartman.collectibles.data.UpdateCheck.available.value
+                val install = io.github.thisisartman.collectibles.data.UpdateInstall
+                if (r.start && release?.apk != null && install.state.value == null) install.start(context, release)
+            }
             // App shortcuts (#205): each page sits straight on Nearby, so Back goes to Nearby
             is AppRequest.Shortcut -> when (r.target) {
                 ShortcutTarget.ADD -> { nav.popBackStack(NEARBY, inclusive = false); showLog = true }

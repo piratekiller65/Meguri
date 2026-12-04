@@ -211,7 +211,7 @@ fun PrivacyPage() {
  * release page instead. Nothing when there is no newer release.
  */
 @Composable
-fun UpdateNote() {
+fun UpdateNote(onHelp: (() -> Unit)? = null) {
     val release = io.github.thisisartman.collectibles.data.UpdateCheck.available.value ?: return
     val context = LocalContext.current
     val install = io.github.thisisartman.collectibles.data.UpdateInstall
@@ -255,6 +255,27 @@ fun UpdateNote() {
                 progress = { if (state.total > 0) (state.done.toFloat() / state.total).coerceIn(0f, 1f) else 0f },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 8.dp),
             )
+            // Just before Android's installer opens (owner, 2026-12-04): what to do when Play Protect warns
+            if (onHelp != null && release.apk != null) TextButton(onClick = onHelp, modifier = Modifier.padding(bottom = 2.dp)) {
+                Text(stringResource(R.string.install_help_link))
+            }
+        }
+    }
+}
+
+/**
+ * Installing updates: Play Protect warnings (owner, 2026-12-04). Meguri comes from GitHub, not the Play Store, so
+ * Android asks once to allow installs from Meguri, and Play Protect may warn about an app it has not scanned. Text
+ * only for now: the owner's S23 screenshots come later.
+ */
+@Composable
+fun InstallHelpPage() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        listOf(
+            R.string.install_help_intro, R.string.install_help_1, R.string.install_help_2,
+            R.string.install_help_3, R.string.install_help_4, R.string.install_help_safe,
+        ).forEach { s ->
+            Text(stringResource(s), Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

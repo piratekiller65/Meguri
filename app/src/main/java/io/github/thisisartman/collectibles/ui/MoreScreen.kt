@@ -704,6 +704,7 @@ fun MoreScreen(
         S_PHOTOS to stringResource(R.string.photos_kept),
         S_SHORTCUTS to stringResource(R.string.help_shortcuts),
         S_WHATS_NEW to stringResource(R.string.help_whats_new),
+        S_INSTALL_HELP to stringResource(R.string.install_help_title),
     )
     // What's new: a dialog on a phone; on a tablet its own Settings page (#300), beside the list when held sideways
     var whatsNew by remember { mutableStateOf(false) }
@@ -721,7 +722,7 @@ fun MoreScreen(
         when (page) {
             null -> {
                 // A newer release, when Check for updates is on (#131): first, where people see it
-                UpdateNote()
+                UpdateNote(onHelp = { section = S_INSTALL_HELP })
                 // Each line says what is inside the section, like Android's own Settings ("Mobile, Wi-Fi, hotspot"), not
                 // what is set now (owner, 2026-12-01: "the point of those subtitles is to explain what is inside that
                 // category"). Order (owner, 2026-11-09): Appearance, Alerts, Notifications, Data & backup, Catalogue, Help
@@ -1116,7 +1117,8 @@ fun MoreScreen(
                     updates.set(context, on)
                     if (on) scope.launch { updates.checkIfDue(app) }
                 }
-                UpdateNote()
+                UpdateNote(onHelp = { section = S_INSTALL_HELP })
+                MoreRow(stringResource(R.string.install_help_title), stringResource(R.string.install_help_sub)) { section = S_INSTALL_HELP }
                 MoreRow(stringResource(R.string.more_logs), stringResource(R.string.help_logs_sub), onClick = onLogs)
                 MoreRow(stringResource(R.string.more_about), stringResource(R.string.help_about_sub)) { section = S_ABOUT }
             }
@@ -1160,6 +1162,7 @@ fun MoreScreen(
             S_LICENCES -> CreditList(stringResource(R.string.about_licences_intro), LIBRARIES)
             S_PRIVACY -> PrivacyPage()
             S_CHANGELOG -> ChangelogPage()
+            S_INSTALL_HELP -> InstallHelpPage()
             S_SHORTCUTS -> {
                 SectionTitle(stringResource(R.string.shortcuts_bar))
                 InfoRow(stringResource(R.string.shortcut_tap_nearby), stringResource(R.string.bar_action_search))
@@ -1233,13 +1236,13 @@ internal object SettingsPages {
     val all = listOf(
         S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
         S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
-        S_SHORTCUTS, S_WHATS_NEW,
+        S_SHORTCUTS, S_WHATS_NEW, S_INSTALL_HELP,
     )
 
     /** Inner pages go back to their section; sections go back to the list. */
     fun parentOf(section: String?): String? = when (section) {
         S_INSTALLED, S_REGIONS -> S_CATALOGUE
-        S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW -> S_HELP
+        S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW, S_INSTALL_HELP -> S_HELP
         S_ALERT_CATS -> S_ALERTS
         S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
         S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
@@ -1291,6 +1294,7 @@ private const val S_WEEKLY = "weekly"
 private const val S_PHOTOS = "photos"
 private const val S_SHORTCUTS = "shortcuts"
 private const val S_WHATS_NEW = "whats_new"
+private const val S_INSTALL_HELP = "install_help"
 
 /** One section on the Settings list: its name, what is set now, and an arrow. */
 @Composable

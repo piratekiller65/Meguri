@@ -91,6 +91,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         fun startTripIntent(context: Context) = launchIntent(context).putExtra(EXTRA_START_TRIP, true)
+        /** The update notification (owner, 2026-12-04: stay in the app): More with the update note; [start] also downloads it. */
+        fun updateIntent(context: Context, start: Boolean) = launchIntent(context).putExtra(EXTRA_UPDATE, if (start) UPDATE_START else UPDATE_SHOW)
+        const val EXTRA_UPDATE = "update"
+        const val UPDATE_SHOW = "show"
+        const val UPDATE_START = "start"
         /** The new-photo hint's "Attach": that photo onto that item (M7). */
         fun attachIntent(context: Context, itemId: String, photo: android.net.Uri) =
             launchIntent(context).putExtra(EXTRA_ATTACH_ITEM, itemId).putExtra(EXTRA_ATTACH_URI, photo.toString())
