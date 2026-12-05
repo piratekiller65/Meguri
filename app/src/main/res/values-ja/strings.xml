@@ -376,7 +376,7 @@
     <string name="onb_regions_all">日本全国を選ぶ</string>
     <string name="onb_regions_more">ほかの都道府県も順次追加します。</string>
     <string name="onb_loading">読み込み中…</string>
-    <string name="onb_load_partial">地域の一部がダウンロードできませんでした。設定 › カタログ から残りを取得できます。</string>
+    <string name="onb_load_partial">地域の一部がダウンロードできませんでした。設定 › データとバックアップ › カタログ から残りを取得できます。</string>
     <plurals name="onb_load">
         <item quantity="other">%d地域を読み込む</item>
     </plurals>
@@ -793,8 +793,8 @@
     <string name="settings_sub_look_wide">テーマ、色、近く、配置、言語</string>
     <string name="settings_sub_alerts">通知モード、距離、更新頻度、カテゴリー、おやすみ時間モード</string>
     <string name="settings_sub_notify">近くの通知、提案、バックアップ、アップデート</string>
-    <string name="settings_sub_data">自分のカテゴリー、写真、バックアップ、復元</string>
-    <string name="settings_sub_catalogue">地域、オフライン地図、カードの画像</string>
+    <string name="settings_sub_data">自分のカテゴリー、写真、カタログ、バックアップ、復元</string>
+    <string name="settings_sub_catalogue">地域、オフライン地図、カードの画像、自分のリスト</string>
     <string name="settings_sub_help">フィードバック、新機能、ヒント、アップデート、このアプリについて</string>
     <string name="link_copied">リンクを開けるアプリがないため、コピーしました</string>
     <plurals name="check_cards_some"><item quantity="one">カードの画像%d枚がこの端末にありません</item><item quantity="other">カードの画像%d枚がこの端末にありません</item></plurals>

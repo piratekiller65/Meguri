@@ -54,7 +54,7 @@ class WidePanesTest {
     }
 
     @Test fun `an inner settings page highlights its section`() {
-        assertEquals("catalogue", SettingsPages.topOf("catalogue"))
+        assertEquals("data", SettingsPages.topOf("catalogue"))
         assertEquals("help", SettingsPages.topOf("privacy"))
         assertEquals("help", SettingsPages.topOf("about"))
         assertEquals("data", SettingsPages.topOf("weekly"))

@@ -41,7 +41,8 @@ object WhatsNew {
             "New in 0.8.2", "0.8.2の新機能",
             listOf(
                 "New collectible, From your photos: pick many photos, check what Meguri read, then add them in one go" to "新しいコレクション「写真から」：何枚も選んで、読み取った内容を確認してからまとめて追加できます",
-                "Settings, Catalogue: one list of regions, each with its cards and stamps, offline map and card pictures; downloads wait in a queue you can cancel" to "設定の「カタログ」：地域を1つのリストに。カードとスタンプ、オフライン地図、カードの画像をまとめて扱えます。ダウンロードは順番待ちで、取り消しもできます",
+                "Catalogue, now inside Data & backup: one list of regions, each with its cards and stamps, offline map and card pictures; downloads wait in a queue you can cancel" to "「データとバックアップ」の中の「カタログ」：地域を1つのリストに。カードとスタンプ、オフライン地図、カードの画像をまとめて扱えます。ダウンロードは順番待ちで、取り消しもできます",
+                "Your lists: import your own list of places from a template file, in Catalogue" to "自分のリスト：テンプレートのファイルから自分の場所のリストを読み込めます（カタログ内）",
                 "Spots: \"What is this place?\" sets a station, town, shrine, roadside station or dam, and its icon on the map" to "スポット：「どんな場所？」で駅・市町村・寺社・道の駅・ダムを選べます。地図のアイコンも変わります",
                 "Help and about: Check for updates, Last checked, a daily check and the update channel" to "ヘルプと情報：「アップデートを確認」、最終確認日時、毎日の自動確認、アップデートの種類",
                 "Photo or gallery: a photo from the gallery keeps the day it was taken, and its place if it has one" to "写真：ギャラリーの写真は撮った日と、あれば撮った場所で記録します",

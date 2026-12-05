@@ -378,7 +378,7 @@
     <string name="onb_regions_all">Select all of Japan</string>
     <string name="onb_regions_more">More prefectures are coming.</string>
     <string name="onb_loading">Loading…</string>
-    <string name="onb_load_partial">Part of your region didn\'t download. Open Settings, Catalogue to get the rest.</string>
+    <string name="onb_load_partial">Part of your region didn\'t download. Open Settings, Data &amp; backup, Catalogue to get the rest.</string>
     <plurals name="onb_load">
         <item quantity="one">Load %d region</item>
         <item quantity="other">Load %d regions</item>
@@ -815,8 +815,8 @@
     <string name="settings_sub_look_wide">Theme, colours, Nearby, alignment, language</string>
     <string name="settings_sub_alerts">Alert type, distance, update frequency, categories, bedtime mode</string>
     <string name="settings_sub_notify">Alerts, suggestions, backups, updates</string>
-    <string name="settings_sub_data">Custom types, photos, backup, restore</string>
-    <string name="settings_sub_catalogue">Regions, offline maps, card pictures</string>
+    <string name="settings_sub_data">Custom types, photos, catalogue, backup, restore</string>
+    <string name="settings_sub_catalogue">Regions, offline maps, card pictures, your lists</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
     <string name="link_copied">No app here can open this link, so it was copied</string>
     <plurals name="check_cards_some"><item quantity="one">%d card picture isn\'t on this phone</item><item quantity="other">%d card pictures aren\'t on this phone</item></plurals>

@@ -767,7 +767,8 @@ fun MoreScreen(
                 UpdateNote(onHelp = { section = S_INSTALL_HELP })
                 // Each line says what is inside the section, like Android's own Settings ("Mobile, Wi-Fi, hotspot"), not
                 // what is set now (owner, 2026-12-01: "the point of those subtitles is to explain what is inside that
-                // category"). Order (owner, 2026-11-09): Appearance, Alerts, Notifications, Data & backup, Catalogue, Help
+                // category"). Order (owner, 2026-11-09): Appearance, Alerts, Notifications, Data & backup, Help; Catalogue is inside
+                // Data & backup (owner, 2026-12-06)
                 SectionLine(
                     titles.getValue(S_LOOK),
                     stringResource(if (rememberWideLayout() != null) R.string.settings_sub_look_wide else R.string.settings_sub_look),
@@ -785,10 +786,6 @@ fun MoreScreen(
                 // What is inside, unless the weekly backup failed: that still shows here, as it needs doing something
                 val dataLine = if (autoOn && autoFailed) autoSub else stringResource(R.string.settings_sub_data)
                 SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA, error = autoOn && autoFailed) { section = S_DATA }
-                SectionLine(
-                    titles.getValue(S_CATALOGUE), stringResource(R.string.settings_sub_catalogue),
-                    R.drawable.ic_settings_catalogue, selected = highlight == S_CATALOGUE,
-                ) { section = S_CATALOGUE }
                 SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_sub_help), R.drawable.ic_settings_help, last = true, selected = highlight == S_HELP) { section = S_HELP }
             }
             S_COLLECTIONS -> {
@@ -951,6 +948,8 @@ fun MoreScreen(
                     stringResource(R.string.photos_kept),
                     photoSummary?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.photos_kept_sub, it.kept, it.kept, android.text.format.Formatter.formatShortFileSize(context, it.bytes)) },
                 ) { section = S_PHOTOS }
+                // Regions, offline maps, card pictures and place lists are data too (owner, 2026-12-06)
+                MoreRow(stringResource(R.string.settings_catalogue), stringResource(R.string.settings_sub_catalogue)) { section = S_CATALOGUE }
                 // Owner, 2026-11-09: weekly backup as a row with its own switch; its details one tap in
                 SectionTitle(stringResource(R.string.backup_section))
                 // Its own choice each time, not the weekly backup's "Include photos" (finding 31)
@@ -1155,7 +1154,7 @@ fun MoreScreen(
         // What's new is a page here (#300), not the separate sheet that hid Settings (#151, option B); it keeps the
         // version chips and More of #309. After an update, App still shows it in its own sheet (WideWhatsNewSheet)
         // Behind Catalogue and its pages, Japan with the prefectures on this phone (#300); elsewhere where you collected
-        val catalogueMap = SettingsPages.topOf(shownPage) == S_CATALOGUE
+        val catalogueMap = shownPage != null && generateSequence(shownPage) { SettingsPages.parentOf(it) }.any { it == S_CATALOGUE }
         WidePanes(
             wide, pageOpen = shownPage != null, backdrop = if (catalogueMap) ({ CatalogueMap(vm) }) else backdrop,
             list = {
@@ -1186,8 +1185,8 @@ private fun parentOf(section: String?): String? = SettingsPages.parentOf(section
 internal object SettingsPages {
     /** Every Settings page, Appearance first: the one a tablet held sideways shows until another is chosen. */
     val all = listOf(
-        S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
-        S_COLLECTIONS, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
+        S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_HELP,
+        S_CATALOGUE, S_COLLECTIONS, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
         S_SHORTCUTS, S_WHATS_NEW, S_INSTALL_HELP,
     )
 
@@ -1196,7 +1195,7 @@ internal object SettingsPages {
         S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW, S_INSTALL_HELP -> S_HELP
         S_ALERT_CATS -> S_ALERTS
         S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
-        S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
+        S_WEEKLY, S_PHOTOS, S_COLLECTIONS, S_CATALOGUE -> S_DATA
         else -> null
     }
 
