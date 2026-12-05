@@ -47,6 +47,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +74,7 @@ import java.io.File
  *   adb shell am start -n io.github.thisisartman.collectibles.dev/io.github.thisisartman.collectibles.mockup.MockupActivity --es page add-photos
  */
 private class TagShot(val file: String, val ja: String, val date: String)
-private class TagGroup(val name: String, val type: String, val shots: List<TagShot>, val note: String, val own: Boolean = false, val why: String? = null)
+private class TagGroup(val name: String, val type: String, val shots: List<TagShot>, val note: String, val own: Boolean = false, val why: String? = null, val region: String? = null)
 
 private val S = mapOf(
     "niigata" to TagShot("234511", "新潟駅", "2026.05.24"),
@@ -98,9 +103,9 @@ private val OWN = listOf(
 ).map { (k, n) -> val s = S.getValue(k); TagGroup(n, "Ekitag", listOf(s), "Collected " + nice(s.date), own = true) }
 private val CHECK = listOf(
     TagGroup("Omiya Station", "Ekitag", listOf(S.getValue("omiya1"), S.getValue("omiya2")), "2 tags, both 15 Jul 2026",
-        why = "One tag reads 大宮 without 駅. Tap it to say whether it is Omiya Station too."),
-    TagGroup("Keio-yomiuri-land Station", "Ekitag", listOf(S.getValue("yomiuri")), "Collected 12 Jul 2026", own = true,
-        why = "The Keio Line isn't in your regions. Add it as your own, or get Tokyo in Regions first."),
+        why = "One reads 大宮, not 大宮駅"),
+    TagGroup("Keio-yomiuri-land Station", "Ekitag", listOf(S.getValue("yomiuri")), "Collected 12 Jul 2026",
+        why = "Keio Line isn't in your downloaded regions", region = "Tokyo"),
 )
 
 private fun nice(d: String): String {
@@ -151,18 +156,19 @@ private fun Explain(text: String) {
 fun AddPhotosPage() {
     var step by remember { mutableStateOf(1) }
     var sheet by remember { mutableStateOf<TagShot?>(null) }
+    var noDate by remember { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1 to "1 Add", 2 to "2 Review", 3 to "3 One photo").forEach { (n, l) ->
-                FilterChip(step == n, { step = n; sheet = if (n == 3) S.getValue("omiya2") else null }, { Text(l) })
+            listOf(1 to "1 Add", 2 to "2 Review", 3 to "3 One photo", 4 to "No date").forEach { (n, l) ->
+                FilterChip(step == n, { step = n; noDate = n == 4; sheet = if (n >= 3) S.getValue("omiya2") else null }, { Text(l) })
             }
         }
         Box(Modifier.weight(1f)) {
             when (step) {
                 1 -> AddStep(onPick = { step = 2 })
-                else -> ReviewStep(onPhoto = { sheet = it; step = 3 })
+                else -> ReviewStep(onPhoto = { sheet = it; noDate = false; step = 3 })
             }
-            sheet?.let { s -> OnePhotoSheet(s, onClose = { sheet = null; step = 2 }) }
+            sheet?.let { s -> key(s, noDate) { OnePhotoSheet(s, noDate, onClose = { sheet = null; step = 2 }) } }
         }
     } }
 }
@@ -184,7 +190,7 @@ private fun AddStep(onPick: () -> Unit) {
                     Text("From your photos", style = MaterialTheme.typography.titleMedium)
                 }
                 Spacer(Modifier.height(6.dp))
-                Explain("Pick one photo or many. Meguri reads each one, the station name and the date on an Ekitag screenshot, and shows you what it found before anything is added.")
+                Explain("Pick one or many. You check what Meguri read before anything is added.")
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = onPick, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose photos") }
             }
@@ -198,7 +204,7 @@ private fun AddStep(onPick: () -> Unit) {
             listOf("Card", "Stamp", "Other").forEach { FilterChip(false, {}, { Text(it) }, enabled = false) }
         }
         Spacer(Modifier.height(12.dp))
-        Explain("The rest of the form stays as it is today. Sharing photos to Meguri from the gallery opens the same review as Choose photos.")
+        Explain("Sharing photos from the gallery opens the same review.")
     }
 }
 
@@ -219,25 +225,40 @@ private fun ReviewStep(onPhoto: (TagShot) -> Unit) {
             Spacer(Modifier.height(8.dp))
             if (progress < 1f) {
                 val n = (progress * 18).toInt().coerceAtLeast(1)
-                Text("Reading photo $n of 18, about ${((1f - progress) * 18 * 1.2f).toInt() + 1} s left", style = MaterialTheme.typography.bodySmall)
+                Text("Reading $n of 18", style = MaterialTheme.typography.bodySmall)
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-            } else Explain("All 18 read. Ticked groups are added when you tap the button. Untick any you don't want.")
+            } else Explain("Ticked ones are added.")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CountChip("13 ready", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
                 CountChip("2 to check", Color(0xFF4A3A22), Color(0xFFF0A44B))
             }
-            Section("Ready", "Meguri is sure what these are. They're ticked already.")
+            Section("Ready", "Sure matches.")
             READY.forEach { GroupCard(it, it.name in ticked.value, onPhoto) { ticked.value = ticked.value.toggle(it.name) } }
-            Section("Ready, added as your own", "Meguri read these clearly, but they aren't in its lists for your regions yet. They're added as your own Ekitags, with the date on each tag.")
+            Section("Ready, uncategorised", "Read, but not in your region list yet. Added as a custom spot where it belongs. A later update may add it to the list.")
             OWN.forEach { GroupCard(it, it.name in ticked.value, onPhoto) { ticked.value = ticked.value.toggle(it.name) } }
-            Section("Check these", "Meguri isn't sure about these, so they aren't ticked. The orange line says why. Tap a photo to fix it.", Color(0xFFF0A44B))
+            Section("Check these", "Not sure, so not ticked.", Color(0xFFF0A44B))
+            var tip by remember { mutableStateOf(true) }
+            if (tip) InfoBubble("Tap a photo to fix it") { tip = false }
             CHECK.forEach { GroupCard(it, it.name in ticked.value, onPhoto) { ticked.value = ticked.value.toggle(it.name) } }
         }
         Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
             Button(onClick = {}, modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp)) {
                 Text(if (count == 1) "Add 1 item" else "Add $count items")
             }
+        }
+    }
+}
+
+/** Shown the first 3 times the review opens (always here in the mockup), so tapping a photo becomes habit. */
+@Composable
+private fun InfoBubble(text: String, onDismiss: () -> Unit) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.inverseSurface, modifier = Modifier.padding(bottom = 4.dp)) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.TouchApp, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.inverseOnSurface)
+            Spacer(Modifier.width(8.dp))
+            Text(text, color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodyMedium)
+            IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Got it", tint = MaterialTheme.colorScheme.inverseOnSurface) }
         }
     }
 }
@@ -270,9 +291,19 @@ private fun GroupCard(g: TagGroup, on: Boolean, onPhoto: (TagShot) -> Unit, onTi
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(g.name, style = MaterialTheme.typography.titleSmall)
-                Text("${g.type} | ${g.note}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (g.own) Text("Your own: not in Meguri's list yet", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5DBB8A))
+                Text("${g.type} · ${g.note}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (g.own) Text("Custom spot · not in region list", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5DBB8A))
                 g.why?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFF0A44B)) }
+                g.region?.let { r ->
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedButton(onClick = {}, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 40.dp)) {
+                        Column {
+                            Text("1. Download $r")
+                            Text("Settings → Regions → $r", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    TextButton(onClick = {}, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("2. Add as a custom spot") }
+                }
             }
             Spacer(Modifier.width(8.dp))
             Box(
@@ -289,7 +320,7 @@ private fun GroupCard(g: TagGroup, on: Boolean, onPhoto: (TagShot) -> Unit, onTi
 // ---------- 3. One photo ----------
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OnePhotoSheet(s: TagShot, onClose: () -> Unit) {
+private fun OnePhotoSheet(s: TagShot, noDate: Boolean, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     var pick by remember { mutableStateOf(0) }
     var type by remember { mutableStateOf("Ekitag") }
@@ -306,48 +337,51 @@ private fun OnePhotoSheet(s: TagShot, onClose: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text("Read from the photo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(s.ja, style = MaterialTheme.typography.titleLarge)
-                        Text(s.date, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.ja, style = MaterialTheme.typography.titleLarge)
+                            Spacer(Modifier.width(4.dp))
+                            TextButton(onClick = {}, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("OpenStreetMap")
+                            }
+                        }
+                        Text(if (noDate) "Date unavailable" else s.date, style = MaterialTheme.typography.titleMedium,
+                            color = if (noDate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                         Text("Ekitag screenshot", style = MaterialTheme.typography.labelMedium, color = Color(0xFF5DBB8A))
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Explain("Meguri reads the station name and date printed under the tag. Nothing else on the photo is used.")
                 Spacer(Modifier.height(16.dp))
                 Text("It is", style = MaterialTheme.typography.titleSmall)
-                Explain("Best match first. Meguri compares the name with stations in your regions and with your other photos.")
+                Explain("Best match first.")
                 val opts = listOf(
-                    "Omiya Station" to "Ekitag | same date as your other Omiya tag, so most likely",
-                    "Omiya-koen Station" to "Ekitag | also has 大宮 in its name",
-                    "Search for another" to "",
+                    "Omiya Station" to if (noDate) "You have another Omiya tag" else "Same date as your other Omiya tag",
+                    "Omiya-koen Station" to "Also has 大宮 in its name",
                 )
                 opts.forEachIndexed { i, (t, sub) ->
                     Row(Modifier.fillMaxWidth().clickable { pick = i }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(pick == i, { pick = i })
                         Column {
-                            Text(t, color = if (i == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                            Text(t)
                             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Type", style = MaterialTheme.typography.titleSmall)
-                Explain("Set from the photo's layout. Change it only if Meguri guessed wrong: it decides which square the photo fills.")
+                Explain("Decides which square the photo fills.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Ekitag", "Station stamp", "Goshuin", "Other").forEach { FilterChip(type == it, { type = it }, { Text(it) }) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text("Collected", style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(nice(s.date), Modifier.weight(1f))
-                    TextButton(onClick = {}) { Text("Change") }
+                    Text(if (noDate) "Date unavailable" else nice(s.date), Modifier.weight(1f),
+                        color = if (noDate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                    TextButton(onClick = {}) { Text(if (noDate) "Add date" else "Change") }
                 }
-                Explain("The date printed on the tag. Photos without one use the day the photo was taken.")
+                Explain(if (noDate) "No date on the tag." else "From the tag.")
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = onClose) { Text("Leave out") }
-                    Spacer(Modifier.width(8.dp))
-                    Explain("Leave out skips just this photo.")
+                    OutlinedButton(onClick = onClose) { Text("Skip") }
                     Spacer(Modifier.weight(1f))
                     Button(onClick = onClose) { Text("Done") }
                 }
