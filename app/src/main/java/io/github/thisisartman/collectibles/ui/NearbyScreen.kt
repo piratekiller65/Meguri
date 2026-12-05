@@ -728,7 +728,7 @@ fun NearbyScreen(
                         val stationIds = remember(list) { list.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
                         val tiles = remember(list, stationIds) { list.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in stationIds } }
                         if (tiles.isEmpty() && loadedRows != null) EmptyNote()
-                        else SheetGrid(columns, listOf(byName, k, columns)) {
+                        else SheetGrid(columns, listOf(byName, k, columns), topKey = tiles.firstOrNull()?.item?.id) {
                             itemsIndexed(tiles, key = { _, r -> r.item.id }) { i, r ->
                                 // The first row's tallest tile sets the resting height; top padding 4 dp
                                 Box(if (i == 0 && page == pager.currentPage) firstRow else Modifier) {
@@ -745,7 +745,8 @@ fun NearbyScreen(
                     }
                 } else if ((if (placesShown) placeList.isEmpty() else shown.isEmpty()) && loadedRows != null) {
                     EmptyNote()
-                } else SheetGrid(columns, listOf(byName, query, view, grouped, columns)) {
+                } else SheetGrid(columns, listOf(byName, query, view, grouped, columns),
+                    topKey = if (placesShown) placeList.firstOrNull()?.id else shown.firstOrNull()?.item?.id) {
                     // Places (#192): one tile per place; Group by type puts them under a heading per type, each
                     // folding on a tap and showing its nearest few, then a more tile (#225)
                     if (placesShown) {
@@ -1150,9 +1151,21 @@ private val SHEET_SIDE = 8.dp
 
 /** The sheet's tile grid, [columns] equal columns per row; a change in [resetKeys] (sort, filter, tile size) starts from the top. */
 @Composable
-private fun SheetGrid(columns: Int, resetKeys: List<Any?>, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
+private fun SheetGrid(
+    columns: Int, resetKeys: List<Any?>, topKey: Any? = null,
+    content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
+) {
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(resetKeys) { grid.scrollToItem(0) }
+    // Whether you have scrolled this list yourself since it was last put back to the top
+    var scrolled by remember { mutableStateOf(false) }
+    LaunchedEffect(grid) {
+        grid.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) scrolled = true }
+    }
+    LaunchedEffect(resetKeys) { scrolled = false; grid.scrollToItem(0) }
+    // A new position sorts a new tile first; the grid keeps its tiles by key, so it stayed on the ones that used to be
+    // nearest, 24 km away, with the nearest above out of sight (trial 0.8.2, Poco F4.1). Back to the top, unless you
+    // scrolled
+    LaunchedEffect(topKey) { if (topKey != null && !scrolled) grid.scrollToItem(0) }
     LazyVerticalGrid(
         state = grid,
         columns = GridCells.Fixed(columns),

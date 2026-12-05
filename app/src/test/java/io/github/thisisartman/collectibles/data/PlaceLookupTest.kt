@@ -12,7 +12,9 @@ class PlaceLookupTest {
         val hits = PlaceLookup.parse(json)
         assertEquals(2, hits.size)
         assertEquals("南吉田駅", hits[0].name)
-        assertEquals("南吉田駅, 燕市, 新潟県, 日本", hits[0].address)
+        // Trial 0.8.2 (F25.6): the address no longer starts with the name again
+        assertEquals("燕市, 新潟県, 日本", hits[0].address)
+        assertEquals("弥彦村", hits[1].address)
         assertEquals(37.6703, hits[0].lat, 1e-9)
         assertEquals("https://www.openstreetmap.org/node/123", hits[0].osmUrl)
         assertEquals("彌彦神社", hits[1].name)

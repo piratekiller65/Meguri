@@ -31,6 +31,19 @@ class MapFramingTest {
         assertEquals(niigata.map { it.lat to it.lng }, ids(framing(niigata, california, all = false)))
     }
 
+    // Trial 0.8.2 (S24 F6.1): Urasa's stamp and Ekitag at one spot gave a grey map with no streets
+    @Test fun pinsAtOnePlaceAreFramedAsOnePoint() {
+        val urasa = listOf(
+            MapPin("stamp", 37.16695, 138.92145, ItemType.EKI_STAMP, true),
+            MapPin("tag", 37.16695, 138.92145, ItemType.EKITAG, true),
+        )
+        assertEquals(listOf(37.16695 to 138.92145), ids(framing(urasa, null, all = true)))
+        // Standing at the station too
+        assertEquals(1, framing(urasa, 37.1670 to 138.9215, all = true).size)
+        // Two places 1 km apart stay a frame of two
+        assertEquals(2, framing(urasa.take(1) + MapPin("far", 37.17595, 138.92145, ItemType.MANHOLE_CARD, true), null, all = true).size)
+    }
+
     @Test fun yourFindsFramesEveryPin() {
         assertEquals(12, framing(niigata, nearNiigata, all = true).size)
     }

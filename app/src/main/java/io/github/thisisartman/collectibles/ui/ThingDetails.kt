@@ -142,6 +142,16 @@ internal fun rememberOnline(): Boolean {
 private fun offlineMissing(context: android.content.Context, item: Item): Boolean =
     item.lat != null && item.lng != null && !OfflineMap.covers(context, item.lat, item.lng)
 
+/**
+ * The place and address lines of "Where to get it". A station's place is the station itself, so its Japanese name is
+ * left out; a place name the address already starts with is left out too (a Spot picked from OpenStreetMap before
+ * 0.8.2 kept OSM's whole display name: "Okutadami Dam" then "Okutadami Dam, Uonuma…", trial 0.8.2 F25.6).
+ */
+internal fun placeLines(item: Item): String {
+    val place = item.placeName?.takeIf { it.isNotBlank() && it != item.nameJa && item.address?.startsWith(it) != true }
+    return listOfNotNull(place, item.address?.takeIf { it.isNotBlank() }).joinToString("\n")
+}
+
 /** Whether "Where to get it" has anything to show; a goshuin added by hand often has nothing yet. */
 internal fun hasFacts(context: android.content.Context, item: Item, collected: Boolean = false): Boolean =
     listOfNotNull(item.hoursText, item.closedDays, item.placeName?.takeIf { it != item.nameJa }, item.address, item.notes?.takeUnless { collected && isStationTip(it) }, item.placePhone).any { it.isNotBlank() } ||
@@ -170,7 +180,7 @@ internal fun Facts(item: Item, modifier: Modifier = Modifier, collected: Boolean
             // Hours first: on a trip day the question is whether it is open
             FactRow(painterResource(R.drawable.ic_schedule), stringResource(hoursLabel), listOfNotNull(item.hoursText, item.closedDays).joinToString("\n"), status = openLine(item))
             // A station's place is the station itself: repeating its Japanese name adds nothing (and breaks English mode)
-            FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Place), stringResource(placeLabel), listOfNotNull(item.placeName?.takeIf { it != item.nameJa }, item.address).joinToString("\n"))
+            FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Place), stringResource(placeLabel), placeLines(item))
             item.placePhone?.takeIf { it.isNotBlank() }?.let { phone ->
                 FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Call), stringResource(R.string.item_call), phone) {
                     // Opens the dialer with the number filled in; no call permission needed

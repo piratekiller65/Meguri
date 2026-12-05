@@ -570,7 +570,8 @@ fun MeguriMap(
     LaunchedEffect(fitTick) {
         if (fitTick == 0) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        val pts = pins.map { LatLng(it.lat, it.lng) }
+        // Pins at one place fit as one point, not a box of no size (trial 0.8.2, S24 F6.1)
+        val pts = framing(pins, null, all = true)
         when {
             // Room for the search bar above and the sheet's top edge below, so no pin sits under either
             pts.size >= 2 -> {
@@ -623,6 +624,20 @@ private const val FAR_DEG2 = 1.0
  * whole world (#136).
  */
 internal fun framing(pins: List<MapPin>, here: Pair<Double, Double>?, all: Boolean): List<LatLng> {
+    val f = framingPoints(pins, here, all)
+    // Points all at one place (a station's stamp and Ekitag share a spot) framed as a box of no size zoom in past the
+    // deepest map level: a grey map with pins on it (trial 0.8.2, S24 F6.1). Framed as one point, at the usual zoom
+    if (f.size < 2) return f
+    val latSpan = f.maxOf { it.latitude } - f.minOf { it.latitude }
+    val lngSpan = f.maxOf { it.longitude } - f.minOf { it.longitude }
+    if (latSpan >= ONE_PLACE_DEG || lngSpan >= ONE_PLACE_DEG) return f
+    return listOf(LatLng((f.maxOf { it.latitude } + f.minOf { it.latitude }) / 2, (f.maxOf { it.longitude } + f.minOf { it.longitude }) / 2))
+}
+
+/** Points closer together than this (about 200 m) are one place to frame. */
+private const val ONE_PLACE_DEG = 0.002
+
+private fun framingPoints(pins: List<MapPin>, here: Pair<Double, Double>?, all: Boolean): List<LatLng> {
     val every = pins.map { LatLng(it.lat, it.lng) }
     if (here == null) return every
     val me = LatLng(here.first, here.second)
