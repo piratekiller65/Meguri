@@ -52,12 +52,18 @@ import kotlinx.coroutines.launch
 import io.github.thisisartman.collectibles.debug.LogsScreen
 import io.github.thisisartman.collectibles.photo.CameraCapture
 
-/** Opens the system camera for a find; the photo is attached when the camera returns. */
+/**
+ * Opens the system camera for a find; the photo is attached when the camera returns. [newFind]: the find was made only
+ * for this photo, so backing out of the camera without one removes it (S24 run, finding 7: cancelling collects nothing).
+ */
 fun interface PhotoLauncher {
-    fun capture(findId: String)
+    fun capture(findId: String, newFind: Boolean)
 }
 
-val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { } }
+/** The camera for a find that was already there. */
+fun PhotoLauncher.capture(findId: String) = capture(findId, newFind = false)
+
+val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { _, _ -> } }
 
 private const val NEARBY = WideRoutes.NEARBY
 private const val BOOK = WideRoutes.BOOK
@@ -180,22 +186,28 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     // No tip over What's new or the + card (#315)
     androidx.compose.runtime.SideEffect { TipGate.whatsNew = whatsNew; TipGate.plusCard = showLog }
 
-    // Pending camera capture "findId|uri", kept across process death while the camera is open (FR-9b).
+    // Pending camera capture "findId|uri|new", kept across process death while the camera is open (FR-9b); "new" is 1
+    // when the find was made only for this photo
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val p = pending ?: return@rememberLauncherForActivityResult
         pending = null
-        val findId = p.substringBefore('|')
-        val uri = Uri.parse(p.substringAfter('|'))
+        val capture = PendingCapture.parse(p)
+        val uri = Uri.parse(capture.uri)
         val info = if (ok) CameraCapture.describe(resolver, uri) else null
-        if (info != null) vm.attachPhoto(findId, info) else CameraCapture.discardIfEmpty(resolver, uri)
-        vm.retryPosition(findId)
-        vm.reshowLogged(findId)
+        if (info != null) vm.attachPhoto(capture.findId, info) else CameraCapture.discardIfEmpty(resolver, uri)
+        if (info == null && capture.newFind) {
+            // Backed out of the camera for something not yet collected: nothing is collected (S24 run, finding 7)
+            vm.cancelCollect(capture.findId)
+            return@rememberLauncherForActivityResult
+        }
+        vm.retryPosition(capture.findId)
+        vm.reshowLogged(capture.findId)
     }
     val photo = remember {
-        PhotoLauncher { findId ->
+        PhotoLauncher { findId, newFind ->
             val uri = CameraCapture.newPhotoUri(resolver) ?: return@PhotoLauncher
-            pending = "$findId|$uri"
+            pending = PendingCapture(findId, uri.toString(), newFind).text()
             takePicture.launch(uri)
         }
     }

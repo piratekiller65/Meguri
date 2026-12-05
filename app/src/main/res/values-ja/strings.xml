@@ -66,6 +66,9 @@
     <string name="item_finding_position">位置を取得中…</string>
     <string name="item_position_saved">位置あり</string>
     <string name="item_find_map">地図</string>
+    <string name="find_date_unavailable">日付なし</string>
+    <string name="find_add_date">日付を追加</string>
+    <string name="item_remove_find_text_no_date">この記録（日付なし）を削除します。ほかになければ未取得に戻ります。写真はMeguriから消えます（カメラで撮った写真はギャラリーに残ります）。</string>
     <string name="nearby_next">次：%1$s・%2$s</string>
     <string name="item_directions">経路・%1$s</string>
     <string name="item_directions_plain">経路</string>

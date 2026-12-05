@@ -235,6 +235,10 @@ interface CollectionDao {
     @Query("SELECT COUNT(*) FROM photo")
     suspend fun photoTotal(): Int
 
+    /** Sends again whenever a photo is added, edited or removed (Room re-reads on every change to the table). */
+    @Query("SELECT COUNT(*) FROM photo")
+    fun observePhotoTotal(): Flow<Int>
+
     @Query("SELECT COUNT(*) FROM line")
     suspend fun lineCount(): Int
 
@@ -291,6 +295,9 @@ interface CollectionDao {
 
     @Query("UPDATE acquisition SET cost_yen = :yen WHERE id = :id")
     suspend fun setFindCost(id: String, yen: Int?)
+
+    @Query("UPDATE acquisition SET acquired_at = :at WHERE id = :id")
+    suspend fun setFindDate(id: String, at: Long)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertFinds(finds: List<Acquisition>)

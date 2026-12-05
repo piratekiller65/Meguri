@@ -158,12 +158,12 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                 takePhoto = { kind ->
                     val (who, t) = owner(kind)
                     if (t != null) { vm.nextPhotoKind(t, kind); photo.capture(t) }
-                    else vm.gotIt(who, named(who)) { id -> vm.nextPhotoKind(id, kind); photo.capture(id) }
+                    else vm.gotIt(who, named(who)) { id -> vm.nextPhotoKind(id, kind); photo.capture(id, newFind = true) }
                 },
                 pickPhoto = { uri, kind ->
                     val (who, t) = owner(kind)
                     if (t != null) vm.addGalleryPhoto(context, t, uri, kind)
-                    else vm.gotIt(who, named(who)) { id -> vm.addGalleryPhoto(context, id, uri, kind) }
+                    else vm.collectFromGallery(who, named(who), context, uri, kind)
                 },
                 setKind = vm::setPhotoKind,
                 remove = vm::removePhoto,
@@ -510,6 +510,7 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                         CollectionRow(
                             f, ja, name, onRemoveFind = { vm.removeFind(f.find.id) },
                             hasCost = hasCost, onQuantity = { vm.setQuantity(f.find.id, it) }, onCost = { vm.setCost(f.find.id, it) },
+                            onSetDate = { vm.setFindDate(f.find.id, it) },
                         )
                     }
                 }

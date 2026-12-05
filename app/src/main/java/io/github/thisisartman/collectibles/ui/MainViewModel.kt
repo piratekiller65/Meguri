@@ -146,6 +146,24 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /**
+     * A gallery photo for something not yet collected (S24 run, finding 2): the find takes the photo's date and place
+     * ([CollectionRepository.logFindFromPhoto]), then the photo goes on it.
+     */
+    fun collectFromGallery(row: ItemRow, name: String, context: android.content.Context, uri: android.net.Uri, kind: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (isRepeatTap(lastGotIt, row.item.id, now)) { log.d("Tap", "Gallery collect on ${row.item.id} again within ${REPEAT_TAP_MS} ms: ignored"); return }
+        lastGotIt = row.item.id to now
+        log.d("Photo", "Gallery photo picked for ${row.item.id} (not collected yet), kind $kind")
+        viewModelScope.launch {
+            val id = repo.logFindFromPhoto(row.item.id, uri)
+            emit(Logged(id, name, System.currentTimeMillis()))
+            repo.attachFromGallery(context, id, uri, kind)
+        }
+    }
+
+    fun setFindDate(findId: String, atMs: Long) { viewModelScope.launch { repo.setFindDate(findId, atMs) } }
+
     /** The Photo action on an alert: log the find, then open the camera for it. */
     fun logFromAlert(itemId: String, japanese: Boolean, fix: io.github.thisisartman.collectibles.location.Fix?, onLogged: (String) -> Unit) {
         log.d("Tap", "Photo on the alert for $itemId")
@@ -228,6 +246,16 @@ class MainViewModel @Inject constructor(
         log.d("Tap", "Undo on the snackbar for find $findId")
         viewModelScope.launch { repo.undoFind(findId) }
         _logged.value = null
+    }
+
+    /**
+     * The camera came back without a photo for a find made only for that photo: the find goes, and so does its
+     * "Logged ... Undo" bar (S24 run, finding 7: cancelling collects nothing).
+     */
+    fun cancelCollect(findId: String) {
+        log.d("Photo", "Camera cancelled for new find $findId: not collected")
+        viewModelScope.launch { repo.undoFind(findId) }
+        if (_logged.value?.findId == findId) _logged.value = null
     }
 
     /** "Remove this find" on the item page, after its confirm: the same removal as Undo. */
