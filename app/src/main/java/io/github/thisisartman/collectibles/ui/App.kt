@@ -477,7 +477,17 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                                 nav.popBackStack()
                                 nav.openItem(itemId)
                                 if (withPhoto) photo.capture(findId)
-                            }, onExisting = { itemId -> nav.popBackStack(); nav.openItem(itemId) })
+                            }, onExisting = { itemId -> nav.popBackStack(); nav.openItem(itemId) },
+                                onPhotos = { uris -> vm.startAddPhotos(uris); nav.navigate(WideRoutes.ADD_PHOTOS) })
+                        }
+                    }
+                    // Add photos (owner, 2026-12-06): the review of photos picked in New collectible
+                    composable(WideRoutes.ADD_PHOTOS) {
+                        Sheet(vm, nav, WideRoutes.ADD_PHOTOS) {
+                            AddPhotosScreen(vm,
+                                onClose = { nav.popBackStack() },
+                                onFinished = { nav.popBackStack(WideRoutes.NEW, inclusive = true) },
+                                onBook = { nav.popBackStack(WideRoutes.NEW, inclusive = true); nav.navigate(WideRoutes.BOOK) { launchSingleTop = true } })
                         }
                     }
                     // "Not in Meguri? Add it" on a notebook stamp (finding 33): the new item becomes that stamp's choice,

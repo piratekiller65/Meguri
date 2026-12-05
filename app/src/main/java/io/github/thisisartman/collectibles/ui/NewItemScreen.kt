@@ -79,6 +79,8 @@ fun NewItemScreen(
     // From a notebook page (finding 33): only the item is made here; saving the page gives it its find, on the
     // page's date or today, so no photo, cost or position from the phone (the page is photographed at home)
     forNotebook: Boolean = false,
+    // Add photos (owner, 2026-12-06): the photos picked go to the review
+    onPhotos: ((List<android.net.Uri>) -> Unit)? = null,
 ) {
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -191,6 +193,15 @@ fun NewItemScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (onPhotos != null) {
+                val pickPhotos = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(),
+                ) { picked -> if (picked.isNotEmpty()) onPhotos(picked) }
+                FromYourPhotosCard {
+                    pickPhotos.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                Text(stringResource(R.string.addp_or_type), style = MaterialTheme.typography.titleSmall)
+            }
             OutlinedTextField(
                 value = name, onValueChange = { name = it.take(80) }, singleLine = true,
                 label = { Text(stringResource(R.string.add_name)) }, modifier = Modifier.fillMaxWidth(),

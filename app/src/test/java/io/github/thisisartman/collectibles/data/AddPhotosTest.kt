@@ -1,0 +1,82 @@
+package io.github.thisisartman.collectibles.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+
+class AddPhotosTest {
+    private val known = listOf(
+        PhotoSuggest.Known("kashiwazaki", ItemType.EKITAG, "柏崎駅", "Kashiwazaki Station"),
+        PhotoSuggest.Known("omiya", ItemType.EKITAG, "大宮駅", "Omiya Station"),
+        PhotoSuggest.Known("omiyakoen", ItemType.EKI_STAMP, "大宮公園駅", "Omiya-koen Station"),
+    )
+
+    private fun shot(uri: String, text: String, screenshot: Boolean = true, item: String? = null, taken: Long? = null) = AddPhotos.build(
+        SharedPhoto(uri, takenAt = taken), text, screenshot,
+        item?.let { PhotoSuggest.Suggestion(PhotoSuggest.Rule.EKITAG, ItemType.EKITAG, PhotoSuggest.Target.Existing(it), PhotoKind.EKITAG) },
+        known,
+    )
+
+    @Test fun readsTheStationNameOnlyOffAScreenshot() {
+        assertEquals("新潟駅", AddPhotos.readName("JR東日本\n新 潟 駅\n2026.05.24", true))
+        assertNull(AddPhotos.readName("新潟駅", false))
+        assertNull(AddPhotos.readName("大宮", true))
+    }
+
+    @Test fun readsTheTagDate() {
+        val c = Calendar.getInstance().apply { timeInMillis = AddPhotos.tagDate("2026.05.24")!! }
+        assertEquals(2026, c.get(Calendar.YEAR)); assertEquals(4, c.get(Calendar.MONTH)); assertEquals(24, c.get(Calendar.DAY_OF_MONTH))
+        assertNull(AddPhotos.tagDate("2026.13.40"))
+        assertNull(AddPhotos.tagDate("2026.02.30"))
+        assertNull(AddPhotos.tagDate("no date"))
+    }
+
+    @Test fun sureMatchIsReady() {
+        val p = shot("a", "柏崎駅 2026.04.03", item = "kashiwazaki")
+        assertEquals(AddPhotos.Section.READY, p.section)
+        assertEquals("kashiwazaki", p.key)
+        assertEquals(p.tagDate, p.date)
+    }
+
+    @Test fun unknownStationOnAScreenshotIsACustomSpot() {
+        val p = shot("c", "京王よみうりランド駅 2026.07.12")
+        assertEquals(AddPhotos.Section.OWN, p.section)
+        assertEquals("京王よみうりランド駅", p.chosen!!.nameJa)
+        assertEquals("STATION", p.placeKind)
+    }
+
+    @Test fun aNameSharedWithListedStationsIsChecked() {
+        val p = shot("o", "大宮駅 2026.07.15")
+        assertEquals(AddPhotos.Section.CHECK, p.section)
+        assertEquals(AddPhotos.Problem.UNSURE, p.problem)
+        assertTrue(p.cands.any { it.itemId == "omiyakoen" })
+    }
+
+    @Test fun aPlainPhotoIsNeverACustomSpot() {
+        val p = shot("d", "京王よみうりランド駅", screenshot = false, taken = 5L)
+        assertEquals(AddPhotos.Section.CHECK, p.section)
+        assertEquals(AddPhotos.Problem.NOT_EKITAG, p.problem)
+        assertEquals(5L, p.date)
+        assertEquals(PhotoKind.OTHER, p.kind)
+    }
+
+    @Test fun cardsGroupByItem() {
+        val ps = listOf(
+            shot("a", "柏崎駅 2026.04.03", item = "kashiwazaki"),
+            shot("b", "柏崎駅 2026.04.03", item = "kashiwazaki"),
+            shot("c", "京王よみうりランド駅 2026.07.12"),
+            shot("d", "", screenshot = false).copy(skipped = true),
+        )
+        val g = AddPhotos.groups(ps)
+        assertEquals(listOf(AddPhotos.Section.READY, AddPhotos.Section.OWN), g.map { it.section })
+        assertEquals(2, g[0].shots.size)
+        assertTrue(AddPhotos.dates(g[0]) is AddPhotos.Dates.Same)
+    }
+
+    @Test fun twoDaysReadAsTwo() {
+        val ps = listOf(shot("a", "柏崎駅 2026.01.04", item = "kashiwazaki"), shot("b", "柏崎駅 2026.04.03", item = "kashiwazaki"))
+        assertTrue(AddPhotos.dates(AddPhotos.groups(ps)[0]) is AddPhotos.Dates.Two)
+    }
+}

@@ -415,6 +415,8 @@ class CollectionRepository @Inject constructor(
     /** [suggestFromText] photo by photo, with the text read: also what the dev build's bulk-suggest page shows. */
     suspend fun readAndSuggest(
         uris: List<android.net.Uri>, known: List<PhotoSuggest.Known>, onRead: (done: Int) -> Unit = {},
+        // Every photo as read, before the suggestions: Add photos needs whether each is a screenshot
+        onReads: (List<PhotoSuggest.Read>) -> Unit = {},
         each: (index: Int, text: String, suggestion: PhotoSuggest.Suggestion?) -> Unit,
     ) {
         val t0 = now()
@@ -427,6 +429,7 @@ class CollectionRepository @Inject constructor(
             }
         }
         // All together: a station one letter off is only guessed among the prefectures the other photos are in
+        onReads(reads)
         val found = PhotoSuggest.suggestAll(reads, known)
         found.forEachIndexed { i, s -> each(i, reads[i].text, s) }
         val rules = found.filterNotNull().map { it.rule }

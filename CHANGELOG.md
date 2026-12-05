@@ -5,6 +5,7 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 ## [Unreleased]
 
 ### Everything so far
+- New collectible: "From your photos" reads many photos at once on the phone and shows them in a review before anything is added: Ready (sure matches), Ready, uncategorised (a station read off an Ekitag screenshot that isn't in your regions, added as a Spot of your own) and Check these (not ticked). Each photo can be changed, dated or skipped; finds are dated from the tag, else from the photo
 - Spots: "What is this place?" chips (Station, City or town, Shrine or temple, Roadside station, Dam, Spot) set what one of your own places is, and its icon on the map and in lists (schema 10)
 - Help and about: Check for updates, Last checked, Automatically check for updates (once a day) and Update channel (Stable or Pre-release), with a new-version sheet
 - A photo picked from the gallery for something not yet collected makes the find on the day it was taken (from the photo, then the gallery's date taken) and at the place it was taken, never now or where you are; with no date it shows "Date unavailable" and an "Add date" button

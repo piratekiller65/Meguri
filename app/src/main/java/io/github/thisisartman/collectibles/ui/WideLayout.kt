@@ -304,13 +304,14 @@ object WideRoutes {
     const val STAMPS_MATCH = "stamps-match"
     const val NEW = "new"
     const val NEW_FOR_NOTEBOOK = "new-for-notebook"
+    const val ADD_PHOTOS = "add-photos"
     const val TIMELINE = "timeline"
     const val TRIP_CHECK = "trip-check"
 
     /** The sheet a route takes on a tablet; null for the two tabs (Nearby and My book, under the islands anyway). */
     fun sheetOf(route: String?): RouteSheet? = when (route) {
         MORE, TRIP, CHECK, TRIP_REPORT -> RouteSheet.OWN
-        PLACE, NEW, NEW_FOR_NOTEBOOK, SHARE, STAMPS_MATCH, TIMELINE, TRIP_CHECK, LINE, CATEGORY, GROUP -> RouteSheet.SIDE
+        PLACE, NEW, NEW_FOR_NOTEBOOK, ADD_PHOTOS, SHARE, STAMPS_MATCH, TIMELINE, TRIP_CHECK, LINE, CATEGORY, GROUP -> RouteSheet.SIDE
         STAMPS, LOGS -> RouteSheet.WIDE
         MAP -> RouteSheet.MAP
         else -> null

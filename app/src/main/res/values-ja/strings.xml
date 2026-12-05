@@ -799,4 +799,103 @@
     <string name="link_copied">リンクを開けるアプリがないため、コピーしました</string>
     <plurals name="check_cards_some"><item quantity="one">カードの画像%d枚がこの端末にありません</item><item quantity="other">カードの画像%d枚がこの端末にありません</item></plurals>
     <string name="trip_link_paste">Googleマップのリンクを貼り付け</string>
+    <!-- Add photos (owner, 2026-12-06) -->
+    <string name="addp_from_photos">写真から</string>
+    <string name="addp_from_photos_sub">1枚でも何枚でも。追加する前に、Meguriが読み取った内容を確認できます。</string>
+    <string name="addp_choose">写真を選ぶ</string>
+    <string name="addp_or_type">または入力する</string>
+    <string name="addp_reading">読み取り中 %1$d / %2$d</string>
+    <string name="addp_ticked">チェックしたものを追加します。</string>
+    <string name="addp_ticked_desc">チェック済み</string>
+    <string name="addp_n_ready">追加できる %d</string>
+    <string name="addp_n_check">確認 %d</string>
+    <string name="addp_check">確認が必要</string>
+    <string name="addp_check_sub">確かでないため、チェックしていません。</string>
+    <string name="addp_ready">追加できる</string>
+    <string name="addp_ready_sub">確かな一致。</string>
+    <string name="addp_own">追加できる（未分類）</string>
+    <string name="addp_own_sub">読み取れましたが、まだ地域のリストにありません。カスタムスポットとして追加します。今後の更新でリストに入ることがあります。</string>
+    <string name="addp_skipped">スキップ</string>
+    <string name="addp_skipped_sub">追加しません。</string>
+    <string name="addp_put_back">戻す</string>
+    <string name="addp_all_skipped">すべての写真をスキップしました。</string>
+    <string name="addp_all_skipped_sub">戻すか、閉じて終了します。</string>
+    <string name="addp_tip">写真をタップして直せます</string>
+    <string name="addp_got_it">OK</string>
+    <string name="addp_no_name">名前のない写真</string>
+    <string name="addp_custom_line">カスタム（地域のリストにない）</string>
+    <string name="addp_already">取得済みです。写真を追加します。</string>
+    <string name="addp_why_not_ekitag">エキタグのスクリーンショットではありません</string>
+    <string name="addp_why_no_match">読み取れましたが、一致するものがありません</string>
+    <string name="addp_why_no_text">文字が見つかりません</string>
+    <string name="addp_why_unsure">どれか確かではありません</string>
+    <string name="addp_nothing">チェックなし</string>
+    <string name="addp_stop_title">追加をやめますか？</string>
+    <string name="addp_stop_text">まだ何も追加していません。</string>
+    <string name="addp_stop">やめる</string>
+    <string name="addp_keep">続ける</string>
+    <string name="addp_close_desc">追加をやめる</string>
+    <string name="addp_moved_ready">%sを「追加できる」に移しました。</string>
+    <string name="addp_moved_own">%sを「追加できる（未分類）」に移しました。</string>
+    <string name="addp_skipped_one">1枚スキップしました。</string>
+    <string name="addp_custom_added">%sをカスタムスポットとして「追加できる（未分類）」に入れました。</string>
+    <string name="addp_this_photo">この写真</string>
+    <string name="addp_read_from">写真から読み取り</string>
+    <string name="addp_no_name_found">名前が見つかりません</string>
+    <string name="addp_date_none">日付なし</string>
+    <string name="addp_screenshot">エキタグのスクリーンショット</string>
+    <string name="addp_photo">写真</string>
+    <string name="addp_search">地域のリストを検索</string>
+    <string name="addp_what">これは何？</string>
+    <string name="addp_best">一番近いものが先頭です。</string>
+    <string name="addp_none">地域のリストに一致するものがありません。</string>
+    <string name="addp_add_custom">カスタムスポットとして追加</string>
+    <string name="addp_why_name">名前が一致</string>
+    <string name="addp_why_also">名前に「%s」を含みます</string>
+    <string name="addp_why_picked">あなたが選択</string>
+    <string name="addp_custom_suffix">%s。カスタム（地域のリストにない）</string>
+    <string name="addp_type">種類</string>
+    <string name="addp_type_sub">写真が入る枠を決めます。</string>
+    <string name="addp_k_ekitag">エキタグ</string>
+    <string name="addp_k_stamp">駅スタンプ</string>
+    <string name="addp_k_goshuin">御朱印</string>
+    <string name="addp_k_other">その他</string>
+    <string name="addp_collected">取得日</string>
+    <string name="addp_add_date">日付を追加</string>
+    <string name="addp_change">変更</string>
+    <string name="addp_from_tag">タグの日付。</string>
+    <string name="addp_from_photo">写真の撮影日。</string>
+    <string name="addp_by_you">あなたが設定。</string>
+    <string name="addp_no_date">タグに日付がありません。</string>
+    <string name="addp_skip">スキップ</string>
+    <string name="addp_done">完了</string>
+    <string name="addp_custom_sub">あなたのものとして残ります。今後の更新で追加されたら、リストに移ります。</string>
+    <string name="addp_name">名前</string>
+    <string name="addp_needs_name">名前が必要です</string>
+    <string name="addp_place_kind">どんな場所？</string>
+    <string name="addp_pk_station">駅</string>
+    <string name="addp_pk_city">市町村</string>
+    <string name="addp_pk_shrine">寺社</string>
+    <string name="addp_pk_roadside">道の駅</string>
+    <string name="addp_pk_dam">ダム</string>
+    <string name="addp_pk_other">スポット</string>
+    <string name="addp_save">保存</string>
+    <string name="addp_open_book">コレクションを開く</string>
+    <string name="addp_l_collected">%1$s、%2$sに取得</string>
+    <string name="addp_l_both">%1$s、どちらも%2$s</string>
+    <string name="addp_l_all">%1$s、すべて%2$s</string>
+    <string name="addp_l_two">%1$s、%2$sと%3$s</string>
+    <string name="addp_l_one_undated">%1$s、%2$sと日付なし1枚</string>
+    <string name="addp_l_dates">%1$s、%2$d日分</string>
+    <string name="addp_l_undated">%1$s、日付なし</string>
+    <plurals name="addp_title"><item quantity="other">写真%d枚を追加</item></plurals>
+    <plurals name="addp_add"><item quantity="other">%d件を追加</item></plurals>
+    <plurals name="addp_added"><item quantity="other">%d件を追加しました</item></plurals>
+    <plurals name="addp_in_regions"><item quantity="other">地域のリストから%d件</item></plurals>
+    <plurals name="addp_customs"><item quantity="other">カスタムスポット%d件</item></plurals>
+    <plurals name="addp_photos"><item quantity="other">写真%d枚</item></plurals>
+    <plurals name="addp_kn_ekitag"><item quantity="other">エキタグ%d枚</item></plurals>
+    <plurals name="addp_kn_stamp"><item quantity="other">駅スタンプ%d個</item></plurals>
+    <plurals name="addp_kn_goshuin"><item quantity="other">御朱印%d枚</item></plurals>
+    <plurals name="addp_kn_other"><item quantity="other">写真%d枚</item></plurals>
 </resources>

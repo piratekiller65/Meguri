@@ -499,6 +499,75 @@ class MainViewModel @Inject constructor(
         return photos to items.size
     }
 
+    // ---- Add photos (owner, 2026-12-06): many photos read, checked in a review, then added ----
+    /** The review's photos: null [shots] while they are read, [read] of [total] done. */
+    data class AddPhotosState(val total: Int, val read: Int = 0, val shots: List<io.github.thisisartman.collectibles.data.AddPhotos.P>? = null)
+    data class AddPhotosResult(val inList: Int, val custom: Int, val photos: Int)
+    private val _addPhotos = MutableStateFlow<AddPhotosState?>(null)
+    val addPhotos: StateFlow<AddPhotosState?> = _addPhotos.asStateFlow()
+    private var addPhotosJob: kotlinx.coroutines.Job? = null
+
+    /** Reads the photos picked in New collectible, on the phone, and builds the review ([io.github.thisisartman.collectibles.data.AddPhotos.build]). */
+    fun startAddPhotos(uris: List<android.net.Uri>) {
+        val list = uris.distinct()
+        addPhotosJob?.cancel()
+        _addPhotos.value = AddPhotosState(list.size)
+        val known = io.github.thisisartman.collectibles.data.PhotoSuggest.known(rows.value.map { it.item })
+        addPhotosJob = viewModelScope.launch {
+            val t0 = System.currentTimeMillis()
+            var reads: List<io.github.thisisartman.collectibles.data.PhotoSuggest.Read> = emptyList()
+            val found = arrayOfNulls<io.github.thisisartman.collectibles.data.PhotoSuggest.Suggestion>(list.size)
+            runCatching {
+                repo.readAndSuggest(list, known, onRead = { n -> _addPhotos.value = _addPhotos.value?.copy(read = n) }, onReads = { reads = it }) { i, _, s -> found[i] = s }
+            }.onFailure { log.w("AddPhotos", "Could not read the photos: $it") }
+            val shots = list.mapIndexed { i, uri ->
+                val photo = runCatching { repo.readShared(uri) }.getOrNull()?.copy(uri = uri.toString())
+                    ?: io.github.thisisartman.collectibles.data.SharedPhoto(uri.toString())
+                val r = reads.getOrNull(i)
+                io.github.thisisartman.collectibles.data.AddPhotos.build(photo, r?.text.orEmpty(), r?.screenshot == true, found[i], known)
+            }
+            log.i("AddPhotos", "Read ${list.size} photos in ${System.currentTimeMillis() - t0} ms: " +
+                shots.groupingBy { it.section }.eachCount().entries.joinToString { "${it.key} ${it.value}" })
+            if (_addPhotos.value != null) _addPhotos.value = AddPhotosState(list.size, list.size, shots)
+        }
+    }
+
+    fun updateAddPhoto(uri: String, change: (io.github.thisisartman.collectibles.data.AddPhotos.P) -> io.github.thisisartman.collectibles.data.AddPhotos.P) {
+        val st = _addPhotos.value ?: return
+        _addPhotos.value = st.copy(shots = st.shots?.map { if (it.uri == uri) change(it) else it })
+    }
+
+    fun endAddPhotos() {
+        addPhotosJob?.cancel()
+        addPhotosJob = null
+        _addPhotos.value = null
+    }
+
+    /**
+     * Adds the ticked cards: each photo goes on its item's latest find, or a new find on the photo's day (the tag's
+     * date, else when it was taken), in the square for its type. A custom spot is made first, as a Spot of your own,
+     * placed by an OpenStreetMap lookup of its name when one is found (a request only now, on the person's Add).
+     */
+    suspend fun commitAddPhotos(groups: List<io.github.thisisartman.collectibles.data.AddPhotos.Group>): AddPhotosResult {
+        var inList = 0; var custom = 0; var photos = 0
+        for (g in groups) {
+            val first = g.shots.first()
+            val c = first.chosen ?: continue
+            val itemId = c.itemId ?: run {
+                val hit = runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(8000) { io.github.thisisartman.collectibles.data.PlaceLookup.search(c.nameJa, null, null, true).firstOrNull() }
+                }.getOrNull()
+                repo.addItem(io.github.thisisartman.collectibles.data.ItemType.PLACE, c.nameJa, null, place = hit)
+                    .also { id -> first.placeKind?.let { repo.setPlaceKind(id, it) } }
+            }
+            if (c.itemId == null) custom++ else inList++
+            for (s in g.shots) if (repo.addOldPhoto(itemId, android.net.Uri.parse(s.uri), s.date, s.kind, tag = "AddPhotos")) photos++
+        }
+        log.i("AddPhotos", "Added $inList items in the list and $custom custom spots, $photos photos")
+        _addPhotos.value = null
+        return AddPhotosResult(inList, custom, photos)
+    }
+
     /** Adds each group's photos to the item chosen for it. Returns photos copied and items they went to. */
     suspend fun addShared(choices: List<Pair<String, io.github.thisisartman.collectibles.data.PhotoGroup>>): Pair<Int, Int> {
         var photos = 0
