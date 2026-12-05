@@ -34,6 +34,19 @@ class PlacesTest {
 
     private fun ids(places: List<Place>) = places.map { p -> p.things.map { it.item.id } }.toSet()
 
+    // Trial 0.8.2 (S24, F25.6): a Spot found on OpenStreetMap near Urasa became a tile on the station
+    @Test fun aSpotOfYourOwnNeverJoinsAStation() {
+        val spot = row("spot-40", ItemType.PLACE, uLat + 40 * m, uLng)
+        assertEquals(setOf(listOf("urasa-stamp", "urasa-tag"), listOf("spot-40")), ids(Places.group(urasa.take(2) + spot)))
+    }
+
+    // Trial 0.8.2 (S23, F25): a Spot added at a dam relabelled the Dam place
+    @Test fun aSpotAtADamLeavesItADam() {
+        val dam = row("dam", ItemType.DAM_CARD, uLat + 5000 * m, uLng)
+        val spot = row("spot-dam", ItemType.PLACE, uLat + 5010 * m, uLng)
+        assertEquals(PlaceKind.DAM, Places.kindOfRows(listOf(dam, spot)))
+    }
+
     @Test fun aStationsStampAndEkitagAreOnePlace() {
         val p = Places.group(urasa.take(2))
         assertEquals(setOf(listOf("urasa-stamp", "urasa-tag")), ids(p))

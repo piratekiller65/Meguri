@@ -71,7 +71,10 @@ object Places {
             val (cy, cx) = cellOf(lat, lng)
             var best = -1
             var bestM = Double.MAX_VALUE
+            // A Spot of your own is never a tile on a station (trial 0.8.2, F25.6: an OSM spot joined Urasa station)
+            val own = r.item.type == ItemType.PLACE
             for (dy in -1L..1L) for (dx in -1L..1L) cells[cy + dy to cx + dx]?.forEach { i ->
+                if (own && station[i]) return@forEach
                 val s = seeds[i]!!
                 val m = distanceM(lat, lng, s.first, s.second)
                 if (m <= JOIN_M && (m < bestM || (m == bestM && i < best))) { best = i; bestM = m }
@@ -115,6 +118,9 @@ object Places {
     fun kindOfRows(rows: List<ItemRow>): PlaceKind {
         val types = rows.map { it.item.type }
         if (types.any { it == ItemType.EKI_STAMP || it == ItemType.EKITAG }) return PlaceKind.STATION
+        // A dam or roadside station from the catalogue stays one when a Spot is added there (trial 0.8.2, F25: a
+        // Spot's kind relabelled the whole Dam place)
+        if (types.any { it == ItemType.DAM_CARD || it == ItemType.ROADSIDE_STATION }) return kindOf(types.filter { it != ItemType.PLACE })
         rows.firstNotNullOfOrNull { it.item.spotKind() }?.let { return it }
         return kindOf(types)
     }

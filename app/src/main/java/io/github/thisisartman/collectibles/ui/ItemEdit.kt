@@ -58,7 +58,10 @@ private val RETYPE = listOf(
 fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest: MissingName? = null) {
     val ja = isJapanese()
     val scope = rememberCoroutineScope()
-    var nameJa by rememberSaveable { mutableStateOf(item.nameJa) }
+    // A name typed only in English is kept as both names (nameJa can't be empty); then the Japanese field shows empty
+    // instead of the English name (trial 0.8.2, F25.8)
+    val jaShown = item.nameJa.takeIf { it != item.nameRomaji }.orEmpty()
+    var nameJa by rememberSaveable { mutableStateOf(jaShown) }
     var nameEn by rememberSaveable { mutableStateOf(item.nameRomaji.orEmpty()) }
     var place by rememberSaveable { mutableStateOf(item.placeName.orEmpty()) }
     var address by rememberSaveable { mutableStateOf(item.address.orEmpty()) }
@@ -115,7 +118,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
     }
 
     // Typed work is not dropped without asking (ergonomics review, finding 5): a swipe, a tap outside or Back asks first
-    val changed = nameJa != item.nameJa || nameEn != item.nameRomaji.orEmpty() || place != item.placeName.orEmpty() ||
+    val changed = nameJa != jaShown || nameEn != item.nameRomaji.orEmpty() || place != item.placeName.orEmpty() ||
         address != item.address.orEmpty() || hours != item.hoursText.orEmpty() || notes != item.notes.orEmpty() ||
         lat != item.lat || lng != item.lng || cover != coverStart || type != item.type || (isSpot && spotKind != spotKindStart)
     var askDiscard by remember { mutableStateOf(false) }
@@ -126,7 +129,12 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
         // Cancel and Save stay on screen (owner's rule, 2026-11-20: important actions never scroll away): the form
         // scrolls, the buttons sit under it, above the keyboard and the navigation bar
         Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+        // Place results arrive below the field: scroll to them, so they are not left under the buttons (trial 0.8.2, F25.5)
+        val formScroll = rememberScrollState()
+        androidx.compose.runtime.LaunchedEffect(hits) {
+            if (hits.isNotEmpty()) { kotlinx.coroutines.delay(150); formScroll.animateScrollTo(formScroll.maxValue) }
+        }
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(formScroll).padding(horizontal = 20.dp)) {
             Text(stringResource(R.string.edit_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(12.dp))
             if (canRetype) {
@@ -246,7 +254,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
             Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.cancel)) }
                 Button(
-                    enabled = nameJa.isNotBlank(),
+                    enabled = nameJa.isNotBlank() || nameEn.isNotBlank(),
                     onClick = {
                         fun opt(s: String) = s.trim().ifEmpty { null }
                         val coverAt = io.github.thisisartman.collectibles.data.CoverCoords.parseTyped(cover)
@@ -255,7 +263,7 @@ fun ItemEditSheet(item: Item, vm: MainViewModel, onDismiss: () -> Unit, suggest:
                         if (cardType && cover.isNotBlank() && coverAt == null) { coverBad = true; return@Button }
                         vm.editItem(
                             item.copy(
-                                type = type, nameJa = nameJa.trim(), nameRomaji = opt(nameEn), placeName = opt(place), address = opt(address),
+                                type = type, nameJa = nameJa.trim().ifEmpty { nameEn.trim() }, nameRomaji = opt(nameEn), placeName = opt(place), address = opt(address),
                                 hoursText = opt(hours), notes = opt(notes), lat = lat, lng = lng,
                                 coverLat = if (cardType) coverAt?.lat else item.coverLat, coverLng = if (cardType) coverAt?.lng else item.coverLng,
                                 placeKind = if (isSpot) spotKind else null,

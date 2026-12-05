@@ -65,6 +65,8 @@ fun PhotoLauncher.capture(findId: String) = capture(findId, newFind = false)
 
 val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { _, _ -> } }
 
+/** An Undo tapped sooner than this after Collect is a second tap on Collect (trial 0.8.2, F7.9). */
+private const val UNDO_GUARD_MS = 700L
 private const val NEARBY = WideRoutes.NEARBY
 private const val BOOK = WideRoutes.BOOK
 private const val MORE = WideRoutes.MORE
@@ -304,7 +306,10 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     LaunchedEffect(logged) {
         val l = logged ?: return@LaunchedEffect
         val r = snackbar.showSnackbar(loggedText ?: "", actionLabel = undoText, duration = SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed) vm.undo(l.findId) else vm.clearLogged()
+        // Undo sits where Collect was: a fast second tap on Collect landed on it and undid the find (trial 0.8.2,
+        // F7.9). A tap this soon after the find is that second tap, not an Undo
+        val tooSoon = System.currentTimeMillis() - l.atMs < UNDO_GUARD_MS
+        if (r == SnackbarResult.ActionPerformed && !tooSoon) vm.undo(l.findId) else vm.clearLogged()
     }
 
     // Results of work that outlives its page (backup, restore, CSV, card pictures; finding 32)

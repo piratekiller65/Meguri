@@ -147,8 +147,23 @@ fun NearbyScreen(
     // location is allowed
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val allowedNow = LocationAccess.has(ctx)
-    LaunchedEffect(lifecycle, allowedNow) {
-        if (allowedNow) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.followPosition() }
+    // The phone's location switch: off and on again while the app is open restarts following, and asks for a fresh
+    // position at once (trial 0.8.2, F4.16: distances stayed wrong until a restart)
+    var locationOn by remember { mutableStateOf(locationSwitchOn(ctx)) }
+    androidx.compose.runtime.DisposableEffect(ctx) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { locationOn = locationSwitchOn(c) }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(ctx, receiver,
+            android.content.IntentFilter(android.location.LocationManager.PROVIDERS_CHANGED_ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { ctx.unregisterReceiver(receiver) } }
+    }
+    LaunchedEffect(lifecycle, allowedNow, locationOn) {
+        if (allowedNow && locationOn) {
+            vm.refreshPosition()
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.followPosition() }
+        }
     }
     // Read from the collected position, so a tile's distance redraws when it moves
     fun distTo(r: ItemRow): Double? {
@@ -1242,6 +1257,11 @@ internal fun TileFrame(
         }
     }
 }
+
+/** Whether the phone's own location switch is on. */
+private fun locationSwitchOn(c: android.content.Context): Boolean =
+    (c.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager)
+        ?.let { androidx.core.location.LocationManagerCompat.isLocationEnabled(it) } ?: false
 
 private fun lineName(lines: List<io.github.thisisartman.collectibles.data.Line>, lineId: String?, ja: Boolean): String? =
     lines.firstOrNull { it.id == lineId }?.let { if (ja) it.nameJa else it.nameRomaji ?: it.nameJa }

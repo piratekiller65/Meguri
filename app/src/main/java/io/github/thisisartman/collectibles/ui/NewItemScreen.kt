@@ -110,7 +110,10 @@ fun NewItemScreen(
     val options = BUILT_IN.map { KindOption(stringResource(it.label()), it.category(), it) } +
         customTypes.map { KindOption(it.name, it.category(), ItemType.CUSTOM, it.id) }
     val typed = kindText.trim()
+    // A built-in type typed in the plural ("Manhole cards") is that type, not a new one (trial 0.8.2, F20.6)
+    val plurals = BUILT_IN.associateBy { stringResource(it.pluralLabel()) }
     val exact = options.firstOrNull { it.label.equals(typed, ignoreCase = true) }
+        ?: plurals.entries.firstOrNull { it.key.equals(typed, ignoreCase = true) }?.value?.let { t -> options.firstOrNull { it.type == t && it.customId == null } }
     // The shared forgiving search, best match first ("manhol" or "マンホール" finds Manhole card)
     val shown = options.filter { o -> category == null || o.category == category }.let { opts ->
         if (typed.isEmpty()) opts else rankSearch(opts, typed, { fuzzyScore(typed, listOf(it.label)) }, { null })
@@ -189,8 +192,13 @@ fun NewItemScreen(
             title = { Text(stringResource(R.string.new_title)) },
             navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
+        // Place results arrive below the field, out of sight under the pinned buttons: scroll to them (trial 0.8.2, F25.5)
+        val formScroll = rememberScrollState()
+        LaunchedEffect(hits) {
+            if (hits != null) { delay(150); formScroll.animateScrollTo(formScroll.maxValue) }
+        }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.weight(1f).verticalScroll(formScroll).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (onPhotos != null) {
