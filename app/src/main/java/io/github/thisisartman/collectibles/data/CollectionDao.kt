@@ -136,6 +136,22 @@ interface CollectionDao {
         AND id NOT IN (SELECT item_id FROM acquisition)""")
     suspend fun deleteUntouched(prefecture: String, type: String): Int
 
+    /**
+     * Removing one of your place lists (#326): its entries you have not touched, as [deleteUntouched] does for a region.
+     * An entry with a find cannot go (the find's key forbids it), nor one you edited, marked or gave a cover.
+     */
+    @Query("""DELETE FROM item WHERE custom_type_id = :typeId AND catalog_key LIKE 'LIST:%' AND origin = 'CSV_IMPORT'
+        AND edited_at IS NULL AND none_here_at IS NULL AND cover_photo_id IS NULL
+        AND id NOT IN (SELECT item_id FROM acquisition)""")
+    suspend fun deleteUntouchedListEntries(typeId: String): Int
+
+    /** What is left of a removed list is your own from then on, in the same category (#326). */
+    @Query("UPDATE item SET catalog_key = NULL, origin = 'USER', updated_at = :now WHERE custom_type_id = :typeId AND catalog_key LIKE 'LIST:%'")
+    suspend fun keepListEntries(typeId: String, now: Long): Int
+
+    @Query("SELECT * FROM item WHERE custom_type_id = :typeId")
+    suspend fun itemsOfCustomType(typeId: String): List<Item>
+
     /** A Spot's place kind (schema v10), set when it is added; null makes it a plain Spot again. */
     @Query("UPDATE item SET place_kind = :kind, updated_at = :now WHERE id = :itemId AND type = 'PLACE'")
     suspend fun setPlaceKind(itemId: String, kind: String?, now: Long): Int
@@ -268,7 +284,8 @@ interface CollectionDao {
     suspend fun updateFinds(finds: List<Acquisition>): Int
 
     /** The prefectures and types the phone has catalogue items of, to square the installed packs after a restore. */
-    @Query("SELECT DISTINCT prefecture, type FROM item WHERE catalog_key IS NOT NULL AND prefecture IS NOT NULL")
+    // Your place lists (#326) are not regions, though their entries have catalogue keys
+    @Query("SELECT DISTINCT prefecture, type FROM item WHERE catalog_key IS NOT NULL AND catalog_key NOT LIKE 'LIST:%' AND prefecture IS NOT NULL")
     suspend fun catalogueRegions(): List<CatalogueRegion>
 
     // Your own collections (#64, schema v2)

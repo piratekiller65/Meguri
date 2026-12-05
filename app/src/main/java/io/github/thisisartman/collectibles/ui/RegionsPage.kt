@@ -351,6 +351,8 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
             stringResource(R.string.regions_note), Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Your own place lists (#326), under the regions
+        PlaceListsSection(vm)
     }
 
     confirmRemove?.let { pref ->

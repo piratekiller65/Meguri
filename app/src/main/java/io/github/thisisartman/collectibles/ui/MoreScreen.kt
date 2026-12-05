@@ -85,6 +85,8 @@ import io.github.thisisartman.collectibles.debug.FileLog
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
+import io.github.thisisartman.collectibles.data.ListImport
+import io.github.thisisartman.collectibles.data.PlaceList
 import java.util.Locale
 import javax.inject.Inject
 
@@ -177,9 +179,13 @@ class MoreViewModel @Inject constructor(
     val findCount = kotlinx.coroutines.flow.MutableStateFlow(0)
     fun refresh() {
         viewModelScope.launch {
-            catalogue.value = db.dao().allItems().filter { it.prefecture != null }
+            val all = db.dao().allItems()
+            // A place list's entries (#326) are not a region's, even with a prefecture
+            catalogue.value = all.filter { it.prefecture != null && !PlaceList.isListKey(it.catalogKey) }
                 .groupBy { it.prefecture!! }.toSortedMap()
                 .mapValues { (_, l) -> l.groupingBy { it.type }.eachCount() }
+            listCounts.value = all.filter { PlaceList.isListKey(it.catalogKey) }
+                .mapNotNull { it.customTypeId }.groupingBy { it }.eachCount()
             customNames.value = db.dao().allCollectionTypes().map { it.name }
             findCount.value = db.dao().findTotal()
             customCounts.value = db.dao().allItems().mapNotNull { it.customTypeId }.groupingBy { it }.eachCount()
@@ -188,6 +194,23 @@ class MoreViewModel @Inject constructor(
                 .groupBy({ it.prefecture!! }, { it.code!! })
         }
     }
+
+    /** Your place lists (#326): category id -> how many of its entries came from a list file. */
+    val listCounts = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    suspend fun importList(uri: android.net.Uri): Result<ListImport> =
+        runCatching { io.importList(uri) }.also { r ->
+            r.exceptionOrNull()?.let { if (it !is kotlinx.coroutines.CancellationException) log.e("Lists", "Import failed", it) }
+            refresh()
+        }
+
+    fun removeList(typeId: String) = run { io.removeList(typeId); refresh() }
+
+    suspend fun exportCategory(typeId: String, uri: android.net.Uri): Result<Int> =
+        runCatching { io.exportCategory(typeId, uri) }.onFailure { log.e("Lists", "Export failed", it) }
+
+    suspend fun saveListTemplate(uri: android.net.Uri): Result<Unit> =
+        runCatching { io.saveListTemplate(uri) }.onFailure { log.e("Lists", "Saving the template failed", it) }
 
     /** Prefecture -> the codes of its manhole cards on this phone, for each region's card pictures (#321). */
     val cardCodesByPrefecture = kotlinx.coroutines.flow.MutableStateFlow<Map<String, List<String>>>(emptyMap())
@@ -359,6 +382,14 @@ fun MoreScreen(
             vm.work.say(catalogueMessage(app, r))
             // A prefecture the file brought gets its row on Catalogue straight away (#321)
             vm.refresh()
+        }
+    }
+    // The place list template (#326), saved from Help
+    val saveTemplate = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        vm.run {
+            val r = vm.saveListTemplate(uri)
+            vm.work.say(if (r.isSuccess) app.getString(R.string.lists_saved, LIST_TEMPLATE_FILE) else app.getString(R.string.lists_save_failed))
         }
     }
     var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
@@ -1022,6 +1053,8 @@ fun MoreScreen(
                     if (wide == null) whatsNew = true else section = S_WHATS_NEW
                 }
                 MoreRow(changelogTitle(), if (isJapanese()) "すべてのバージョンと変更点" else "Every version and what changed") { section = S_CHANGELOG }
+                // A CSV to make your own place list from (#326)
+                MoreRow(stringResource(R.string.help_list_template), stringResource(R.string.help_list_template_sub)) { saveTemplate.launch(LIST_TEMPLATE_FILE) }
                 // The bottom bar's shortcuts (#223) and the icon's (#205), on a page of their own (#300: the row
                 // couldn't be tapped)
                 MoreRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub)) { section = S_SHORTCUTS }
@@ -1248,7 +1281,9 @@ private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = f
 }
 
 /** The file types the catalogue picker offers (Settings and the onboarding). */
-internal val CATALOGUE_TYPES = arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream", "*/*")
+internal const val LIST_TEMPLATE_FILE = "meguri-list-template.csv"
+
+internal val CATALOGUE_TYPES =arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream", "*/*")
 
 
 /** The picker's storage root is refused by Android, so open it somewhere it accepts. */
