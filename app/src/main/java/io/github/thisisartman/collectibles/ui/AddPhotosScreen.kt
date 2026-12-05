@@ -472,8 +472,9 @@ private fun OnePhotoSheet(
                         Text(stringResource(R.string.addp_read_from), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(p.read ?: stringResource(R.string.addp_no_name_found), style = MaterialTheme.typography.titleLarge,
                             color = if (p.read == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                        Text(p.tagDate?.let { addpDay(it, ja) } ?: stringResource(R.string.addp_date_none), style = MaterialTheme.typography.titleMedium,
-                            color = if (p.tagDate == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        // The same day the card shows: the tag's date, else the photo's own (trial 0.8.2)
+                        Text(p.date?.let { addpDay(it, ja) } ?: stringResource(R.string.addp_date_none), style = MaterialTheme.typography.titleMedium,
+                            color = if (p.date == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                         Text(stringResource(if (p.screenshot) R.string.addp_screenshot else R.string.addp_photo), style = MaterialTheme.typography.labelMedium, color = GREEN)
                     }
                 }
@@ -487,6 +488,7 @@ private fun OnePhotoSheet(
                             Text(if (ja) m.nameJa else m.nameRomaji ?: m.nameJa)
                             val why = when (m.why) {
                                 AddPhotos.Why.NAME -> stringResource(R.string.addp_why_name)
+                                AddPhotos.Why.CLOSE -> stringResource(R.string.addp_why_close)
                                 AddPhotos.Why.ALSO_HAS -> stringResource(R.string.addp_why_also, m.part.orEmpty())
                                 AddPhotos.Why.READ -> stringResource(R.string.addp_read_from)
                                 AddPhotos.Why.PICKED -> stringResource(R.string.addp_why_picked)

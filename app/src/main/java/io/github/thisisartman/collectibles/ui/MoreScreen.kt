@@ -1083,8 +1083,9 @@ fun MoreScreen(
             S_INSTALL_HELP -> InstallHelpPage()
             S_SHORTCUTS -> {
                 SectionTitle(stringResource(R.string.shortcuts_bar))
-                InfoRow(stringResource(R.string.shortcut_tap_nearby), stringResource(R.string.bar_action_search))
-                InfoRow(stringResource(R.string.shortcut_hold_nearby), stringResource(R.string.bar_action_expand))
+                // A second tap steps the Nearby list up (NearbyAgain); holding offers Search (trial 0.8.2, F23.11)
+                InfoRow(stringResource(R.string.shortcut_tap_nearby), stringResource(R.string.bar_action_expand))
+                InfoRow(stringResource(R.string.shortcut_hold_nearby), stringResource(R.string.bar_action_search))
                 InfoRow(stringResource(R.string.shortcut_hold_plus), stringResource(R.string.bar_action_scan))
                 InfoRow(stringResource(R.string.shortcut_hold_book), stringResource(R.string.bar_action_settings))
                 // The app shortcuts on a long press of the Meguri icon (res/xml/shortcuts.xml)

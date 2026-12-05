@@ -188,7 +188,8 @@ class TripModeService : Service() {
             } else null
             nearestText = listOfNotNull(off?.let { notifier.getOffText(it.first, it.second) }, near).joinToString("\n").ifEmpty { null }
             // A sounding "Get off at …" once per stop, as it comes near (ergonomics review, finding 3); not for where you got on
-            if (route != null && off != null && off.first.id != route.from) {
+            // Not in quiet hours, like item alerts: the trip notification still leads with the stop (trial 0.8.2, F15)
+            if (route != null && off != null && off.first.id != route.from && !quiet) {
                 synchronized(getOffDone) { if (getOffRoute != route) { getOffRoute = route; getOffDone.reset() } }
                 // Checked and marked in one step: two fixes worked on at once sound it once (#265, review C10)
                 if (getOffDone.claim(off.first.id, off.second)) {
@@ -232,6 +233,8 @@ class TripModeService : Service() {
         main.removeCallbacks(stopAtEnd)
         scope.cancel()
         NotificationManagerCompat.from(this).cancel(AlertNotifier.TRIP_ID)
+        // A "Get off at …" left from this trip goes too: it no longer means anything (trial 0.8.2, F15.10)
+        NotificationManagerCompat.from(this).cancel(AlertNotifier.GET_OFF_ID)
         super.onDestroy()
     }
 

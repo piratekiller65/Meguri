@@ -25,6 +25,29 @@ class AddPhotosTest {
         assertNull(AddPhotos.readName("大宮", true))
     }
 
+    // Trial 0.8.2 (S23): 大宮駅 misread as 宮駅 was ticked as a new spot
+    @Test fun aOneLetterNameIsNotTickedAsASpot() {
+        val p = shot("m", "宮駅 2026.11.29")
+        assertEquals(AddPhotos.Section.CHECK, p.section)
+        assertTrue(p.cands.any { it.itemId == null && it.nameJa == "宮駅" })
+    }
+
+    // Trial 0.8.2: a sign read before the tag's name (みどりの窓口前駅) showed as the name, and a loose match said "Name matches"
+    @Test fun theMatchedNameOnTheTagIsWhatWasRead() {
+        val p = shot("s", "みどりの窓口前駅\n大宮駅\n2026.11.29", item = "omiya")
+        assertEquals("大宮駅", p.read)
+        assertEquals(AddPhotos.Why.NAME, p.cands[0].why)
+        val loose = shot("t", "大官駅 2026.11.29", item = "omiya")
+        assertEquals(AddPhotos.Why.CLOSE, loose.cands[0].why)
+    }
+
+    // Trial 0.8.2: a screenshot the suggester sent to its station-stamp rule showed as "station stamp"
+    @Test fun aScreenshotIsAlwaysAnEkitag() {
+        val p = AddPhotos.build(SharedPhoto("k"), "大宮駅", true,
+            PhotoSuggest.Suggestion(PhotoSuggest.Rule.EKITAG, ItemType.EKI_STAMP, PhotoSuggest.Target.Existing("omiyakoen"), PhotoKind.STAMP), known)
+        assertEquals(PhotoKind.EKITAG, p.kind)
+    }
+
     @Test fun readsTheTagDate() {
         val c = Calendar.getInstance().apply { timeInMillis = AddPhotos.tagDate("2026.05.24")!! }
         assertEquals(2026, c.get(Calendar.YEAR)); assertEquals(4, c.get(Calendar.MONTH)); assertEquals(24, c.get(Calendar.DAY_OF_MONTH))

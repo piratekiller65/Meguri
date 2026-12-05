@@ -270,7 +270,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 vm.logFromAlert(r.itemId, japanese, r.fix) { nav.openItem(r.itemId) }
             }
             AppRequest.StartTrip -> if (!startTrip(context, alertsVm, askFirst = true)) tripPerms.launch(foregroundAlertPermissions())
-            is AppRequest.Share -> { vm.openShare(r.uris); nav.navigate("share") }
+            // Photos shared from the gallery open the same review as Choose photos (trial 0.8.2, F27.44)
+            is AppRequest.Share -> { vm.startAddPhotos(r.uris); nav.navigate(WideRoutes.ADD_PHOTOS) }
             is AppRequest.Attach -> vm.attachPhoto(r.itemId, r.uri) { nav.openItem(r.itemId) }
             // Take photo on the suggestion after a collect (#228): the camera, the picture as the find's place photo
             is AppRequest.PlacePhoto -> {
@@ -486,8 +487,12 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                         Sheet(vm, nav, WideRoutes.ADD_PHOTOS) {
                             AddPhotosScreen(vm,
                                 onClose = { nav.popBackStack() },
-                                onFinished = { nav.popBackStack(WideRoutes.NEW, inclusive = true) },
-                                onBook = { nav.popBackStack(WideRoutes.NEW, inclusive = true); nav.navigate(WideRoutes.BOOK) { launchSingleTop = true } })
+                                // From a share there is no New collectible behind it: then only the review closes
+                                onFinished = { if (!nav.popBackStack(WideRoutes.NEW, inclusive = true)) nav.popBackStack() },
+                                onBook = {
+                                    if (!nav.popBackStack(WideRoutes.NEW, inclusive = true)) nav.popBackStack()
+                                    nav.navigate(WideRoutes.BOOK) { launchSingleTop = true }
+                                })
                         }
                     }
                     // "Not in Meguri? Add it" on a notebook stamp (finding 33): the new item becomes that stamp's choice,

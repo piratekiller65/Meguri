@@ -15,7 +15,8 @@ import java.util.Calendar
  *  - Check these: nothing sure to go on; not ticked.
  */
 object AddPhotos {
-    enum class Why { NAME, ALSO_HAS, READ, PICKED, CUSTOM }
+    /** NAME: the item's name is in the photo's text. CLOSE: the suggester matched it loosely (a few letters off). */
+    enum class Why { NAME, CLOSE, ALSO_HAS, READ, PICKED, CUSTOM }
 
     /** One answer to "What is it?": an item on the phone ([itemId]), or a custom spot to make (itemId null). */
     data class Cand(val itemId: String?, val nameJa: String, val nameRomaji: String?, val why: Why, val part: String? = null) {
@@ -65,11 +66,16 @@ object AddPhotos {
 
     /** One photo as first shown, from its text and the suggestion ([PhotoSuggest.suggestAll]) for it. */
     fun build(photo: SharedPhoto, text: String, screenshot: Boolean, suggestion: PhotoSuggest.Suggestion?, known: List<PhotoSuggest.Known>): P {
-        val read = readName(text, screenshot)
-        val core = read?.removeSuffix("駅")
         val existing = (suggestion?.target as? PhotoSuggest.Target.Existing)?.id
+        val match = known.firstOrNull { it.id == existing }
+        // The matched item's name printed on the photo: an exact match, and the name to show as read. Otherwise the
+        // first 駅 name read, which can be a sign in the picture (trial 0.8.2: みどりの窓口前駅 on an Omiya tag)
+        val folded = PhotoSuggest.fold(text).replace(Regex("[ \\t\\u3000]+"), "")
+        val exact = match != null && match.nameJa.isNotBlank() && folded.contains(PhotoSuggest.fold(match.nameJa))
+        val read = if (exact && screenshot && match!!.nameJa.endsWith("駅")) match.nameJa else readName(text, screenshot)
+        val core = read?.removeSuffix("駅")
         val cands = mutableListOf<Cand>()
-        known.firstOrNull { it.id == existing }?.let { cands += Cand(it.id, it.nameJa, it.nameRomaji, Why.NAME) }
+        match?.let { cands += Cand(it.id, it.nameJa, it.nameRomaji, if (exact) Why.NAME else Why.CLOSE) }
         val also = if (core == null || core.length < 2) emptyList()
         else known.filter { it.id != existing && it.type in STATION_TYPES && PhotoSuggest.fold(it.nameJa).contains(core) }
             .distinctBy { it.nameJa }.take(3)
@@ -78,7 +84,8 @@ object AddPhotos {
         if (read != null && existing == null && also.none { PhotoSuggest.fold(it.nameJa) == read }) cands += Cand(null, read, null, Why.READ)
         val pick = when {
             existing != null -> 0
-            read != null && also.isEmpty() -> cands.indexOfFirst { it.itemId == null }.takeIf { it >= 0 }
+            // A one-letter name ("宮駅", 大宮駅 misread) is too likely a misread to tick as a new spot (trial 0.8.2)
+            read != null && also.isEmpty() && (core?.length ?: 0) >= 2 -> cands.indexOfFirst { it.itemId == null }.takeIf { it >= 0 }
             else -> null
         }
         val problem = when {
@@ -89,7 +96,8 @@ object AddPhotos {
             else -> Problem.NO_MATCH
         }
         val tag = if (screenshot) tagDate(text) else null
-        val kind = suggestion?.kind ?: if (screenshot) PhotoKind.EKITAG else PhotoKind.OTHER
+        // A screenshot is an Ekitag even when the suggester fell back to its station-stamp rule (trial 0.8.2)
+        val kind = if (screenshot) PhotoKind.EKITAG else suggestion?.kind ?: PhotoKind.OTHER
         return P(photo.uri, photo, screenshot, read, tag, cands, pick, kind, tag ?: photo.takenAt, problem,
             placeKind = if (read != null) "STATION" else null)
     }
