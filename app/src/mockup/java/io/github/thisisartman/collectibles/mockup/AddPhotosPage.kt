@@ -30,16 +30,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -64,7 +70,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -81,52 +86,85 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * "Add photos" mockup (owner, 2026-12-06, after the Lunacy page): picking several photos lives inside Add (the + card
- * stays Scan, Add, Trip); Share to Meguri opens the same review. Real Ekitag screenshots from the S24 run, pushed to
- * files/addphotos/<time>.jpg; nothing is saved. Round 3 adds the OpenStreetMap search, the date picker, the bubble
- * pointing at a photo, and the two Keio follow-ups (Download Tokyo, Add as a custom spot).
+ * "Add photos" mockup, complete version (owner, 2026-12-06): every photo carries its own state, every action regroups
+ * the review, and the Case menu switches to edge cases so the flow can be checked for bugs before it is built.
+ * Real Ekitag screenshots from the S24 run in files/addphotos/<time>.jpg; nothing is saved.
  *
- * Name reading: the name line under the tag comes first. When it has no 駅 (rally tags such as the JR-Tobu 20th
- * anniversary one read just 大宮), the station name at the bottom of the tag art confirms it, so both Omiya tags are Ready.
+ * Name reading: the name line under the tag first; when it has no 駅, the station name on the tag art confirms it.
+ * Names come from our lists first; read but not in the lists = custom spot ("Ready, uncategorised").
  */
-private class TagShot(val file: String, val ja: String, val date: String, val artName: String? = null)
-private class TagGroup(val name: String, val shots: List<TagShot>, val note: String, val own: Boolean = false, val why: String? = null)
+private data class Cand(val name: String, val why: String, val inList: Boolean = true)
 
-private val S = mapOf(
-    "niigata" to TagShot("234511", "新潟駅", "2026.05.24"),
-    "kashi1" to TagShot("234006", "柏崎駅", "2026.04.03"), "kashi2" to TagShot("234233", "柏崎駅", "2026.04.03"),
-    "urasa1" to TagShot("234019", "浦佐駅", "2026.04.03"), "urasa2" to TagShot("234158", "浦佐駅", "2026.01.04"),
-    "nagaoka" to TagShot("234033", "長岡駅", "2026.04.03"),
-    "kanamachi" to TagShot("233414", "金町駅", "2025.12.31"), "shichiri" to TagShot("233505", "七里ヶ浜駅", "2025.12.30"),
-    "ueno" to TagShot("233858", "上野駅", "2025.12.30"), "kamakura" to TagShot("233940", "鎌倉駅", "2025.12.30"),
-    "omiyakoen" to TagShot("234345", "大宮公園駅", "2026.07.15"), "kitaomiya" to TagShot("234358", "北大宮駅", "2026.07.15"),
-    "kawagoe" to TagShot("234411", "川越市駅", "2026.07.14"), "tabata" to TagShot("234428", "田端駅", "2026.07.14"),
-    "nippori" to TagShot("234458", "日暮里駅", "2026.07.12"),
-    "omiya1" to TagShot("234318", "大宮駅", "2026.07.15"), "omiya2" to TagShot("234331", "大宮", "2026.07.15", artName = "大宮駅"),
-    "yomiuri" to TagShot("234441", "京王よみうりランド駅", "2026.07.12"),
-)
+private data class PS(
+    val id: Int, val file: String, val ja: String, val tagDate: String?, val art: String? = null,
+    val cands: List<Cand> = emptyList(), val pick: Int? = null, val own: Boolean = false, val why: String? = null,
+    val date: String? = tagDate, val type: String = "Ekitag", val skipped: Boolean = false,
+    val already: Boolean = false, val dup: Boolean = false, val region: String? = null, val plain: Boolean = false,
+) {
+    val match: String? get() = pick?.let { cands.getOrNull(it)?.name }
+    val key: String get() = match ?: if (plain) "Photo $id" else ja
+    val section: String get() = when { skipped -> "skip"; why != null -> "check"; own -> "own"; else -> "ready" }
+}
 
-private val READY = listOf(
-    TagGroup("Niigata Station", listOf(S.getValue("niigata")), "Ekitag, collected 24 May 2026"),
-    TagGroup("Kashiwazaki Station", listOf(S.getValue("kashi1"), S.getValue("kashi2")), "2 Ekitags, both 3 Apr 2026"),
-    TagGroup("Urasa Station", listOf(S.getValue("urasa1"), S.getValue("urasa2")), "2 Ekitags, 4 Jan and 3 Apr 2026"),
-    TagGroup("Nagaoka Station", listOf(S.getValue("nagaoka")), "Ekitag, collected 3 Apr 2026"),
-    TagGroup("Omiya Station", listOf(S.getValue("omiya1"), S.getValue("omiya2")), "2 Ekitags, both 15 Jul 2026"),
-)
-private val OWN = listOf(
-    "kanamachi" to "Kanamachi Station", "shichiri" to "Shichirigahama Station", "ueno" to "Ueno Station",
-    "kamakura" to "Kamakura Station", "omiyakoen" to "Omiya-koen Station", "kitaomiya" to "Kita-Omiya Station",
-    "kawagoe" to "Kawagoeshi Station", "tabata" to "Tabata Station", "nippori" to "Nippori Station",
-).map { (k, n) -> val s = S.getValue(k); TagGroup(n, listOf(s), "Ekitag, collected " + nice(s.date), own = true) }
+private data class G(val key: String, val section: String, val shots: List<PS>)
+
 private const val KEIO = "Keio-yomiuri-land Station"
-private fun keioGroup(state: String) = TagGroup(KEIO, listOf(S.getValue("yomiuri")), "Ekitag, collected 12 Jul 2026",
-    own = state == "own", why = if (state == "check") "Keio Line isn't in your downloaded regions" else null)
+private val OWN_NAMES = setOf("Kanamachi Station", "Shichirigahama Station", "Ueno Station", "Kamakura Station", "Omiya-koen Station",
+    "Kita-Omiya Station", "Kawagoeshi Station", "Tabata Station", "Nippori Station", KEIO)
+
+private fun realSet(): List<PS> {
+    var i = 0
+    fun p(file: String, ja: String, date: String?, cands: List<Cand>, pick: Int? = 0, own: Boolean = false, art: String? = null,
+          why: String? = null, region: String? = null) =
+        PS(++i, file, ja, date, art, cands, pick, own, why, region = region)
+    fun one(n: String) = listOf(Cand(n, "Name matches"))
+    fun mine(n: String) = listOf(Cand(n, "Read from the photo", inList = false))
+    return listOf(
+        p("234511", "新潟駅", "2026.05.24", one("Niigata Station")),
+        p("234006", "柏崎駅", "2026.04.03", one("Kashiwazaki Station")),
+        p("234233", "柏崎駅", "2026.04.03", one("Kashiwazaki Station")),
+        p("234019", "浦佐駅", "2026.04.03", one("Urasa Station")),
+        p("234158", "浦佐駅", "2026.01.04", one("Urasa Station")),
+        p("234033", "長岡駅", "2026.04.03", one("Nagaoka Station")),
+        p("234318", "大宮駅", "2026.07.15", listOf(Cand("Omiya Station", "Name matches"), Cand("Omiya-koen Station", "Also has 大宮 in its name", false))),
+        p("234331", "大宮", "2026.07.15", listOf(Cand("Omiya Station", "The tag reads 大宮駅"), Cand("Omiya-koen Station", "Also has 大宮 in its name", false)), art = "大宮駅"),
+        p("233414", "金町駅", "2025.12.31", mine("Kanamachi Station"), own = true),
+        p("233505", "七里ヶ浜駅", "2025.12.30", mine("Shichirigahama Station"), own = true),
+        p("233858", "上野駅", "2025.12.30", mine("Ueno Station"), own = true),
+        p("233940", "鎌倉駅", "2025.12.30", mine("Kamakura Station"), own = true),
+        p("234345", "大宮公園駅", "2026.07.15", mine("Omiya-koen Station"), own = true),
+        p("234358", "北大宮駅", "2026.07.15", mine("Kita-Omiya Station"), own = true),
+        p("234411", "川越市駅", "2026.07.14", mine("Kawagoeshi Station"), own = true),
+        p("234428", "田端駅", "2026.07.14", mine("Tabata Station"), own = true),
+        p("234458", "日暮里駅", "2026.07.12", mine("Nippori Station"), own = true),
+        p("234441", "京王よみうりランド駅", "2026.07.12", emptyList(), pick = null, why = "Keio Line isn't in your downloaded regions", region = "Tokyo"),
+    )
+}
+
+private val CASES = listOf("18 photos", "1 photo", "No date", "All unclear", "Not an Ekitag", "Same photo twice", "Already have one", "No connection")
+
+private fun build(case: String): List<PS> {
+    val r = realSet()
+    return when (case) {
+        "1 photo" -> r.take(1)
+        "No date" -> r.map { if (it.file == "234331" || it.file == "234511") it.copy(tagDate = null, date = null) else it }
+        "All unclear" -> r.map { it.copy(pick = null, own = false, why = "Read, but no match found", region = null) }
+        "Not an Ekitag" -> r + PS(r.size + 1, "", "", null, plain = true, type = "Other", why = "Not an Ekitag screenshot")
+        "Same photo twice" -> r + r[0].copy(id = r.size + 1, dup = true)
+        "Already have one" -> r.map { if (it.file == "234006" || it.file == "234233") it.copy(already = true) else it }
+        else -> r
+    }
+}
+
+private fun groups(ps: List<PS>): List<G> =
+    ps.filter { !it.skipped }.groupBy { it.section to it.key }.map { (k, v) -> G(k.second, k.first, v) }
 
 private fun nice(d: String): String {
     val (y, m, day) = d.split(".")
-    val mon = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")[m.toInt() - 1]
-    return "${day.toInt()} $mon $y"
+    return "${day.toInt()} ${MON[m.toInt() - 1]} $y"
 }
+private fun noYear(d: String): String { val (_, m, day) = d.split("."); return "${day.toInt()} ${MON[m.toInt() - 1]}" }
+private val MON = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private fun millis(d: String): Long {
     val (y, m, day) = d.split(".").map { it.toInt() }
     return Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { clear(); set(y, m - 1, day) }.timeInMillis
@@ -134,11 +172,57 @@ private fun millis(d: String): Long {
 private fun fromMillis(ms: Long): String =
     SimpleDateFormat("yyyy.MM.dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(ms)
 
+private fun plural(type: String, n: Int) = when {
+    n == 1 -> if (type == "Other") "Photo" else type
+    type == "Goshuin" -> "$n goshuin"
+    type == "Other" -> "$n photos"
+    else -> "$n ${type}s"
+}
+
+/** The grey line under a card's name: type and count, then the date(s). */
+private fun noteFor(g: G): String {
+    val ps = g.shots.filter { !it.dup }
+    val n = ps.size
+    val t = plural(ps.first().type, n)
+    val dates = ps.map { it.date }.distinct()
+    val known = dates.filterNotNull().sorted()
+    return when {
+        known.isEmpty() -> "$t, date unavailable"
+        n == 1 -> "$t, collected ${nice(known[0])}"
+        dates.size == 1 -> "$t, ${if (n == 2) "both" else "all"} ${nice(known[0])}"
+        dates.size == 2 && null in dates -> "$t, ${nice(known[0])} and one without a date"
+        dates.size == 2 -> if (known[0].take(4) == known[1].take(4)) "$t, ${noYear(known[0])} and ${nice(known[1])}" else "$t, ${nice(known[0])} and ${nice(known[1])}"
+        else -> "$t, ${dates.size} dates"
+    }
+}
+
+/** What an OpenStreetMap station search returns for the names in this set (stations only). */
+private data class Osm(val ja: String, val en: String, val pref: String, val lines: String)
+private val OSM = listOf(
+    Osm("大宮駅", "Omiya Station", "Saitama", "JR East and Tobu"),
+    Osm("大宮公園駅", "Omiya-koen Station", "Saitama", "Tobu Urban Park Line"),
+    Osm("北大宮駅", "Kita-Omiya Station", "Saitama", "Tobu Urban Park Line"),
+    Osm("大宮駅", "Omiya Station", "Kyoto", "Hankyu Kyoto Line"),
+    Osm("京王よみうりランド駅", KEIO, "Tokyo", "Keio Sagamihara Line"),
+    Osm("よみうりランド前駅", "Yomiuri-Land-mae Station", "Kanagawa", "Odakyu Odawara Line"),
+    Osm("新潟駅", "Niigata Station", "Niigata", "JR East"),
+    Osm("鎌倉駅", "Kamakura Station", "Kanagawa", "JR East and Enoden"),
+    Osm("上野駅", "Ueno Station", "Tokyo", "JR East and Tokyo Metro"),
+)
+private fun osmSearch(q: String): List<Osm> {
+    val t = q.trim().removeSuffix("駅")
+    if (t.isEmpty()) return emptyList()
+    return OSM.filter { it.ja.contains(t) || it.en.contains(t, ignoreCase = true) }
+}
+private fun osmName(o: Osm) = if (OSM.count { it.en == o.en } > 1 && o.pref != "Saitama") "${o.en} (${o.pref})" else o.en
+private val LIST_NAMES = setOf("Niigata Station", "Kashiwazaki Station", "Urasa Station", "Nagaoka Station", "Omiya Station")
+
 /** The tag art from a screenshot (the top half of the Ekitag detail page), small enough for a list. */
 @Composable
 private fun rememberTag(file: String): ImageBitmap? {
     val ctx = LocalContext.current
     return remember(file) {
+        if (file.isEmpty()) return@remember null
         val f = File(ctx.getExternalFilesDir("addphotos"), "$file.jpg")
         if (!f.exists()) return@remember null
         val b = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = 4 }) ?: return@remember null
@@ -149,16 +233,19 @@ private fun rememberTag(file: String): ImageBitmap? {
 }
 
 @Composable
-private fun Thumb(shot: TagShot, size: Int, flag: Boolean = false, onClick: (() -> Unit)? = null) {
-    val img = rememberTag(shot.file)
+private fun Thumb(p: PS, size: Int, flag: Boolean = false, onClick: (() -> Unit)? = null) {
+    val img = rememberTag(p.file)
     Box {
         Box(
             Modifier.size(size.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFF4F2EE))
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            if (img != null) Image(img, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
-            else Text(shot.ja, color = Color.DarkGray, style = MaterialTheme.typography.labelSmall)
+            when {
+                img != null -> Image(img, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+                p.plain -> Icon(Icons.Filled.Image, null, Modifier.size((size / 2).dp), tint = Color.Gray)
+                else -> Text(p.ja, color = Color.DarkGray, style = MaterialTheme.typography.labelSmall)
+            }
         }
         if (flag) Box(
             Modifier.align(Alignment.TopEnd).padding(2.dp).size(20.dp).clip(CircleShape).background(Color(0xFFF0A44B)),
@@ -168,43 +255,95 @@ private fun Thumb(shot: TagShot, size: Int, flag: Boolean = false, onClick: (() 
 }
 
 @Composable
-private fun Explain(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Explain(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = color)
 }
+
+private val ORANGE = Color(0xFFF0A44B)
+private val GREEN = Color(0xFF5DBB8A)
 
 @Composable
 fun AddPhotosPage() {
     var step by remember { mutableStateOf(1) }
-    var sheet by remember { mutableStateOf<TagShot?>(null) }
-    var noDate by remember { mutableStateOf(false) }
-    var keio by remember { mutableStateOf("check") }      // check, ready (Tokyo downloaded), own (custom spot)
-    var overlay by remember { mutableStateOf<String?>(null) } // regions, custom
+    var case by remember { mutableStateOf(CASES[0]) }
+    var photos by remember { mutableStateOf(build(CASES[0])) }
+    var unticked by remember { mutableStateOf(setOf<String>()) }
+    var sheet by remember { mutableStateOf<Int?>(null) }
+    var overlay by remember { mutableStateOf<Pair<String, Int>?>(null) } // regions or custom, for a photo id
     var note by remember { mutableStateOf<String?>(null) }
+    var finished by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    var run by remember { mutableStateOf(0) }  // restarts the reading animation
+    val offline = case == "No connection"
+    fun reset(c: String) {
+        case = c; photos = build(c); unticked = emptySet(); sheet = null; overlay = null; note = null; finished = false; run++; step = 2
+    }
+    fun update(id: Int, f: (PS) -> PS) {
+        val before = photos.first { it.id == id }
+        val after = f(before)
+        photos = photos.map { if (it.id == id) after else it }
+        unticked = unticked - after.key
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(1 to "1 Add", 2 to "2 Review", 3 to "3 One photo", 4 to "No date").forEach { (n, l) ->
-                FilterChip(step == n, {
-                    step = n; noDate = n == 4; overlay = null; note = null
-                    if (n == 2) keio = "check"
-                    sheet = if (n >= 3) S.getValue("omiya2") else null
-                }, { Text(l) })
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            FilterChip(step == 1, { step = 1; sheet = null; overlay = null }, { Text("1 Add") })
+            FilterChip(step == 2, { reset(case) }, { Text("2 Review") })
+            Box {
+                FilterChip(false, { menu = true }, { Text("Case: $case") }, trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null) })
+                DropdownMenu(menu, { menu = false }) {
+                    CASES.forEach { c -> DropdownMenuItem({ Text(c) }, { menu = false; reset(c) }) }
+                }
             }
         }
         Box(Modifier.weight(1f)) {
-            when (step) {
-                1 -> AddStep(onPick = { step = 2 })
-                else -> ReviewStep(keio, note,
-                    onPhoto = { sheet = it; noDate = false; step = 3 },
-                    onDownload = { overlay = "regions" }, onCustom = { overlay = "custom" })
+            when {
+                step == 1 -> AddStep(onPick = { reset(case) })
+                finished -> FinishedScreen(photos, unticked, onDone = { finished = false; step = 1 })
+                else -> key(run) {
+                    ReviewStep(photos, unticked, note,
+                        onPhoto = { sheet = it },
+                        onTick = { k -> unticked = if (k in unticked) unticked - k else unticked + k },
+                        onPutBack = { id -> update(id) { it.copy(skipped = false) } },
+                        onDownload = { id -> overlay = "regions" to id },
+                        onCustom = { id -> overlay = "custom" to id },
+                        onAdd = { finished = true },
+                        onExit = { step = 1 })
+                }
             }
-            sheet?.let { s -> key(s, noDate) { OnePhotoSheet(s, noDate, onClose = { sheet = null; step = 2 }) } }
-            when (overlay) {
-                "regions" -> RegionsScreen(onBack = { overlay = null }, onDone = {
-                    overlay = null; keio = "ready"; note = "Tokyo downloaded. $KEIO moved to Ready."
-                })
-                "custom" -> CustomSpotSheet(onClose = { overlay = null }, onSave = {
-                    overlay = null; keio = "own"; note = "Added as a custom spot."
-                })
+            sheet?.let { id ->
+                val p = photos.first { it.id == id }
+                key(id) {
+                    OnePhotoSheet(p, offline,
+                        onClose = { sheet = null },
+                        onDone = { np ->
+                            val was = p.section
+                            update(id) { np }; sheet = null
+                            if (np.section != was) note = when (np.section) {
+                                "own" -> "${np.key} moved to Ready, uncategorised."
+                                "ready" -> "${np.key} moved to Ready."
+                                else -> null
+                            }
+                        },
+                        onSkip = { update(id) { it.copy(skipped = true) }; sheet = null; note = "Skipped 1 photo." },
+                        onDownload = { sheet = null; overlay = "regions" to id },
+                        onCustom = { sheet = null; overlay = "custom" to id })
+                }
+            }
+            overlay?.let { (what, id) ->
+                val p = photos.first { it.id == id }
+                when (what) {
+                    "regions" -> RegionsScreen(p.region ?: "Tokyo", offline, onBack = { overlay = null }, onDone = {
+                        overlay = null
+                        update(id) { it.copy(cands = listOf(Cand(KEIO, "In Tokyo, just downloaded")), pick = 0, why = null, region = null, own = false) }
+                        note = "Tokyo downloaded. $KEIO moved to Ready."
+                    })
+                    else -> CustomSpotSheet(p, onClose = { overlay = null }, onSave = { name, type, date ->
+                        overlay = null
+                        update(id) { it.copy(cands = listOf(Cand(name, "Custom spot", false)), pick = 0, own = true, why = null, region = null, type = type, date = date) }
+                        note = "$name added as a custom spot, in Ready, uncategorised."
+                    })
+                }
             }
         }
     } }
@@ -247,30 +386,38 @@ private fun AddStep(onPick: () -> Unit) {
 
 // ---------- 2. Review ----------
 @Composable
-private fun ReviewStep(keio: String, note: String?, onPhoto: (TagShot) -> Unit, onDownload: () -> Unit, onCustom: () -> Unit) {
-    var progress by remember { mutableFloatStateOf(if (keio == "check") 0f else 1f) }
-    LaunchedEffect(Unit) { while (progress < 1f) { delay(140); progress = (progress + 1f / 18f).coerceAtMost(1f) } }
-    val ticked = remember { mutableStateOf((READY + OWN).map { it.name }.toSet()) }
-    LaunchedEffect(keio) { if (keio != "check") ticked.value = ticked.value + KEIO }
-    val kg = keioGroup(keio)
-    val readyCount = READY.size + OWN.size + if (keio != "check") 1 else 0
-    val count = ticked.value.size
-    val tick: (TagGroup) -> Unit = { g -> ticked.value = ticked.value.toggle(g.name) }
+private fun ReviewStep(
+    photos: List<PS>, unticked: Set<String>, note: String?,
+    onPhoto: (Int) -> Unit, onTick: (String) -> Unit, onPutBack: (Int) -> Unit,
+    onDownload: (Int) -> Unit, onCustom: (Int) -> Unit, onAdd: () -> Unit, onExit: () -> Unit,
+) {
+    val total = photos.count { !it.dup }
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) { while (progress < 1f) { delay(90); progress = (progress + 1f / total).coerceAtMost(1f) } }
+    var confirm by remember { mutableStateOf(false) }
+    BackHandler { confirm = true }
+    val gs = groups(photos)
+    val check = gs.filter { it.section == "check" }
+    val ready = gs.filter { it.section == "ready" }
+    val own = gs.filter { it.section == "own" }
+    val skipped = photos.filter { it.skipped }
+    val count = (ready + own).count { it.key !in unticked }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 96.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Close, null); Spacer(Modifier.width(16.dp))
-                Text("Add 18 photos", style = MaterialTheme.typography.headlineSmall)
+                IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Close, "Stop adding") }
+                Spacer(Modifier.width(4.dp))
+                Text(if (total == 1) "Add 1 photo" else "Add $total photos", style = MaterialTheme.typography.headlineSmall)
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
             if (progress < 1f) {
-                Text("Reading ${(progress * 18).toInt().coerceAtLeast(1)} of 18", style = MaterialTheme.typography.bodySmall)
+                Text("Reading ${(progress * total).toInt().coerceAtLeast(1)} of $total", style = MaterialTheme.typography.bodySmall)
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
             } else Explain("Ticked ones are added.")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CountChip("$readyCount ready", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
-                if (keio == "check") CountChip("1 to check", Color(0xFF4A3A22), Color(0xFFF0A44B))
+                if (ready.size + own.size > 0) CountChip("${ready.size + own.size} ready", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+                if (check.isNotEmpty()) CountChip("${check.size} to check", Color(0xFF4A3A22), ORANGE)
             }
             note?.let {
                 Spacer(Modifier.height(10.dp))
@@ -282,25 +429,50 @@ private fun ReviewStep(keio: String, note: String?, onPhoto: (TagShot) -> Unit, 
                     }
                 }
             }
-            if (keio == "check") {
-                Section("Check these", "Not sure, so not ticked.", Color(0xFFF0A44B))
+            if (check.isNotEmpty()) {
+                Section("Check these", "Not sure, so not ticked.", ORANGE)
                 var tip by remember { mutableStateOf(true) }
                 if (tip) InfoBubble("Tap a photo to fix it") { tip = false }
-                GroupCard(kg, kg.name in ticked.value, onPhoto, onDownload, onCustom) { tick(kg) }
+                check.forEach { g -> GroupCard(g, false, onPhoto, onDownload, onCustom) { onPhoto(g.shots.first().id) } }
             }
-            Section("Ready", "Sure matches.")
-            READY.forEach { GroupCard(it, it.name in ticked.value, onPhoto) { tick(it) } }
-            if (keio == "ready") GroupCard(kg, kg.name in ticked.value, onPhoto) { tick(kg) }
-            Section("Ready, uncategorised", "Read, but not in your region list yet. Added as a custom spot where it belongs. A later update may add it to the list.")
-            if (keio == "own") GroupCard(kg, kg.name in ticked.value, onPhoto) { tick(kg) }
-            OWN.forEach { GroupCard(it, it.name in ticked.value, onPhoto) { tick(it) } }
+            if (ready.isNotEmpty()) {
+                Section("Ready", "Sure matches.")
+                ready.forEach { g -> GroupCard(g, g.key !in unticked, onPhoto) { onTick(g.key) } }
+            }
+            if (own.isNotEmpty()) {
+                Section("Ready, uncategorised", "Read, but not in your region list yet. Added as a custom spot where it belongs. A later update may add it to the list.")
+                own.forEach { g -> GroupCard(g, g.key !in unticked, onPhoto) { onTick(g.key) } }
+            }
+            if (skipped.isNotEmpty()) {
+                Section("Skipped", "Not added.")
+                skipped.forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Thumb(p, 40)
+                        Spacer(Modifier.width(12.dp))
+                        Text(p.match ?: p.ja.ifEmpty { "Photo" }, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { onPutBack(p.id) }) { Text("Put back") }
+                    }
+                }
+            }
+            if (gs.isEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                Text("Every photo is skipped.", style = MaterialTheme.typography.titleSmall)
+                Explain("Put one back, or close to stop.")
+            }
         }
         Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
-            Button(onClick = {}, modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp)) {
-                Text(if (count == 1) "Add 1 item" else "Add $count items")
+            Button(onClick = onAdd, enabled = count > 0 && progress >= 1f, modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 52.dp)) {
+                Text(when { count == 0 -> "Nothing ticked"; count == 1 -> "Add 1 item"; else -> "Add $count items" })
             }
         }
     }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text("Stop adding?") },
+        text = { Text("Nothing has been added yet.") },
+        confirmButton = { TextButton(onClick = { confirm = false; onExit() }) { Text("Stop") } },
+        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep going") } },
+    )
 }
 
 /** Shown the first 3 times the review opens (always here in the mockup); the arrow points at the photo below. */
@@ -316,14 +488,11 @@ private fun InfoBubble(text: String, onDismiss: () -> Unit) {
                 IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "Got it", tint = MaterialTheme.colorScheme.inverseOnSurface) }
             }
         }
-        // arrow down onto the middle of the first photo (card padding 12 + half of 56)
         Canvas(Modifier.padding(start = 30.dp).size(width = 20.dp, height = 10.dp)) {
             drawPath(Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2, size.height); close() }, bg)
         }
     }
 }
-
-private fun Set<String>.toggle(s: String) = if (s in this) this - s else this + s
 
 @Composable
 private fun CountChip(text: String, bg: Color, fg: Color) {
@@ -342,30 +511,34 @@ private fun Section(title: String, explain: String, color: Color = MaterialTheme
 
 @Composable
 private fun GroupCard(
-    g: TagGroup, on: Boolean, onPhoto: (TagShot) -> Unit,
-    onDownload: (() -> Unit)? = null, onCustom: (() -> Unit)? = null, onTick: () -> Unit,
+    g: G, on: Boolean, onPhoto: (Int) -> Unit,
+    onDownload: ((Int) -> Unit)? = null, onCustom: ((Int) -> Unit)? = null, onTick: () -> Unit,
 ) {
-    val choices = g.why != null && onDownload != null
+    val first = g.shots.first()
+    val isCheck = g.section == "check"
+    val choices = isCheck && first.region != null && onDownload != null
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = if (choices) Alignment.Top else Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                g.shots.forEach { s -> Thumb(s, 56, flag = g.why != null) { onPhoto(s) } }
+                g.shots.filter { !it.dup }.take(3).forEach { s -> Thumb(s, 56, flag = isCheck) { onPhoto(s.id) } }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(g.name, style = MaterialTheme.typography.titleSmall)
-                Text(g.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (g.own) Text("Custom, not in the region list", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5DBB8A))
-                g.why?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFF0A44B)) }
+                Text(if (first.plain && first.match == null) "Photo without a name" else g.key, style = MaterialTheme.typography.titleSmall)
+                Text(noteFor(g), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (g.section == "own") Explain("Custom, not in the region list", GREEN)
+                if (g.shots.any { it.already }) Explain("Already collected. The photos are added to it.", GREEN)
+                if (g.shots.any { it.dup }) Explain("The same photo was picked twice, so it's added once.")
+                first.why?.let { Explain(it, ORANGE) }
                 if (choices) {
                     Spacer(Modifier.height(6.dp))
-                    OutlinedButton(onClick = onDownload!!, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 40.dp)) {
+                    OutlinedButton(onClick = { onDownload!!(first.id) }, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 40.dp)) {
                         Column {
-                            Text("1. Download Tokyo")
-                            Text("Settings → Regions → Tokyo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("1. Download ${first.region}")
+                            Text("Settings → Catalogue → ${first.region}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    TextButton(onClick = onCustom!!, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("2. Add as a custom spot") }
+                    TextButton(onClick = { onCustom!!(first.id) }, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("2. Add as a custom spot") }
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -381,22 +554,18 @@ private fun GroupCard(
 }
 
 // ---------- 3. One photo ----------
-private class Match(val name: String, val why: String)
-
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun OnePhotoSheet(s: TagShot, noDate: Boolean, onClose: () -> Unit) {
+private fun OnePhotoSheet(
+    p: PS, offline: Boolean, onClose: () -> Unit, onDone: (PS) -> Unit, onSkip: () -> Unit,
+    onDownload: () -> Unit, onCustom: () -> Unit,
+) {
     var search by remember { mutableStateOf(false) }
     var dateOpen by remember { mutableStateOf(false) }
-    var date by remember { mutableStateOf(if (noDate) null else s.date) }
-    val matches = remember {
-        mutableStateOf(listOf(
-            Match("Omiya Station", if (s.artName != null) "The tag reads ${s.artName}" else "Name matches"),
-            Match("Omiya-koen Station", "Also has 大宮 in its name"),
-        ))
-    }
-    var pick by remember { mutableStateOf(0) }
-    var type by remember { mutableStateOf("Ekitag") }
+    var date by remember { mutableStateOf(p.date) }
+    var cands by remember { mutableStateOf(p.cands) }
+    var pick by remember { mutableStateOf(p.pick) }
+    var type by remember { mutableStateOf(p.type) }
     BackHandler(onBack = { if (search) search = false else onClose() })
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = onClose)) {
         Surface(
@@ -407,31 +576,45 @@ private fun OnePhotoSheet(s: TagShot, noDate: Boolean, onClose: () -> Unit) {
                 Text("This photo", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(12.dp))
                 Row {
-                    Thumb(s, 112)
+                    Thumb(p, 112)
                     Spacer(Modifier.width(14.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text("Read from the photo", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.ja, style = MaterialTheme.typography.titleLarge)
-                            Spacer(Modifier.width(4.dp))
-                            TextButton(onClick = { search = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("OpenStreetMap")
-                            }
-                        }
-                        Text(date ?: "Date unavailable", style = MaterialTheme.typography.titleMedium,
+                        Text(if (p.plain) "No name found" else p.ja, style = MaterialTheme.typography.titleLarge,
+                            color = if (p.plain) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        Text(date?.let { nice(it) } ?: "Date unavailable", style = MaterialTheme.typography.titleMedium,
                             color = if (date == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                        Text("Ekitag screenshot", style = MaterialTheme.typography.labelMedium, color = Color(0xFF5DBB8A))
+                        Text(if (p.plain) "Photo" else "Ekitag screenshot", style = MaterialTheme.typography.labelMedium, color = GREEN)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                TextButton(onClick = { search = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Search OpenStreetMap")
+                }
+                Spacer(Modifier.height(8.dp))
                 Text("What is it?", style = MaterialTheme.typography.titleSmall)
-                Explain("Best match first.")
-                matches.value.forEachIndexed { i, m ->
-                    Row(Modifier.fillMaxWidth().clickable { pick = i }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(pick == i, { pick = i })
-                        Column {
-                            Text(m.name)
-                            Text(m.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (cands.isEmpty()) {
+                    Explain(if (p.plain) "Search for the place, or add it as a custom spot." else "No match in your regions.")
+                    if (p.region != null) {
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(onClick = onDownload, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                            Column {
+                                Text("1. Download ${p.region}")
+                                Text("Settings → Catalogue → ${p.region}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    TextButton(onClick = onCustom, contentPadding = PaddingValues(horizontal = 12.dp)) {
+                        Text(if (p.region != null) "2. Add as a custom spot" else "Add as a custom spot")
+                    }
+                } else {
+                    Explain("Best match first.")
+                    cands.forEachIndexed { i, m ->
+                        Row(Modifier.fillMaxWidth().clickable { pick = i }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(pick == i, { pick = i })
+                            Column {
+                                Text(m.name)
+                                Explain(if (m.inList) m.why else "${m.why}. Custom, not in the region list")
+                            }
                         }
                     }
                 }
@@ -450,19 +633,31 @@ private fun OnePhotoSheet(s: TagShot, noDate: Boolean, onClose: () -> Unit) {
                 }
                 Explain(when {
                     date == null -> "No date on the tag."
-                    date == s.date && !noDate -> "From the tag."
+                    date == p.tagDate -> "From the tag."
                     else -> "Set by you."
                 })
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = onClose) { Text("Skip") }
+                    OutlinedButton(onClick = onSkip) { Text("Skip") }
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = onClose) { Text("Done") }
+                    Button(onClick = {
+                        val chosen = pick?.let { cands.getOrNull(it) }
+                        onDone(p.copy(
+                            cands = cands, pick = pick, type = type, date = date,
+                            why = if (chosen != null) null else p.why,
+                            own = chosen?.let { !it.inList } ?: p.own,
+                            region = if (chosen != null) null else p.region,
+                        ))
+                    }) { Text("Done") }
                 }
             }
         }
-        if (search) OsmSearch(s.ja, onBack = { search = false }, onPick = { m ->
-            matches.value = matches.value + m; pick = matches.value.size - 1; search = false
+        if (search) OsmSearch(if (p.plain) "" else p.ja, offline, onBack = { search = false }, onPick = { o ->
+            val name = osmName(o)
+            val at = cands.indexOfFirst { it.name == name }
+            if (at >= 0) pick = at
+            else { cands = cands + Cand(name, "From OpenStreetMap, ${o.pref}", name in LIST_NAMES); pick = cands.size - 1 }
+            search = false
         })
     }
     if (dateOpen) {
@@ -475,16 +670,11 @@ private fun OnePhotoSheet(s: TagShot, noDate: Boolean, onClose: () -> Unit) {
     }
 }
 
-/** OpenStreetMap search, opened from the read name. Results are what an OSM name search for 大宮 returns (stations only). */
+/** OpenStreetMap station search, opened from the sheet with the read name filled in. */
 @Composable
-private fun OsmSearch(query: String, onBack: () -> Unit, onPick: (Match) -> Unit) {
+private fun OsmSearch(query: String, offline: Boolean, onBack: () -> Unit, onPick: (Osm) -> Unit) {
     var q by remember { mutableStateOf(query) }
-    val results = listOf(
-        Triple("大宮駅", "Omiya Station", "Saitama, JR East and Tobu"),
-        Triple("大宮公園駅", "Omiya-koen Station", "Saitama, Tobu Urban Park Line"),
-        Triple("北大宮駅", "Kita-Omiya Station", "Saitama, Tobu Urban Park Line"),
-        Triple("大宮駅", "Omiya Station", "Kyoto, Hankyu Kyoto Line"),
-    )
+    var tries by remember { mutableStateOf(0) }
     Surface(Modifier.fillMaxSize().clickable(enabled = false) {}, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -493,20 +683,33 @@ private fun OsmSearch(query: String, onBack: () -> Unit, onPick: (Match) -> Unit
                     leadingIcon = { Icon(Icons.Filled.Search, null) }, label = { Text("Search OpenStreetMap") })
             }
             Spacer(Modifier.height(8.dp))
-            Explain("Stations only. Tap one to use it.")
-            Spacer(Modifier.height(8.dp))
-            results.forEach { (ja, en, where) ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                        .clickable { onPick(Match(en, "From OpenStreetMap, ${where.substringBefore(",")}")) }
-                        .padding(vertical = 10.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("$en  $ja", style = MaterialTheme.typography.titleSmall)
-                        Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val results = osmSearch(q)
+            when {
+                offline -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.WifiOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(10.dp))
+                        Text("No connection. Search works when you're online.", Modifier.weight(1f))
+                    }
+                    TextButton(onClick = { tries++ }) { Text(if (tries == 0) "Try again" else "Try again ($tries)") }
+                }
+                q.isBlank() -> Explain("Type a station name.")
+                results.isEmpty() -> Explain("No stations found for “$q”.")
+                else -> {
+                    Explain("Stations only. Tap one to use it.")
+                    Spacer(Modifier.height(8.dp))
+                    results.forEach { o ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onPick(o) }.padding(vertical = 10.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("${o.en}  ${o.ja}", style = MaterialTheme.typography.titleSmall)
+                                Explain("${o.pref}, ${o.lines}")
+                            }
+                        }
                     }
                 }
             }
@@ -516,15 +719,19 @@ private fun OsmSearch(query: String, onBack: () -> Unit, onPick: (Match) -> Unit
     }
 }
 
-// ---------- Keio follow-ups ----------
-/** "1. Download Tokyo": Regions opens with Tokyo marked; the download runs, then the review comes back with Keio in Ready. */
+// ---------- Follow-ups ----------
+/** "1. Download Tokyo": Regions opens with the region marked; the download runs, then the review comes back. */
 @Composable
-private fun RegionsScreen(onBack: () -> Unit, onDone: () -> Unit) {
+private fun RegionsScreen(region: String, offline: Boolean, onBack: () -> Unit, onDone: () -> Unit) {
     BackHandler(onBack = onBack)
     var p by remember { mutableFloatStateOf(-1f) }
+    var failed by remember { mutableStateOf(false) }
     LaunchedEffect(p >= 0f) {
         if (p < 0f) return@LaunchedEffect
-        while (p < 1f) { delay(120); p = (p + 0.06f).coerceAtMost(1f) }
+        while (p < 1f) {
+            delay(120); p = (p + 0.06f).coerceAtMost(1f)
+            if (offline && p > 0.2f) { failed = true; p = -1f; return@LaunchedEffect }
+        }
         delay(700); onDone()
     }
     Surface(Modifier.fillMaxSize().clickable(enabled = false) {}, color = MaterialTheme.colorScheme.surface) {
@@ -533,14 +740,14 @@ private fun RegionsScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Text("Regions", style = MaterialTheme.typography.headlineSmall)
             }
-            Explain("Tokyo is marked because one of your photos needs it.")
+            Explain("$region is marked because one of your photos needs it.")
             Spacer(Modifier.height(12.dp))
-            listOf("Niigata" to true, "Saitama" to true).forEach { (n, _) ->
+            listOf("Niigata", "Saitama").forEach { n ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(n, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp), tint = Color(0xFF5DBB8A))
+                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp), tint = GREEN)
                     Spacer(Modifier.width(6.dp))
-                    Text("Downloaded", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5DBB8A))
+                    Text("Downloaded", style = MaterialTheme.typography.bodySmall, color = GREEN)
                 }
             }
             Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
@@ -548,16 +755,17 @@ private fun RegionsScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 Column(Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Tokyo", style = MaterialTheme.typography.titleMedium)
-                            Text("Has $KEIO", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(region, style = MaterialTheme.typography.titleMedium)
+                            Explain("Has $KEIO")
                         }
                         when {
-                            p < 0f -> Button(onClick = { p = 0f }) { Text("Download") }
+                            p < 0f -> Button(onClick = { failed = false; p = 0f }) { Text(if (failed) "Try again" else "Download") }
                             p < 1f -> Text("Downloading", style = MaterialTheme.typography.bodySmall)
-                            else -> Text("Downloaded", style = MaterialTheme.typography.bodySmall, color = Color(0xFF5DBB8A))
+                            else -> Text("Downloaded", style = MaterialTheme.typography.bodySmall, color = GREEN)
                         }
                     }
                     if (p >= 0f) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+                    if (failed) { Spacer(Modifier.height(8.dp)); Explain("Download stopped. No connection.", ORANGE) }
                 }
             }
             listOf("Kanagawa", "Chiba").forEach { n ->
@@ -572,13 +780,17 @@ private fun RegionsScreen(onBack: () -> Unit, onDone: () -> Unit) {
     }
 }
 
-/** "2. Add as a custom spot": name, type, place (from OpenStreetMap), date; Save puts it in Ready, uncategorised. */
-@OptIn(ExperimentalLayoutApi::class)
+/** "Add as a custom spot": name, type, place, date; Save puts it in Ready, uncategorised. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomSpotSheet(onClose: () -> Unit, onSave: () -> Unit) {
+private fun CustomSpotSheet(p: PS, onClose: () -> Unit, onSave: (String, String, String?) -> Unit) {
     BackHandler(onBack = onClose)
-    var name by remember { mutableStateOf(KEIO) }
-    var type by remember { mutableStateOf("Ekitag") }
+    val guess = p.match ?: OSM.firstOrNull { it.ja == p.ja }?.en ?: ""
+    var name by remember { mutableStateOf(guess) }
+    var type by remember { mutableStateOf(p.type) }
+    var date by remember { mutableStateOf(p.date) }
+    var dateOpen by remember { mutableStateOf(false) }
+    val place = OSM.firstOrNull { it.ja == p.ja }
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = onClose)) {
         Surface(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clickable(enabled = false) {},
@@ -588,11 +800,18 @@ private fun CustomSpotSheet(onClose: () -> Unit, onSave: () -> Unit) {
                 Text("Add as a custom spot", style = MaterialTheme.typography.titleLarge)
                 Explain("It stays yours. If a later update adds it, it moves into the list.")
                 Spacer(Modifier.height(14.dp))
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(name, { name = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    isError = name.isBlank(), supportingText = { if (name.isBlank()) Text("Needs a name") })
+                Spacer(Modifier.height(8.dp))
                 Text("Type", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Ekitag", "Station stamp", "Goshuin", "Other").forEach { FilterChip(type == it, { type = it }, { Text(it) }) }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text("What is this place?", style = MaterialTheme.typography.titleSmall)
+                var kind by remember { mutableStateOf("Station") }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Station", "City or town", "Shrine or temple", "Roadside station", "Dam", "Spot").forEach { FilterChip(kind == it, { kind = it }, { Text(it) }) }
                 }
                 Spacer(Modifier.height(14.dp))
                 Text("Place", style = MaterialTheme.typography.titleSmall)
@@ -600,24 +819,60 @@ private fun CustomSpotSheet(onClose: () -> Unit, onSave: () -> Unit) {
                     Icon(Icons.Filled.Place, null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Keio-yomiuri-land Station, Inagi, Tokyo")
-                        Text("From OpenStreetMap", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (place != null) {
+                            Text("${place.en}, ${place.pref}")
+                            Explain("From OpenStreetMap")
+                        } else {
+                            Text("No place yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Explain("Pick it on the map")
+                        }
                     }
-                    TextButton(onClick = {}) { Text("Change") }
+                    TextButton(onClick = {}) { Text(if (place != null) "Change" else "Pick") }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text("Collected", style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("12 Jul 2026", Modifier.weight(1f))
-                    TextButton(onClick = {}) { Text("Change") }
+                    Text(date?.let { nice(it) } ?: "Date unavailable", Modifier.weight(1f),
+                        color = if (date == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                    TextButton(onClick = { dateOpen = true }) { Text(if (date == null) "Add date" else "Change") }
                 }
                 Spacer(Modifier.height(16.dp))
                 Row {
                     OutlinedButton(onClick = onClose) { Text("Cancel") }
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = onSave) { Text("Save") }
+                    Button(onClick = { onSave(name.trim(), type, date) }, enabled = name.isNotBlank()) { Text("Save") }
                 }
             }
         }
+    }
+    if (dateOpen) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = date?.let { millis(it) } ?: System.currentTimeMillis())
+        DatePickerDialog(
+            onDismissRequest = { dateOpen = false },
+            confirmButton = { TextButton(onClick = { state.selectedDateMillis?.let { date = fromMillis(it) }; dateOpen = false }) { Text("OK") } },
+            dismissButton = { TextButton(onClick = { dateOpen = false }) { Text("Cancel") } },
+        ) { DatePicker(state, title = { Text("Collected", Modifier.padding(start = 24.dp, top = 16.dp)) }) }
+    }
+}
+
+// ---------- 4. Finished ----------
+@Composable
+private fun FinishedScreen(photos: List<PS>, unticked: Set<String>, onDone: () -> Unit) {
+    val gs = groups(photos).filter { (it.section == "ready" || it.section == "own") && it.key !in unticked }
+    val inList = gs.count { it.section == "ready" }
+    val custom = gs.count { it.section == "own" }
+    val pics = gs.sumOf { g -> g.shots.count { !it.dup } }
+    BackHandler(onBack = onDone)
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(Icons.Filled.CheckCircle, null, Modifier.size(56.dp), tint = GREEN)
+        Spacer(Modifier.height(16.dp))
+        Text(if (gs.size == 1) "Added 1 item" else "Added ${gs.size} items", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(12.dp))
+        if (inList > 0) Text(if (inList == 1) "1 in your regions" else "$inList in your regions")
+        if (custom > 0) Text(if (custom == 1) "1 custom spot" else "$custom custom spots")
+        Text(if (pics == 1) "1 photo" else "$pics photos", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Done") }
+        TextButton(onClick = onDone) { Text("Open My book") }
     }
 }
