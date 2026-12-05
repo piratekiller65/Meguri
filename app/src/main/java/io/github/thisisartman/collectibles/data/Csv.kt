@@ -2,7 +2,8 @@ package io.github.thisisartman.collectibles.data
 
 /** Minimal RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF, UTF-8 BOM stripped. */
 object Csv {
-    fun parse(text: String): List<List<String>> {
+    /** [keepBlank]: blank rows stay, so a row's index is its row in the spreadsheet (a list's mistakes are told by row, #326). */
+    fun parse(text: String, keepBlank: Boolean = false): List<List<String>> {
         val s = text.removePrefix("﻿")
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
@@ -25,7 +26,7 @@ object Csv {
             i++
         }
         if (field.isNotEmpty() || row.isNotEmpty()) { row.add(field.toString()); rows.add(row) }
-        return rows.filter { r -> r.any { it.isNotBlank() } }
+        return if (keepBlank) rows else rows.filter { r -> r.any { it.isNotBlank() } }
     }
 
     /** Rows as maps keyed by the header row (trimmed, lower-case). */

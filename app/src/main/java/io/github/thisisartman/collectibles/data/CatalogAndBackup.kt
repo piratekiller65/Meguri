@@ -24,6 +24,12 @@ data class ImportResult(val added: Int, val updated: Int, val lines: Int, val sk
 /** Whether a catalogue row changes what is stored; a reload of the same file changes nothing. */
 fun catalogRowChanges(existing: Item?, incoming: Item): Boolean =
     existing == null || incoming.copy(updatedAt = existing.updatedAt) != existing
+/** What importing a place list did (#326): the lists in the file, entries added, updated and left alone, rows left out. */
+data class ListImport(
+    val lists: List<String>, val added: Int, val updated: Int, val unchanged: Int,
+    val skipped: List<PlaceList.Skipped>, val missingColumns: List<String>,
+)
+
 data class BackupResult(val finds: Int, val items: Int, val photos: Int, val photoFiles: Int = 0)
 
 @Singleton
@@ -154,6 +160,73 @@ class CatalogAndBackup @Inject constructor(
     private fun bundledText() = context.assets.open(BUNDLED_CATALOGUE).use { it.readBytes().toString(Charsets.UTF_8) }
 
     private fun sha(text: String) = java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /**
+     * One of your own place lists, from the template (#326): each `list` in the file is a category of your own, found
+     * by its name or made. Entries are recognised by list, name, prefecture and town, so importing the file again
+     * updates them; one you edited is left as you made it, as the catalogue does. Nothing is deleted.
+     */
+    suspend fun importList(uri: Uri): ListImport = withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        importListText(PlaceList.decode(bytes))
+    }
+
+    suspend fun importListText(text: String): ListImport {
+        val read = PlaceList.read(text)
+        if (read.missingColumns.isNotEmpty()) return ListImport(emptyList(), 0, 0, 0, emptyList(), read.missingColumns)
+        val now = System.currentTimeMillis()
+        val names = read.rows.map { it.list }.distinct()
+        val merged = lock.withLock {
+            db.withTransaction {
+                val types = dao.allCollectionTypes().toMutableList()
+                val typeOf = names.associateWith { name ->
+                    types.firstOrNull { it.name.trim().equals(name, ignoreCase = true) || it.nameJa?.trim()?.equals(name, ignoreCase = true) == true }
+                        ?: run {
+                            // A colour no category has yet, as a new category on New collectible gets
+                            val colours = io.github.thisisartman.collectibles.ui.CUSTOM_COLORS
+                            val colour = colours.firstOrNull { c -> types.none { it.color == c } } ?: colours[types.size % colours.size]
+                            CollectionType(id = UUID.randomUUID().toString(), name = name, color = colour, icon = "collect", createdAt = now)
+                                .also { dao.upsertCollectionType(it); types += it }
+                        }
+                }
+                val existing = read.rows.map { it.key }.chunked(500).flatMap { dao.itemsByCatalogKeys(it) }.associateBy { it.catalogKey!! }
+                PlaceList.merge(read.rows, existing, { typeOf.getValue(it).id }, now) { UUID.randomUUID().toString() }
+                    .also { if (it.toWrite.isNotEmpty()) dao.upsertItems(it.toWrite) }
+            }
+        }
+        log.i("Lists", "Imported ${names.size} lists: ${merged.added} added, ${merged.updated} updated, ${merged.unchanged} unchanged, ${read.skipped.size} rows left out")
+        return ListImport(names, merged.added, merged.updated, merged.unchanged, read.skipped, emptyList())
+    }
+
+    /**
+     * Removes a place list (#326): its entries you haven't collected, edited, marked or given a cover go. Those left
+     * are your own from then on, in the same category, which goes once nothing is in it. Returns gone and kept.
+     */
+    suspend fun removeList(typeId: String): Pair<Int, Int> = lock.withLock {
+        db.withTransaction {
+            val gone = dao.deleteUntouchedListEntries(typeId)
+            val kept = dao.keepListEntries(typeId, System.currentTimeMillis())
+            if (dao.itemsOfCustomType(typeId).isEmpty()) dao.deleteCollectionType(typeId)
+            gone to kept
+        }.also { log.i("Lists", "Removed list $typeId: ${it.first} gone, ${it.second} kept") }
+    }
+
+    /** One of your categories as a list file to share (#326). Returns how many entries it holds. */
+    suspend fun exportCategory(typeId: String, uri: Uri): Int = withContext(Dispatchers.IO) {
+        val type = dao.allCollectionTypes().first { it.id == typeId }
+        val items = dao.itemsOfCustomType(typeId)
+        writeCsv(uri, PlaceList.export(type.name, items))
+        log.i("Lists", "Exported category $typeId: ${items.size} entries")
+        items.size
+    }
+
+    /** The list template, from Help (#326). */
+    suspend fun saveListTemplate(uri: Uri) = withContext(Dispatchers.IO) { writeCsv(uri, PlaceList.template()) }
+
+    // With a BOM, so Excel opens Japanese text as UTF-8; the list reader skips it
+    private fun writeCsv(uri: Uri, text: String) {
+        context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(("﻿" + text).toByteArray(Charsets.UTF_8)) }
+    }
 
     suspend fun importCatalogText(text: String): ImportResult {
         val maps = Csv.parseWithHeader(text)
