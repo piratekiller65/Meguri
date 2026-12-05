@@ -2,7 +2,6 @@
 <!-- アップデートの確認 (#131) とアプリ内アップデート (#222) -->
 <resources>
     <string name="update_check">アップデートを確認</string>
-    <string name="update_check_sub">1日1回、GitHubから</string>
     <string name="update_available">アップデートあり：%1$s</string>
     <string name="update_button">更新</string>
     <string name="update_downloading">ダウンロード中… %1$d%%</string>
@@ -24,4 +23,27 @@
     <string name="install_help_4">4. 何も起きないときは、Meguri をもう一度開いて「更新」をタップします。</string>
     <string name="install_help_safe">Meguri は、今のアプリと署名が一致し、リリースページのファイルと同じであることを確認したファイルだけをインストーラーに渡します。</string>
     <string name="privacy_updates">アップデートの確認（オフにしない限りオン）：1日1回、最新のバージョン番号。「更新」をタップしたときは、そのバージョンのアプリファイル</string>
+    <!-- Check for updates in Help and About (owner, 2026-12-05) -->
+    <string name="update_version">バージョン %1$s</string>
+    <string name="update_checking_now">アップデートを確認中…</string>
+    <string name="update_latest">新しいアップデートはありません</string>
+    <string name="update_offline">インターネットに接続されていません</string>
+    <string name="update_failed">アップデートを確認できませんでした</string>
+    <string name="update_last_checked">最終確認</string>
+    <string name="update_auto">アップデートを自動で確認</string>
+    <string name="update_auto_sub">1日1回</string>
+    <string name="update_channel">アップデートチャンネル</string>
+    <string name="update_channel_stable">安定版</string>
+    <string name="update_channel_pre">プレリリース</string>
+    <string name="update_channel_stable_sub">すべての人向けに公開されたバージョン</string>
+    <string name="update_channel_pre_sub">正式公開前のバージョンを先に受け取る</string>
+    <string name="update_new_title">新しいバージョンがあります</string>
+    <string name="update_new_info">バージョン %1$s · %2$s</string>
+    <string name="update_whats_new">新機能</string>
+    <string name="update_view_github">GitHubで見る</string>
+    <string name="update_not_now">後で</string>
+    <string name="update_skip">このバージョンをスキップ</string>
+    <string name="update_skip_title">%1$sをスキップしますか？</string>
+    <string name="update_skip_text">このバージョンについては今後お知らせしませんが、新しいバージョンが出たときはお知らせします。</string>
+    <string name="update_skip_confirm">スキップ</string>
 </resources>
