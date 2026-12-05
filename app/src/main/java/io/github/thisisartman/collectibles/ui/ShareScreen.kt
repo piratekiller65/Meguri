@@ -193,11 +193,21 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
             }
         }
         val count = picked.size + pickedText.size
+        // Adding many photos takes a while (26 took about a minute, S24 run, finding 10): how far it has got, as a bar
+        val totalPhotos = picked.sumOf { it.second.photos.size } + pickedText.sumOf { it.second.size }
+        val added by vm.shareAdded.collectAsState()
+        if (adding && totalPhotos > 0) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.share_adding, added.coerceAtMost(totalPhotos), totalPhotos), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.LinearProgressIndicator(progress = { added.coerceAtMost(totalPhotos).toFloat() / totalPhotos }, modifier = Modifier.fillMaxWidth())
+            }
+        }
         Button(
             enabled = count > 0 && !adding,
             onClick = {
                 adding = true
                 scope.launch {
+                    vm.startShareAdd()
                     val (n1, items1) = vm.addSuggested(pickedText)
                     val (n, items) = vm.addShared(picked)
                     // Leave first; the message is shown by the app, so it outlives this page

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="share_reading">写真を読み取り中… %1$d / %2$d枚</string>
+    <string name="share_adding">写真を追加中… %1$d / %2$d枚</string>
     <string name="share_from_text">写真から読み取り</string>
     <string name="share_unsorted">未分類</string>
     <string name="share_new">新規</string>

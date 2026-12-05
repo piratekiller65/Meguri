@@ -128,27 +128,37 @@ class CollectionRepository @Inject constructor(
      * "Not in the list?": a new item and its find together. Returns the item id.
      * [customTypeId] puts it in one of your own collections (type CUSTOM); [place] is a place looked up on
      * OpenStreetMap (else your position is used); [costYen] is what you paid, where the kind has a cost.
+     * [fromPhoto]: a gallery photo chosen for it (S24 run, finding 6): the find takes the photo's date and place, as
+     * [logFindFromPhoto], and the item the place looked up, else the photo's; the phone's position is never used.
      */
     suspend fun addItemWithFind(
         type: ItemType, nameJa: String, nameRomaji: String?,
-        customTypeId: String? = null, place: PlaceHit? = null, costYen: Int? = null,
+        customTypeId: String? = null, place: PlaceHit? = null, costYen: Int? = null, fromPhoto: android.net.Uri? = null,
     ): Pair<String, String> {
         val itemId = newId()
         val findId = newId()
-        val fix = location.lastKnown()?.takeIf { it.freshAt(now()) }
+        val shot = fromPhoto?.let { kotlinx.coroutines.withContext(Dispatchers.IO) { SharedPhotoReader.read(context, it) } }
+        val fix = if (shot != null) null else location.lastKnown()?.takeIf { it.freshAt(now()) }
         db.withTransaction {
             dao.insertItem(
                 Item(
                     id = itemId, type = type, nameJa = nameJa.trim(), nameRomaji = nameRomaji?.trim()?.ifEmpty { null },
-                    lat = place?.lat ?: fix?.lat, lng = place?.lng ?: fix?.lng,
+                    lat = place?.lat ?: shot?.lat ?: fix?.lat, lng = place?.lng ?: shot?.lng ?: fix?.lng,
                     placeName = place?.name, address = place?.address,
                     sourceUrl = place?.osmUrl,
                     origin = Origin.USER, createdAt = now(), updatedAt = now(), customTypeId = customTypeId,
                 ),
             )
-            dao.insertFind(Acquisition(id = findId, itemId = itemId, acquiredAt = now(), via = Via.MANUAL, createdAt = now(), costYen = costYen))
+            dao.insertFind(
+                if (shot == null) Acquisition(id = findId, itemId = itemId, acquiredAt = now(), via = Via.MANUAL, createdAt = now(), costYen = costYen)
+                else Acquisition(
+                    id = findId, itemId = itemId, acquiredAt = shot.takenAt, lat = shot.lat, lng = shot.lng,
+                    via = if (shot.takenAt == null) Via.BULK else Via.MANUAL, createdAt = now(), costYen = costYen,
+                ),
+            )
         }
-        log.i("Log", "New item $itemId ($type) with find $findId")
+        log.i("Log", "New item $itemId ($type) with find $findId" + if (shot != null) " from a gallery photo (date: ${shot.takenAt != null}, place: ${shot.hasPlace})" else "")
+        if (shot != null) return itemId to findId
         scope.launch { nudge.collected(itemId, findId) }
         scope.launch {
             val f = location.currentOrRecent() ?: return@launch
@@ -444,7 +454,10 @@ class CollectionRepository @Inject constructor(
     suspend fun addShared(
         itemId: String, photos: List<SharedPhoto>, centre: Pair<Double, Double>?, kind: String = PhotoKind.OTHER,
         originals: Map<String, android.net.Uri> = emptyMap(),
-    ): Int {
+        // Many photos at once (S24 run, finding 10): the place mates worked out once for the whole batch, and each photo
+        // done reported, added or already there; all of it off the main thread
+        mates: Map<String, List<String>>? = null, onPhoto: () -> Unit = {},
+    ): Int = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val findId = dao.latestFindId(itemId) ?: newId().also { f ->
             dao.insertFind(
                 Acquisition(
@@ -454,22 +467,24 @@ class CollectionRepository @Inject constructor(
             )
         }
         // A picture already at the place, on this thing or another one there, is not added again (#296)
-        val here = photosAtPlace(itemId, placeMates())
+        val here = photosAtPlace(itemId, mates ?: placeMates())
         var copied = 0
         var already = 0
         for (p in photos) {
             val uri = android.net.Uri.parse(p.uri)
-            val info = kotlinx.coroutines.withContext(Dispatchers.IO) { pickedInfo(uri) }
-            if (SamePhoto.isIn(info.displayName, info.sizeBytes, here)) { already++; continue }
+            val info = pickedInfo(uri)
+            if (SamePhoto.isIn(info.displayName, info.sizeBytes, here)) { already++; onPhoto(); continue }
             if (attachFromGallery(context, findId, uri, kind, original = originals[p.uri])) copied++
+            onPhoto()
         }
         log.i("Share", "Added $copied of ${photos.size} shared photos to item $itemId ($already already at the place)")
-        return copied
+        copied
     }
 
     /** Each thing's place mates by id, as Nearby groups them ([io.github.thisisartman.collectibles.ui.Places.mates]). */
-    suspend fun placeMates(): Map<String, List<String>> =
+    suspend fun placeMates(): Map<String, List<String>> = kotlinx.coroutines.withContext(Dispatchers.Default) {
         io.github.thisisartman.collectibles.ui.Places.mates(dao.observeItemRows().first())
+    }
 
     /** Every photo on the things at [itemId]'s place ([mates]), its own included. */
     suspend fun photosAtPlace(itemId: String, mates: Map<String, List<String>>): List<Photo> =

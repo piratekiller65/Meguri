@@ -183,4 +183,13 @@ class PlacesTest {
         val none = Places.group(listOf(urasa[0], row("urasa-tag", ItemType.EKITAG, uLat, uLng, noneHere = true))).single()
         assertEquals("urasa-stamp", Places.toOpen(none))
     }
+
+    // S24 run, finding 8: two of your own spots added at the same spot are one place that lists both, each reachable
+    @Test fun twoOfYourOwnSpotsAtOneSpotAreOnePlaceWithBoth() {
+        val a = row("spot-a", ItemType.PLACE, uLat, uLng, nameJa = "Cafe A")
+        val b = row("spot-b", ItemType.PLACE, uLat, uLng, nameJa = "Cafe B")
+        val place = Places.group(listOf(a, b)).single()
+        assertEquals(setOf("spot-a", "spot-b"), place.things.map { it.item.id }.toSet())
+        assertEquals(setOf("spot-a", "spot-b"), Places.placeOf(listOf(a, b), listOf("spot-b"))?.things?.map { it.item.id }?.toSet())
+    }
 }
