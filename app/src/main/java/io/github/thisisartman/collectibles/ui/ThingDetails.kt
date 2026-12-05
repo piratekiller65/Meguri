@@ -223,9 +223,30 @@ private const val POSITION_WAIT_MS = 2 * 60 * 1000L
 @Composable
 internal fun CollectionRow(
     f: FindWithPhotos, ja: Boolean, name: String, onRemoveFind: () -> Unit,
-    hasCost: Boolean = false, onQuantity: (Int) -> Unit = {}, onCost: (Int?) -> Unit = {},
+    hasCost: Boolean = false, onQuantity: (Int) -> Unit = {}, onCost: (Int?) -> Unit = {}, onSetDate: (Long) -> Unit = {},
 ) {
     val a = f.find
+    // A find from a gallery photo that didn't say when it was taken has no date (S24 run, finding 2): "Add date" sets a day
+    val noDate = a.acquiredAt == null && !a.beforeApp
+    var pickingDate by remember { mutableStateOf(false) }
+    if (pickingDate) {
+        val state = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = Dates.pickerDay(System.currentTimeMillis()),
+            selectableDates = object : androidx.compose.material3.SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = Dates.notFuture(utcTimeMillis, System.currentTimeMillis())
+            },
+        )
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onSetDate(Dates.noonFromPicker(it)) }
+                    pickingDate = false
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { androidx.compose.material3.DatePicker(state) }
+    }
     // Tap the line to change how many (duplicates) and, for goshuin and your own collections that note it, what you paid
     var editing by remember { mutableStateOf(false) }
     if (editing) {
@@ -266,15 +287,16 @@ internal fun CollectionRow(
             dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    // Every find has a date (#194); one marked without a place (Already went, ticked off, a notebook page) is a day,
-    // with no time
-    val whenText = (a.acquiredAt ?: a.createdAt).let { if (a.via == io.github.thisisartman.collectibles.data.Via.BULK) dateText(it) else dateTimeText(it) }
+    // Every find has a date (#194), except one from a gallery photo with none; one marked without a place (Already
+    // went, ticked off, a notebook page) is a day, with no time
+    val whenText = if (noDate) stringResource(R.string.find_date_unavailable)
+        else (a.acquiredAt ?: a.createdAt).let { if (a.via == io.github.thisisartman.collectibles.data.Via.BULK) dateText(it) else dateTimeText(it) }
     var confirmRemove by remember { mutableStateOf(false) }
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(stringResource(R.string.item_remove_find_title)) },
-            text = { Text(stringResource(R.string.item_remove_find_text, whenText)) },
+            text = { Text(if (noDate) stringResource(R.string.item_remove_find_text_no_date) else stringResource(R.string.item_remove_find_text, whenText)) },
             confirmButton = {
                 TextButton(onClick = { confirmRemove = false; onRemoveFind() }) {
                     Text(stringResource(R.string.item_remove_find), color = MaterialTheme.colorScheme.error)
@@ -307,6 +329,9 @@ internal fun CollectionRow(
             Text((listOf(whenText) + extra).joinToString(sep()), style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"))
             whereText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             a.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+        if (noDate) {
+            TextButton(onClick = { pickingDate = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.find_add_date)) }
         }
         if (a.lat != null && a.lng != null) {
             val context = LocalContext.current

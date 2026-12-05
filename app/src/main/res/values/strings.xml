@@ -66,6 +66,9 @@
     <string name="item_finding_position">Finding location…</string>
     <string name="item_position_saved">Location saved</string>
     <string name="item_find_map">Map</string>
+    <string name="find_date_unavailable">Date unavailable</string>
+    <string name="find_add_date">Add date</string>
+    <string name="item_remove_find_text_no_date">This removes this find (date unavailable). If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
     <string name="nearby_next">Next: %1$s | %2$s</string>
     <string name="item_directions">Directions | %1$s</string>
     <string name="item_directions_plain">Directions</string>

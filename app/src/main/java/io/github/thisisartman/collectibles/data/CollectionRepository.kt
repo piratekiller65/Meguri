@@ -60,6 +60,25 @@ class CollectionRepository @Inject constructor(
     }
 
     /**
+     * A find made by picking a gallery photo for something not yet collected (S24 run, finding 2): dated when the photo
+     * was taken (its EXIF, else the gallery's date taken) and placed where it was taken (its EXIF GPS). The time now and
+     * the phone's position are never used. With no date at all the date stays empty, for "Add date"; such a find is a
+     * day without a time (BULK), so the day added later shows as a day.
+     */
+    suspend fun logFindFromPhoto(itemId: String, picked: android.net.Uri): String {
+        val p = kotlinx.coroutines.withContext(Dispatchers.IO) { SharedPhotoReader.read(context, picked) }
+        val id = newId()
+        dao.insertFind(
+            Acquisition(
+                id = id, itemId = itemId, acquiredAt = p.takenAt, lat = p.lat, lng = p.lng,
+                via = if (p.takenAt == null) Via.BULK else Via.MANUAL, createdAt = now(),
+            ),
+        )
+        log.i("Log", "Find $id for item $itemId from a gallery photo (date: ${p.takenAt != null}, place: ${p.hasPlace})")
+        return id
+    }
+
+    /**
      * Logs a find from an alert (Done on the notification). Uses [fix], the position that set off the alert, when it
      * is under 10 minutes old; otherwise looks for a position the usual way.
      */
@@ -199,6 +218,12 @@ class CollectionRepository @Inject constructor(
     suspend fun setQuantity(findId: String, quantity: Int) {
         dao.setFindQuantity(findId, quantity.coerceIn(1, 99))
         log.d("Log", "Find $findId: quantity ${quantity.coerceIn(1, 99)}")
+    }
+
+    /** "Add date" on a find with none (a gallery photo that didn't say when it was taken): [atMs] is a day at noon. */
+    suspend fun setFindDate(findId: String, atMs: Long) {
+        dao.setFindDate(findId, atMs)
+        log.d("Log", "Find $findId: date added")
     }
 
     suspend fun setCost(findId: String, yen: Int?) {

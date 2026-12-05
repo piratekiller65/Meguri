@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -229,8 +230,17 @@ class MoreViewModel @Inject constructor(
     data class PhotoSummary(val groups: List<PhotoGroup>, val kept: Int, val bytes: Long, val linked: Int, val missing: Int)
     val photos = kotlinx.coroutines.flow.MutableStateFlow<PhotoSummary?>(null)
 
-    fun loadPhotos(context: android.content.Context) = viewModelScope.launch {
-        photos.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    /**
+     * Keeps [photos] current while the caller runs (the Your Photos row or page on screen): read again after every
+     * photo added, edited or removed (S24 run, finding 9: it was read once and went stale).
+     */
+    suspend fun watchPhotos(context: android.content.Context) {
+        val app = context.applicationContext
+        db.dao().observePhotoTotal().collectLatest { photos.value = photoSummary(app) }
+    }
+
+    private suspend fun photoSummary(context: android.content.Context): PhotoSummary =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val items = db.dao().allItems().associateBy { it.id }
             val itemOfFind = db.dao().allFinds().associate { it.id to it.itemId }
             val names = db.dao().allCollectionTypes().associate { it.id to it.name }
@@ -250,7 +260,6 @@ class MoreViewModel @Inject constructor(
                 }
             PhotoSummary(groups, kept.size, kept.sumOf { size(it) }, all.size - kept.size, all.count { it.missing })
         }
-    }
 
     suspend fun cardCodes(): List<String> = db.dao().allItems()
         .filter { it.type == ItemType.MANHOLE_CARD }.mapNotNull { it.code }
@@ -904,7 +913,7 @@ fun MoreScreen(
                     if (customNames.isEmpty()) stringResource(R.string.settings_collections_sub) else customNames.joinToString(", "),
                 ) { section = S_COLLECTIONS }
                 val photoSummary by vm.photos.collectAsState()
-                LaunchedEffect(Unit) { vm.loadPhotos(context) }
+                LaunchedEffect(Unit) { vm.watchPhotos(context) }
                 MoreRow(
                     stringResource(R.string.photos_kept),
                     photoSummary?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.photos_kept_sub, it.kept, it.kept, android.text.format.Formatter.formatShortFileSize(context, it.bytes)) },
@@ -980,7 +989,7 @@ fun MoreScreen(
             }
             S_PHOTOS -> {
                 val summary by vm.photos.collectAsState()
-                LaunchedEffect(Unit) { vm.loadPhotos(context) }
+                LaunchedEffect(Unit) { vm.watchPhotos(context) }
                 val sum = summary
                 if (sum == null) Note("…")
                 else {
