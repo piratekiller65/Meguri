@@ -111,6 +111,12 @@ class MainViewModel @Inject constructor(
     fun itemRow(id: String) = repo.itemRow(id)
     fun finds(itemId: String) = repo.finds(itemId)
 
+    /**
+     * The phone's location switch went off: the last position is dropped, so Nearby says "Location is switched off"
+     * and lists A to Z instead of keeping distances from where you were (trial 0.8.2, Poco F4.16).
+     */
+    fun locationSwitchedOff() { _here.value = Here(null, false) }
+
     fun refreshPosition() {
         if (!location.hasPermission()) return
         location.lastKnown()?.let { _here.value = Here(it, false) }

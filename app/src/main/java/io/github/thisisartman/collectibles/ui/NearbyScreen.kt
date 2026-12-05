@@ -163,7 +163,7 @@ fun NearbyScreen(
         if (allowedNow && locationOn) {
             vm.refreshPosition()
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.followPosition() }
-        }
+        } else if (!locationOn) vm.locationSwitchedOff()
     }
     // Read from the collected position, so a tile's distance redraws when it moves
     fun distTo(r: ItemRow): Double? {
@@ -428,7 +428,9 @@ fun NearbyScreen(
             againDone = nearbyAgain
             val stowed = if (wide != null) wideStop == SheetStop.STOWED else phoneStowed
             val full = if (wide != null) wideStop == SheetStop.FULL else sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
-            when (NearbyAgain.step(stowed, wide != null && placeId != null, searchFocused || (searching && listOpen) || searchOpen, full)) {
+            // Any search ends, also its "N found" sheet with the list closed (trial 0.8.2 F5.10, on all three phones: the
+            // tap only raised the sheet and the search stayed)
+            when (NearbyAgain.step(stowed, wide != null && placeId != null, searchFocused || searching || searchOpen, full)) {
                 NearbyAgain.Step.RAISE -> if (wide != null) wideStop = SheetStop.HALF else phoneStowed = false
                 NearbyAgain.Step.LEAVE_PLACE -> leavePlace()
                 NearbyAgain.Step.CLOSE_SEARCH -> clearSearch()
