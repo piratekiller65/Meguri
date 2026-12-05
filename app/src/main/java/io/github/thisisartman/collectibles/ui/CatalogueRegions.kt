@@ -1,0 +1,120 @@
+package io.github.thisisartman.collectibles.ui
+
+import io.github.thisisartman.collectibles.data.Pack
+import io.github.thisisartman.collectibles.data.PackIndex
+
+/** One region download (#321): a prefecture's cards and stamps, and its offline map when [withMap]. */
+data class RegionJob(val prefecture: String, val withMap: Boolean)
+
+/** The download queue: the region downloading now, and the ones waiting their turn, in order. */
+data class RegionQueue(val running: RegionJob? = null, val waiting: List<RegionJob> = emptyList()) {
+    val isEmpty get() = running == null && waiting.isEmpty()
+}
+
+/** What a region's row says (#321). */
+enum class RegionState {
+    /** Cards and stamps, and the map when the region has one. */
+    DOWNLOADED,
+    DOWNLOADED_NO_MAP,
+    UPDATE_AVAILABLE,
+    /** A download that stopped part way (#134): some main packs are missing. */
+    PARTIAL,
+    NOT_DOWNLOADED,
+    /** Cards and stamps on this phone without a download: from before region downloads, or loaded from a file. */
+    ON_PHONE,
+    WAITING,
+    DOWNLOADING,
+}
+
+/**
+ * Settings › Catalogue as one list of regions (#321, owner 2026-12-01: regions, catalogues and card pictures "are all
+ * essentially the same thing"). The pure parts, kept apart from Compose and Android so tests can use them.
+ */
+internal object CatalogueRegions {
+    /**
+     * The packs [job] downloads: the region's main packs and anything of it already here at an older version, and its
+     * map when asked for (or already here and changed). A pack here at the same version is not fetched again (#134).
+     */
+    fun packsFor(job: RegionJob, index: PackIndex, installed: Map<String, String>): List<Pack> =
+        index.of(job.prefecture).filter { p ->
+            val wanted = if (p.isMap) job.withMap || p.id in installed else p.core || p.id in installed
+            wanted && installed[p.id] != p.sha256
+        }
+
+    /** The row's state from what is on the phone, before the queue is taken into account (the sort uses this). */
+    fun baseState(packs: List<Pack>, installed: Map<String, String>, local: Boolean): RegionState {
+        val have = packs.filter { it.id in installed }
+        if (have.isEmpty()) return if (local) RegionState.ON_PHONE else RegionState.NOT_DOWNLOADED
+        if (packs.any { !it.isMap && it.core && it.id !in installed }) return RegionState.PARTIAL
+        if (have.any { installed[it.id] != it.sha256 }) return RegionState.UPDATE_AVAILABLE
+        val map = packs.firstOrNull { it.isMap }
+        return if (map != null && map.id !in installed) RegionState.DOWNLOADED_NO_MAP else RegionState.DOWNLOADED
+    }
+
+    /** The row's state: Downloading or Waiting while the queue holds it, else [base]. */
+    fun state(prefecture: String, base: RegionState, queue: RegionQueue): RegionState = when {
+        queue.running?.prefecture == prefecture -> RegionState.DOWNLOADING
+        queue.waiting.any { it.prefecture == prefecture } -> RegionState.WAITING
+        else -> base
+    }
+
+    /** True when something of the region is on this phone. */
+    fun onPhone(base: RegionState) = base != RegionState.NOT_DOWNLOADED
+
+    /**
+     * Regions on this phone first, then the rest, each group in the order given (the pack index lists them north to
+     * south). A region keeps its place while it downloads, so rows don't jump as the queue moves.
+     */
+    fun sorted(prefectures: List<String>, base: (String) -> RegionState): List<String> =
+        prefectures.sortedBy { if (onPhone(base(it))) 0 else 1 }
+
+    /**
+     * Download all: every region not fully here. A new one gets its map unless [metered] (RG2); one partly here gets
+     * the rest, and keeps its map as it is. Card pictures are never in it: they stay a download you ask for.
+     */
+    fun downloadAll(index: PackIndex, installed: Map<String, String>, local: Set<String>, metered: Boolean): List<RegionJob> =
+        index.prefectures.mapNotNull { pref ->
+            when (baseState(index.of(pref), installed, pref in local)) {
+                RegionState.NOT_DOWNLOADED, RegionState.ON_PHONE -> RegionJob(pref, withMap = !metered && index.of(pref).any { it.isMap })
+                RegionState.PARTIAL -> RegionJob(pref, withMap = false)
+                else -> null
+            }
+        }
+
+    /** Update all: one job for each region with a newer file on the server. */
+    fun updateAll(index: PackIndex, installed: Map<String, String>): List<RegionJob> =
+        index.prefectures.filter { pref -> index.of(pref).any { p -> installed[p.id]?.let { it != p.sha256 } == true } }
+            .map { RegionJob(it, withMap = false) }
+
+    /** Bytes [jobs] download. */
+    fun bytes(jobs: List<RegionJob>, index: PackIndex, installed: Map<String, String>): Long =
+        jobs.sumOf { j -> packsFor(j, index, installed).sumOf { it.bytes } }
+
+    /**
+     * Adds [jobs] to the end of the queue. A region already waiting is not added twice; asking for its map then adds
+     * the map to the waiting job. A region downloading now without its map gets a second turn for the map.
+     */
+    fun add(queue: RegionQueue, jobs: List<RegionJob>): RegionQueue {
+        val waiting = queue.waiting.toMutableList()
+        for (j in jobs) {
+            val i = waiting.indexOfFirst { it.prefecture == j.prefecture }
+            val running = queue.running?.prefecture == j.prefecture
+            when {
+                i >= 0 -> if (j.withMap && !waiting[i].withMap) waiting[i] = waiting[i].copy(withMap = true)
+                running -> if (j.withMap && queue.running?.withMap == false) waiting += j
+                else -> waiting += j
+            }
+        }
+        return queue.copy(waiting = waiting)
+    }
+
+    /** The next region's turn: the first waiting one starts, or the queue is empty. */
+    fun next(queue: RegionQueue): RegionQueue =
+        if (queue.waiting.isEmpty()) RegionQueue() else RegionQueue(queue.waiting.first(), queue.waiting.drop(1))
+
+    /** Takes a waiting region out of the queue. The one downloading is stopped by the caller ([stopsRunning]). */
+    fun cancel(queue: RegionQueue, prefecture: String): RegionQueue =
+        queue.copy(waiting = queue.waiting.filterNot { it.prefecture == prefecture })
+
+    fun stopsRunning(queue: RegionQueue, prefecture: String) = queue.running?.prefecture == prefecture
+}

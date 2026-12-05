@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings › Catalogue as one list of regions, with Download all and a queue (#321) -->
+<resources>
+    <string name="catalogue_download_all">Download all (%1$s)</string>
+    <string name="catalogue_failed">%1$s didn\'t finish downloading. Nothing you collected was touched; try again.</string>
+    <string name="catalogue_show_parts">Show what\'s in it</string>
+    <string name="catalogue_hide_parts">Hide what\'s in it</string>
+    <string name="catalogue_cancel">Cancel the download of %1$s</string>
+    <string name="catalogue_state_update">Update available</string>
+    <string name="catalogue_state_not">Not downloaded</string>
+    <string name="catalogue_state_on_phone">On this phone</string>
+    <string name="catalogue_state_waiting">Waiting</string>
+    <string name="catalogue_state_downloading">Downloading… %1$d%%</string>
+    <string name="catalogue_part_cards">Cards and stamps</string>
+    <string name="catalogue_part_map">Offline map</string>
+    <string name="catalogue_update">Update (%1$s)</string>
+    <string name="catalogue_local_note">Its collectibles are on this phone, loaded from a file or from an earlier version. There is nothing to download for it yet.</string>
+    <string name="catalogue_map_remove_title">Remove the offline map of %1$s?</string>
+    <string name="catalogue_map_remove_text">Its cards and stamps stay. Without the offline map, the map loads online for that area. You can download it again later.</string>
+    <string name="catalogue_cards_remove_title">Remove the card pictures of %1$s?</string>
+    <string name="catalogue_remove_all_cards">Remove all card pictures</string>
+    <string name="cards_remove_title">Remove all card pictures?</string>
+</resources>

@@ -7,15 +7,16 @@ package io.github.thisisartman.collectibles.ui
 object MoreStart {
     private var next: String? = null
 
-    fun regions() { next = REGIONS }
+    /** The regions to download are on Catalogue itself since #321. */
+    fun regions() { next = CATALOGUE }
 
     /** What's new's More (owner, 2026-12-01). */
     fun changelog() { next = CHANGELOG }
 
     fun take(): String? = next.also { next = null }
 
-    /** The same name as Settings' own Regions page. */
-    const val REGIONS = "regions"
+    /** The same name as Settings' own Catalogue page. */
+    const val CATALOGUE = "catalogue"
 
     /** The same name as Settings' own Changelog page. */
     const val CHANGELOG = "changelog"

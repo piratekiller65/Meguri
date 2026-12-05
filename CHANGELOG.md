@@ -2,6 +2,11 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [Unreleased]
+
+### Everything so far
+- Settings › Catalogue is one list of regions: each region is a compact row with its counts, size and state (Downloaded, Downloaded, no map, Update available, Not downloaded, Waiting, Downloading), regions on this phone first. Tap one to see its parts, each with its own size and Download, Update or Remove: cards and stamps, the offline map and that prefecture's card pictures. It replaces the Regions, Installed catalogues and Card pictures rows; Load catalogue (CSV) is in the page's menu. Download all and Update all download one region at a time in a queue shown on the rows, and a waiting or downloading region can be cancelled. On mobile data the offline map still starts unticked (#321)
+
 ## [0.8.1] - 2026-12-04
 
 I was using my phone to look things up, but then I thought I should open it up on my tablet. On my tablet, the application just stretched across the screen. It did not look good at all. That's when I realized that Meguri needs to be optimized for tablet layouts. Additionally, it's very tough to use tablets with either one hand or both hands. So there is a special one-handed mode for people who are so busy that they can't even use their tablet with both hands.

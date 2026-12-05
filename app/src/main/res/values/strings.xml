@@ -131,7 +131,6 @@
     <string name="more_auto_sub_failed">The last weekly backup failed. Tap to choose where again.</string>
     <string name="more_auto_now">Run the weekly backup now</string>
     <string name="more_import">Load catalogue (CSV)</string>
-    <string name="more_import_sub">Adds or updates collectibles and railway lines. Your finds are never removed.</string>
     <string name="more_import_done">Catalogue loaded: %1$d new, %2$d updated, %3$d railway lines</string>
     <string name="more_import_same">Catalogue already up to date: %1$d collectibles, %2$d railway lines</string>
     <string name="more_import_none">No catalogue rows found in that file. Is it the catalogue CSV?</string>
@@ -376,7 +375,7 @@
     <string name="onb_regions_all">Select all of Japan</string>
     <string name="onb_regions_more">More prefectures are coming.</string>
     <string name="onb_loading">Loading…</string>
-    <string name="onb_load_partial">Part of your region didn\'t download. Open Settings, Catalogue, Regions to get the rest.</string>
+    <string name="onb_load_partial">Part of your region didn\'t download. Open Settings, Catalogue to get the rest.</string>
     <plurals name="onb_load">
         <item quantity="one">Load %d region</item>
         <item quantity="other">Load %d regions</item>
@@ -499,7 +498,6 @@
     <string name="edit_type">Type</string>
     <string name="type_place_plural">Spots</string>
     <string name="cards_download">Card pictures</string>
-    <string name="cards_none">No manhole cards in your catalogue yet. Download a region under Regions first.</string>
     <string name="cards_download_sub">%1$d of %2$d on this phone</string>
     <string name="cards_progress">Downloading %1$d of %2$d…</string>
     <string name="cards_done_ok">Card pictures: %1$d downloaded.</string>
@@ -509,7 +507,6 @@
     </plurals>
     <string name="cards_done">Card pictures: %1$d downloaded. %2$d couldn\'t be downloaded: tap Card pictures to try again</string>
     <string name="cards_remove">Remove card pictures</string>
-    <string name="cards_all">All %1$d on this phone, for your own use (not in backups). Pictures © GKP and each city, via Eki kara Manhole.</string>
     <string name="scan_or_maybe">Or is it %1$s?</string>
     <string name="nb_review_title">Stamps on this page</string>
     <string name="nb_review_hint">Drag a box to move it or its corner to resize it. Tap a box, then its cross, to remove it.</string>
@@ -584,11 +581,6 @@
     <string name="look_colours_meguri">Meguri</string>
     <string name="look_colours_wallpaper">Wallpaper</string>
     <string name="look_language_old">On this Android version the language is set in your phone\'s settings. Tapping opens them.</string>
-    <string name="settings_installed">Installed catalogues</string>
-    <plurals name="settings_installed_sub">
-        <item quantity="one">%1$d prefecture | load a CSV for more</item>
-        <item quantity="other">%1$d prefectures | load a CSV for more</item>
-    </plurals>
     <string name="help_whats_new">What\'s new</string>
     <string name="help_logs_sub">What the app recorded, to send when something goes wrong</string>
     <string name="help_about_sub">Version, licences and credits</string>
@@ -740,11 +732,8 @@
     <string name="photo_remove_title">Remove this photo?</string>
     <string name="photo_missing">Not found</string>
     <!-- Region packs (0.5) -->
-    <string name="regions_title">Regions</string>
-    <string name="regions_sub">Download a prefecture\'s cards, stamps and offline map</string>
     <string name="regions_intro">On this phone: %1$s.</string>
     <string name="regions_offline">Can\'t reach the download server. Check your connection and open this page again.</string>
-    <string name="regions_failed">A download didn\'t finish. Nothing you collected was touched; try again.</string>
     <string name="regions_update_all">Update all (%1$s)</string>
     <string name="regions_with_map">Offline map (%1$s)</string>
     <string name="regions_download">Download (%1$s)</string>
@@ -756,7 +745,6 @@
         <item quantity="other">Part of it is on this phone: %d downloads are missing</item>
     </plurals>
     <string name="regions_download_rest">Download the rest (%1$s)</string>
-    <string name="regions_add_map">Add map (%1$s)</string>
     <string name="regions_remove">Remove</string>
     <string name="regions_remove_title">Remove %1$s?</string>
     <string name="regions_remove_text">The map and anything you haven\'t collected, edited or marked go. Your finds, photos and edits stay.</string>
@@ -825,7 +813,7 @@
     <string name="settings_sub_alerts">Alert type, distance, update frequency, categories, bedtime mode</string>
     <string name="settings_sub_notify">Alerts, suggestions, backups, updates</string>
     <string name="settings_sub_data">Custom types, photos, backup, restore</string>
-    <string name="settings_sub_catalogue">Regions, card pictures, installed catalogues</string>
+    <string name="settings_sub_catalogue">Regions, offline maps, card pictures</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
     <string name="link_copied">No app here can open this link, so it was copied</string>
     <plurals name="check_cards_some"><item quantity="one">%d card picture isn\'t on this phone</item><item quantity="other">%d card pictures aren\'t on this phone</item></plurals>
