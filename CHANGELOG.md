@@ -5,6 +5,14 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 ## [Unreleased]
 
 ### Everything so far
+- Spots: "What is this place?" chips (Station, City or town, Shrine or temple, Roadside station, Dam, Spot) set what one of your own places is, and its icon on the map and in lists (schema 10)
+- Help and about: Check for updates, Last checked, Automatically check for updates (once a day) and Update channel (Stable or Pre-release), with a new-version sheet
+- A photo picked from the gallery for something not yet collected makes the find on the day it was taken (from the photo, then the gallery's date taken) and at the place it was taken, never now or where you are; with no date it shows "Date unavailable" and an "Add date" button
+- Backing out of the camera without a photo no longer collects the item
+- Your Photos updates its count as photos are added, edited or removed
+- The display picture no longer changes to the newest photo: until you choose one, the first photo of the item's main kind is shown (stamp, goshuin, Ekitag or card), a find with no date last
+- A second photo of a kind sits right after that kind's square, not after the empty squares
+- The place page's first tip mentions Cover only where there is a manhole card
 - Settings › Catalogue is one list of regions: each region is a compact row with its counts, size and state (Downloaded, Downloaded, no map, Update available, Not downloaded, Waiting, Downloading), regions on this phone first. Tap one to see its parts, each with its own size and Download, Update or Remove: cards and stamps, the offline map and that prefecture's card pictures. It replaces the Regions, Installed catalogues and Card pictures rows; Load catalogue (CSV) is in the page's menu. Download all and Update all download one region at a time in a queue shown on the rows, and a waiting or downloading region can be cancelled. On mobile data the offline map still starts unticked (#321)
 
 ## [0.8.1] - 2026-12-04

@@ -21,14 +21,14 @@ private const val ITEM_ROW = """
         (SELECT p.content_uri FROM photo p JOIN acquisition a ON p.acquisition_id = a.id
            WHERE a.item_id = i.id AND p.missing = 0
            ORDER BY CASE WHEN p.role IN ('stamp', 'goshuin', 'ekitag', 'proof') THEN 0 ELSE 1 END,
-             COALESCE(a.acquired_at, 0), a.created_at, p.created_at LIMIT 1)) AS photo_uri,
+             a.acquired_at IS NULL, a.acquired_at, a.created_at, p.created_at LIMIT 1)) AS photo_uri,
       (SELECT MIN(a.acquired_at) FROM acquisition a WHERE a.item_id = i.id) AS first_at,
       (SELECT c.content_uri FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0) AS cover_uri,
       (SELECT c.role FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0) AS cover_role,
       (SELECT p.content_uri FROM photo p JOIN acquisition a ON p.acquisition_id = a.id
            WHERE a.item_id = i.id AND p.missing = 0
            ORDER BY CASE WHEN p.role IN ('stamp', 'goshuin', 'ekitag', 'proof') THEN 0 ELSE 1 END,
-             COALESCE(a.acquired_at, 0), a.created_at, p.created_at LIMIT 1) AS first_photo_uri
+             a.acquired_at IS NULL, a.acquired_at, a.created_at, p.created_at LIMIT 1) AS first_photo_uri
     FROM item i
 """
 

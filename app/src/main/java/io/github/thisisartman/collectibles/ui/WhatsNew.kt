@@ -38,6 +38,30 @@ object WhatsNew {
     /** Notes for this version; empty means nothing to show. */
     val current: List<Section> = listOf(
         Section(
+            "New in 0.8.2", "0.8.2の新機能",
+            listOf(
+                "Settings, Catalogue: one list of regions, each with its cards and stamps, offline map and card pictures; downloads wait in a queue you can cancel" to "設定の「カタログ」：地域を1つのリストに。カードとスタンプ、オフライン地図、カードの画像をまとめて扱えます。ダウンロードは順番待ちで、取り消しもできます",
+                "Spots: \"What is this place?\" sets a station, town, shrine, roadside station or dam, and its icon on the map" to "スポット：「どんな場所？」で駅・市町村・寺社・道の駅・ダムを選べます。地図のアイコンも変わります",
+                "Help and about: Check for updates, Last checked, a daily check and the update channel" to "ヘルプと情報：「アップデートを確認」、最終確認日時、毎日の自動確認、アップデートの種類",
+                "Photo or gallery: a photo from the gallery keeps the day it was taken, and its place if it has one" to "写真：ギャラリーの写真は撮った日と、あれば撮った場所で記録します",
+            ),
+        ),
+        Section(
+            "Fixed in 0.8.2", "0.8.2の修正",
+            listOf(
+                "A second photo no longer takes over the display picture" to "2枚目の写真で表示画像が変わらなくなりました",
+                "Backing out of the camera no longer collects the item" to "カメラを閉じただけでは取得済みになりません",
+                "Your Photos keeps its count up to date" to "「あなたの写真」の枚数がすぐ更新されます",
+                "Extra photos sit next to their own square" to "追加の写真は同じ種類の枠の隣に並びます",
+                "A station's first tip no longer talks about manhole cards" to "駅のページの最初のヒントに、マンホールカードの説明が出なくなりました",
+                "A photo with no date shows Date unavailable, with Add date" to "日付のない写真は「日付なし」と表示し、「日付を追加」できます",
+            ),
+        ),
+    )
+
+    /** 0.8.1's notes as it shipped, for the version chips and Changelog. */
+    private val v081: List<Section> = listOf(
+        Section(
             "New in 0.8.1", "0.8.1の新機能",
             listOf(
                 "Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands" to "タブレットと折りたたみ端末：地図が画面いっぱいに。どのページも角のボタンの横のシートに開きます",
@@ -112,6 +136,7 @@ object WhatsNew {
 
     /** Release dates from GitHub; 0.4.0 and older were put on GitHub later, so their dates there are not theirs. */
     private val DATES = mapOf(
+        "0.8.1" to "2026-12-04", "0.8.0" to "2026-12-02",
         "0.7.4" to "2026-11-29", "0.7.3" to "2026-11-29", "0.7.2" to "2026-11-29", "0.7.1" to "2026-11-28",
         "0.7.0" to "2026-11-26", "0.6.0" to "2026-11-19", "0.5.0" to "2026-11-19",
     )
@@ -125,6 +150,7 @@ object WhatsNew {
      */
     val releases: List<Release> = listOf(
         Release(BuildConfig.VERSION_NAME.substringBefore('-'), current),
+        Release("0.8.1", v081),
         Release("0.8.0", v080),
         Release("0.7.4", v074),
         Release(
