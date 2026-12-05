@@ -103,6 +103,7 @@ fun NewItemScreen(
     var placeQuery by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
 
     val options = BUILT_IN.map { KindOption(stringResource(it.label()), it.category(), it) } +
         customTypes.map { KindOption(it.name, it.category(), ItemType.CUSTOM, it.id) }
@@ -127,17 +128,18 @@ fun NewItemScreen(
         exact?.let { e -> sameNameItem(rows.map { it.item }, e.type, e.customId, listOf(name, otherName)) }
     }
 
-    fun save(withPhoto: Boolean) {
+    // [gallery]: the photo chosen on Photo's "Choose from the gallery" (S24 run, finding 6); the camera opens after a save only without one
+    fun save(withPhoto: Boolean, gallery: android.net.Uri? = null) {
         saving = true
         val latin = name.all { it.code < 0x3000 }
         val nameJa = if (latin) otherName.trim().ifBlank { name.trim() } else name.trim()
         val romaji = if (latin) name.trim() else otherName.trim().ifBlank { null }
         val yen = cost.toIntOrNull()?.takeIf { hasCost }
-        val done = { itemId: String, findId: String -> onSaved(itemId, findId, withPhoto) }
+        val done = { itemId: String, findId: String -> onSaved(itemId, findId, withPhoto && gallery == null) }
         fun add(type: ItemType, customId: String?) {
             val kind = spotKind.takeIf { type == ItemType.PLACE }
             if (forNotebook) vm.addItemOnly(type, nameJa, romaji, customId, place, placeKind = kind) { itemId -> onSaved(itemId, "", false) }
-            else vm.addNew(type, nameJa, romaji, customId, place, yen, placeKind = kind, onDone = done)
+            else vm.addNew(type, nameJa, romaji, customId, place, yen, placeKind = kind, gallery = gallery?.let { appContext to it }, onDone = done)
         }
         if (exact != null) {
             add(exact.type, exact.customId)
@@ -148,6 +150,21 @@ fun NewItemScreen(
             vm.addCollectionType(typed, color, cat.icon(), hasCost = newKindCost) { id -> add(ItemType.CUSTOM, id) }
         }
     }
+
+    // Photo asks camera or gallery first (S24 run, finding 6: it opened the camera only)
+    var askSource by remember { mutableStateOf(false) }
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && ok) save(withPhoto = true, gallery = uri)
+    }
+    if (askSource) PhotoSourceDialog(
+        title = stringResource(R.string.add_save_photo),
+        onCamera = { askSource = false; save(true) },
+        onGallery = {
+            askSource = false
+            pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onDismiss = { askSource = false },
+    )
 
     // Back with something filled in asks first (ergonomics review, finding 5)
     val changed = !saving && (name.isNotBlank() || otherName.isNotBlank() || kindText.isNotBlank() || cost.isNotBlank() ||
@@ -339,9 +356,10 @@ fun NewItemScreen(
             }
             Spacer(Modifier.heightIn(min = 8.dp))
         }
-        // Collect saves it as collected today, here; Photo does the same and opens the camera straight after
+        // Collect saves it as collected today, here; Photo asks camera or gallery: the camera saves the same and opens
+        // straight after, a gallery photo saves it with the photo's date and place
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!forNotebook) InkOutlinedButton(onClick = { save(true) }, enabled = ok, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            if (!forNotebook) InkOutlinedButton(onClick = { askSource = true }, enabled = ok, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_add_photo), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.add_save_photo), maxLines = 1)

@@ -202,13 +202,16 @@ class MainViewModel @Inject constructor(
         customTypeId: String? = null, place: io.github.thisisartman.collectibles.data.PlaceHit? = null, costYen: Int? = null,
         // A Spot's place kind (schema v10), saved before onDone so the page it opens already shows it
         placeKind: String? = null,
+        gallery: Pair<android.content.Context, android.net.Uri>? = null,
         onDone: (itemId: String, findId: String) -> Unit = { _, _ -> },
     ) {
         viewModelScope.launch {
-            val (itemId, findId) = repo.addItemWithFind(type, nameJa, nameRomaji, customTypeId, place, costYen)
+            val (itemId, findId) = repo.addItemWithFind(type, nameJa, nameRomaji, customTypeId, place, costYen, fromPhoto = gallery?.second)
             if (placeKind != null) repo.setPlaceKind(itemId, placeKind)
             emit(Logged(findId, nameRomaji?.ifBlank { null } ?: nameJa, System.currentTimeMillis()))
             onDone(itemId, findId)
+            // A gallery photo chosen on New collectible (S24 run, finding 6) goes on the new find, sorted like any other
+            gallery?.let { (context, uri) -> repo.attachFromGallery(context, findId, uri, io.github.thisisartman.collectibles.data.PhotoKind.OTHER) }
         }
     }
 
@@ -464,6 +467,18 @@ class MainViewModel @Inject constructor(
      * Adds photos to where their text said, as confirmed (#206): a new item of your own is made once, or found again
      * by type and name; a card's printed cover position goes on the card unless it has one. Returns photos and items.
      */
+    /** Photos done so far while Add runs on the share page, for its "Adding 12 of 26" (S24 run, finding 10). */
+    val shareAdded = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private var shareMates: Map<String, List<String>>? = null
+
+    /** Before an Add: the count starts again and the place mates are worked out once for the whole batch. */
+    suspend fun startShareAdd() {
+        shareAdded.value = 0
+        shareMates = repo.placeMates()
+    }
+
+    private fun photoAdded() { shareAdded.value += 1 }
+
     suspend fun addSuggested(groups: List<Pair<io.github.thisisartman.collectibles.data.PhotoSuggest.Suggestion, List<io.github.thisisartman.collectibles.data.SharedPhoto>>>): Pair<Int, Int> {
         var photos = 0
         val own = rows.value.filter { it.item.origin == io.github.thisisartman.collectibles.data.Origin.USER }
@@ -476,7 +491,7 @@ class MainViewModel @Inject constructor(
             }
             val placed = ps.filter { it.hasPlace }
             val centre = if (placed.isEmpty()) null else placed.map { it.lat!! }.average() to placed.map { it.lng!! }.average()
-            photos += repo.addShared(itemId, ps, centre, s.kind, shareOriginals)
+            photos += repo.addShared(itemId, ps, centre, s.kind, shareOriginals, shareMates, ::photoAdded)
             s.cover?.let { repo.setScannedCover(itemId, it.lat, it.lng) }
             items += itemId
         }
@@ -489,8 +504,9 @@ class MainViewModel @Inject constructor(
         var photos = 0
         val types = rows.value.associate { it.item.id to it.item.type }
         for ((itemId, group) in choices) {
-            photos += repo.addShared(itemId, group.photos, group.centre, sharedKind(types[itemId], shareCardKind), shareOriginals)
+            photos += repo.addShared(itemId, group.photos, group.centre, sharedKind(types[itemId], shareCardKind), shareOriginals, shareMates, ::photoAdded)
         }
+        shareMates = null
         sharedUris.value = emptyList()
         _shared.value = null
         stopShareText()

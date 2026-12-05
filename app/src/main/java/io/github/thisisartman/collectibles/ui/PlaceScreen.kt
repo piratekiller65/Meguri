@@ -332,9 +332,12 @@ private fun ThingsAndCard(
     // Press and hold a tile for Collect, as on Nearby (#227)
     val quickCollect = rememberQuickCollect(vm)
     val ja = isJapanese()
+    // Two things of one kind at a place (two of your own spots added at the same spot) are told apart by their names:
+    // with the kind alone they read as one thing shown twice (S24 run, finding 8)
+    val kinds = things.map { kindName(it.item) }
     Column {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            things.forEach { t ->
+            things.forEachIndexed { i, t ->
                 val selected = open == t.item.id
                 val ring = remember { RingBounds() }
                 val ctx = LocalContext.current
@@ -358,7 +361,10 @@ private fun ThingsAndCard(
                 ) {
                     Box(ring.modifier) { mark() }
                     Spacer(Modifier.height(4.dp))
-                    Text(kindName(t.item), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (kinds.count { it == kinds[i] } > 1) t.item.displayName(ja) else kinds[i],
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         when {
                             t.collected -> t.lastAt?.let { dateText(it) } ?: stringResource(R.string.state_collected)
