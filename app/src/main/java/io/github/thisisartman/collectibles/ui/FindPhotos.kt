@@ -93,6 +93,13 @@ internal fun photoSlots(type: ItemType, photos: List<Photo>, kinds: List<String>
     return slots to sorted.filter { it.id !in shown }
 }
 
+/** The extra photos split into those of a square's kind (by kind, in order added) and the rest. Pure, for tests. */
+internal fun groupExtras(type: ItemType, kinds: List<String>, extra: List<Photo>): Pair<Map<String, List<Photo>>, List<Photo>> {
+    val byKind = kinds.associateWith { k -> extra.filter { sameKind(it.role, k, type) } }.filterValues { it.isNotEmpty() }
+    val placed = byKind.values.flatten().map { it.id }.toSet()
+    return byKind to extra.filter { it.id !in placed }
+}
+
 @androidx.annotation.StringRes
 fun kindLabel(type: ItemType, kind: String): Int = when (kind) {
     PhotoKind.STAMP -> when (type) {
@@ -182,12 +189,15 @@ fun ItemPhotos(
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // A second photo of a kind sits right after that kind's square, not after the empty squares (S24 finding 4)
+        val (byKind, rest) = groupExtras(type, kinds, extra)
         slots.forEach { (kind, p) ->
             val label = stringResource(kindLabel(type, kind))
             if (p != null) PhotoSquare(p, if (p.id == coverId) label + " ★" else label) { editing = p }
             else EmptySquare(label) { adding = kind }
+            byKind[kind].orEmpty().forEach { e -> PhotoSquare(e, label + if (e.id == coverId) " ★" else "") { editing = e } }
         }
-        extra.forEach { p -> PhotoSquare(p, photoLabel(type, p.role) + if (p.id == coverId) " ★" else "") { editing = p } }
+        rest.forEach { p -> PhotoSquare(p, photoLabel(type, p.role) + if (p.id == coverId) " ★" else "") { editing = p } }
         // Once there is an Other photo, the add square says "Another photo" so two squares don't share a name
         EmptySquare(stringResource(if (extra.any { isOther(it.role) }) R.string.photo_another else R.string.photo_kind_other)) { adding = PhotoKind.OTHER }
     }
@@ -246,7 +256,7 @@ fun ItemPhotos(
                     )
                     // The photo shown for this item on tiles, in lists and on its page
                     val isCover = p.id == coverId
-                    // With none chosen, the newest photo is shown; say so, and offer to keep it
+                    // With none chosen, the first photo of the main kind is shown (S24 finding 3); say so, and offer to keep it
                     if (!isCover && coverId == null && p.contentUri == shownUri) {
                         Text(
                             stringResource(R.string.photo_cover_auto), style = MaterialTheme.typography.bodySmall,

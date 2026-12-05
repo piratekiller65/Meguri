@@ -688,7 +688,7 @@
     <string name="privacy_cards">「ダウンロード」を押したときのカード画像：カード番号</string>
     <string name="privacy_directions">経路はGoogleマップで場所を開きます。トリップに貼ったGoogleマップのリンクは、行き先を調べるために一度開きます</string>
     <string name="privacy_play">通知のための現在地とカードスキャンは、スマホのGoogle Playサービスを使います</string>
-    <string name="photo_cover_auto">選ぶまでは最新の写真を表示します。</string>
+    <string name="photo_cover_auto">選ぶまでは最初の写真を表示します。</string>
     <string name="photo_cover_keep">カバー写真のままにする</string>
     <string name="check_no_prefecture">都道府県なし</string>
     <plurals name="check_left">

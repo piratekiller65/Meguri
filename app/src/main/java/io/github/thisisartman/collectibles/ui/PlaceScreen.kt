@@ -109,12 +109,15 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
     Column(Modifier.fillMaxSize()) {
         // The first place page: the tiles, Collect and Cover directions (#224), pointing at the first tile (#315: it
         // pointed at the page's title)
+        // The Cover line only where there is a manhole card: a station page told you about Cover and manhole cards
+        // it doesn't have (S24 run, finding 1)
+        val hasCard = place?.things?.any { it.item.type == io.github.thisisartman.collectibles.data.ItemType.MANHOLE_CARD } == true
         TipHost(
             TipId.PLACE,
-            listOf(
+            listOfNotNull(
                 TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
                 TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
-                TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
+                if (hasCard) TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)) else null,
             ),
             enabled = place != null,
         )
