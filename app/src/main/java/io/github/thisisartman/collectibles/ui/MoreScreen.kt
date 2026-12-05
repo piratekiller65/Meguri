@@ -45,6 +45,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -1111,14 +1113,8 @@ fun MoreScreen(
                 MoreRow(stringResource(R.string.tips_again), stringResource(R.string.tips_again_sub)) {
                     Tips.reset(context); scope.launch { snackbar.showSnackbar(tipsDone) }
                 }
-                // Check for updates (#131), off by default; the note sits right under it when there is one
-                val updates = io.github.thisisartman.collectibles.data.UpdateCheck
-                ToggleRow(stringResource(R.string.update_check), stringResource(R.string.update_check_sub), updates.on(context)) { on ->
-                    updates.set(context, on)
-                    if (on) scope.launch { updates.checkIfDue(app) }
-                }
-                UpdateNote(onHelp = { section = S_INSTALL_HELP })
-                MoreRow(stringResource(R.string.install_help_title), stringResource(R.string.install_help_sub)) { section = S_INSTALL_HELP }
+                // Check for updates (#131), in Help and About alike (owner, 2026-12-05: B, in the list)
+                UpdateRows(snackbar) { section = S_INSTALL_HELP }
                 MoreRow(stringResource(R.string.more_logs), stringResource(R.string.help_logs_sub), onClick = onLogs)
                 MoreRow(stringResource(R.string.more_about), stringResource(R.string.help_about_sub)) { section = S_ABOUT }
             }
@@ -1129,6 +1125,9 @@ fun MoreScreen(
                 MoreRow(stringResource(R.string.about_sources), SOURCES.joinToString(", ") { it.name }) { section = S_SOURCES }
                 MoreRow(stringResource(R.string.about_art), ART.joinToString(", ") { it.name }) { section = S_ART }
                 MoreRow(stringResource(R.string.about_inspired), INSPIRATION.joinToString(", ") { it.name }) { section = S_INSPIRED }
+                // The same update rows as in Help (owner, 2026-12-05), as Mihon, Kotatsu and Seal keep them in About
+                SectionTitle(stringResource(R.string.update_check))
+                UpdateRows(snackbar) { section = S_INSTALL_HELP }
                 SectionTitle(stringResource(R.string.about_legal))
                 MoreRow(stringResource(R.string.about_licences), stringResource(R.string.about_licences_sub, LIBRARIES.size)) { section = S_LICENCES }
                 MoreRow(stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_sub)) { section = S_PRIVACY }
@@ -1463,6 +1462,149 @@ private fun MoreRow(title: String, sub: String?, enabled: Boolean = true, onClic
 }
 
 private const val DISABLED_ALPHA = 0.38f
+
+/**
+ * Check for updates, in Help and About alike (owner, 2026-12-05: B, the rows in the list; the words other apps use,
+ * from NewPipe, Seal, Mihon, Breezy Weather, Kotatsu, Read You and Obtainium). "Check for updates" with this
+ * version asks GitHub now: a newer version opens [UpdateSheet], anything else says so in a snackbar. Then when it
+ * last checked and what it found, the once-a-day switch, the update channel, the note with Update while there is
+ * a newer version, and Installing updates.
+ */
+@Composable
+private fun UpdateRows(snackbar: SnackbarHostState, onHelp: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val scope = rememberCoroutineScope()
+    val updates = io.github.thisisartman.collectibles.data.UpdateCheck
+    LaunchedEffect(Unit) { updates.refreshNote(app) }
+    val checking = updates.checking.value
+    var sheet by remember { mutableStateOf<io.github.thisisartman.collectibles.data.UpdateCheck.Release?>(null) }
+    val latestText = stringResource(R.string.update_latest)
+    val offlineText = stringResource(R.string.update_offline)
+    val failedText = stringResource(R.string.update_failed)
+    Row(
+        Modifier.fillMaxWidth().tapShape(enabled = !checking) {
+            scope.launch {
+                val (result, release) = updates.checkNow(app)
+                when (result) {
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.FOUND -> sheet = release
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.LATEST -> snackbar.showSnackbar(latestText)
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.OFFLINE -> snackbar.showSnackbar(offlineText)
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.FAILED -> snackbar.showSnackbar(failedText)
+                }
+            }
+        }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.update_check), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (checking) stringResource(R.string.update_checking_now) else stringResource(R.string.update_version, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (checking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    updates.last.value?.let { last ->
+        val res = context.resources
+        val locale = res.configuration.locales[0] ?: java.util.Locale.getDefault()
+        val whenText = DataJobText.whenText(res, DataJobText.dayOf(last.atMs, System.currentTimeMillis()), last.atMs, locale)
+            .replaceFirstChar { it.titlecase(locale) }
+        val what = stringResource(
+            when (last.result) {
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.LATEST -> R.string.update_latest
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.FOUND -> R.string.update_new_title
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.OFFLINE -> R.string.update_offline
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.FAILED -> R.string.update_failed
+            },
+        )
+        InfoRow(stringResource(R.string.update_last_checked), "$whenText | $what")
+    }
+    ToggleRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_sub), updates.on(context)) { on ->
+        updates.set(context, on)
+        if (on) scope.launch { updates.checkIfDue(app) }
+    }
+    val pre = updates.preRelease(context)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(stringResource(R.string.update_channel), style = MaterialTheme.typography.bodyLarge)
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            listOf(R.string.update_channel_stable to false, R.string.update_channel_pre to true).forEachIndexed { i, (label, value) ->
+                SegmentedButton(
+                    selected = pre == value, onClick = { if (pre != value) updates.setPreRelease(context, value) },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
+                ) { Text(stringResource(label), maxLines = 1) }
+            }
+        }
+        Text(
+            stringResource(if (pre) R.string.update_channel_pre_sub else R.string.update_channel_stable_sub),
+            Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    UpdateNote(onHelp = onHelp)
+    MoreRow(stringResource(R.string.install_help_title), stringResource(R.string.install_help_sub), onClick = onHelp)
+    sheet?.let { r -> UpdateSheet(r, onDismiss = { sheet = null }) }
+}
+
+/**
+ * A newer version, from a check you asked for (Mihon, Seal, Kotatsu): its version and download size, what's new,
+ * View on GitHub, then Not now or Update, and Skip this version, which asks first. Update starts the download; the
+ * note under the rows then shows its progress and Install.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun UpdateSheet(release: io.github.thisisartman.collectibles.data.UpdateCheck.Release, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val version = release.tag.removePrefix("v")
+    var askSkip by remember { mutableStateOf(false) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            Text(stringResource(R.string.update_new_title), style = MaterialTheme.typography.headlineSmall)
+            val size = release.apk?.size?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.1f MB", it / 1_000_000.0) }
+            Text(
+                if (size != null) stringResource(R.string.update_new_info, version, size) else stringResource(R.string.update_version, version),
+                Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            release.notes?.let { md ->
+                Text(stringResource(R.string.update_whats_new), Modifier.padding(top = 16.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    io.github.thisisartman.collectibles.data.UpdateCheck.plainNotes(md),
+                    Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            TextButton(onClick = { openLink(context, release.url) }, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(R.string.update_view_github)) }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_not_now))
+                }
+                androidx.compose.material3.Button(
+                    onClick = {
+                        if (release.apk == null) openLink(context, release.url)
+                        else io.github.thisisartman.collectibles.data.UpdateInstall.start(context, release)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.update_button)) }
+            }
+            TextButton(onClick = { askSkip = true }, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally).padding(top = 4.dp)) {
+                Text(stringResource(R.string.update_skip))
+            }
+        }
+    }
+    if (askSkip) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askSkip = false },
+        title = { Text(stringResource(R.string.update_skip_title, version)) },
+        text = { Text(stringResource(R.string.update_skip_text)) },
+        confirmButton = {
+            TextButton(onClick = { askSkip = false; io.github.thisisartman.collectibles.data.UpdateCheck.skip(context, release.tag); onDismiss() }) {
+                Text(stringResource(R.string.update_skip_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = { askSkip = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /**
  * Back up now, Restore or Add photos from a file (#217). While it runs: the step and its count ("Backing up… 45 of

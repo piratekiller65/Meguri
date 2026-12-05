@@ -38,38 +38,57 @@ object Versions {
 }
 
 /**
- * "Check for updates" in Help and about (#131), on by default for new installs since 0.7.2 (#222; an install from
- * before keeps the choice it had, off unless turned on). When on, asks GitHub at most once a day for the latest
- * release; if it is newer than this app, More shows a note with Update. Update downloads that release's APK
- * ([UpdateInstall]), checks it, and hands it to Android's installer; nothing is downloaded or installed without
- * that tap. Any failure of the daily check (offline, rate limit, bad answer) is silent; the next day tries again.
+ * "Check for updates" in Help and About (#131; fleshed out on 2026-12-05 after NewPipe, Seal, Mihon, Breezy Weather,
+ * Kotatsu, Read You and Obtainium). The automatic check is on by default for new installs since 0.7.2 (#222; an
+ * install from before keeps the choice it had) and asks GitHub at most once a day; "Check for updates" asks now,
+ * whatever the switch. Every check is kept with its time and result for "Last checked". The update channel picks
+ * Stable (GitHub's latest release) or Pre-release (the newest release, pre-releases included). A newer release shows
+ * a note with Update and, from a check you asked for, a sheet with its notes; "Skip this version" stops the note and
+ * the notification for that one release only. Update downloads that release's APK ([UpdateInstall]), checks it, and
+ * hands it to Android's installer; nothing is downloaded or installed without that tap.
  */
 object UpdateCheck {
     private const val PREFS = "update_check"
     private const val KEY_ON = "on"
     private const val KEY_LAST = "last_check"
+    private const val KEY_RESULT = "last_result"
     private const val KEY_TAG = "latest_tag"
     private const val KEY_URL = "latest_url"
+    private const val KEY_NOTES = "latest_notes"
     /** The last release a notification told about. */
     private const val KEY_TOLD = "told_tag"
+    private const val KEY_SKIP = "skipped_tag"
+    private const val KEY_PRE = "prerelease"
     private const val KEY_APK_URL = "apk_url"
     private const val KEY_APK_SIZE = "apk_size"
     private const val KEY_APK_SHA = "apk_sha256"
     private const val DAY_MS = 24L * 60 * 60 * 1000
     private const val API = "https://api.github.com/repos/thisisartman/Meguri/releases/latest"
+    private const val API_ALL = "https://api.github.com/repos/thisisartman/Meguri/releases?per_page=20"
     private const val PAGES = "https://github.com/thisisartman/Meguri/releases/"
     /** Where a release's APK must come from; GitHub then sends it on from its own file server. */
     const val DOWNLOADS = "https://github.com/thisisartman/Meguri/releases/download/"
+    /** Release notes kept for the sheet, at most this long. */
+    private const val NOTES_MAX = 4000
 
     /** A release's APK: where to get it, its size, and its SHA-256 from GitHub's asset digest (null when not given). */
     data class Apk(val url: String, val size: Long, val sha256: String?)
 
-    /** A newer release: its tag ("v0.7.0"), its page, and its APK when it has one named Meguri-x.y.z.apk. */
-    data class Release(val tag: String, val url: String, val apk: Apk? = null)
+    /** A release: its tag ("v0.7.0"), its page, its APK when it has one named Meguri-x.y.z.apk, and its notes. */
+    data class Release(val tag: String, val url: String, val apk: Apk? = null, val notes: String? = null, val pre: Boolean = false)
+
+    /** What a check found. */
+    enum class Result { LATEST, FOUND, OFFLINE, FAILED }
+
+    /** The last check: when, and what it found. */
+    data class Last(val atMs: Long, val result: Result)
 
     /** The newer release to tell about, or null. */
     val available = mutableStateOf<Release?>(null)
+    val last = mutableStateOf<Last?>(null)
+    val checking = mutableStateOf(false)
     private val onState = mutableStateOf<Boolean?>(null)
+    private val preState = mutableStateOf<Boolean?>(null)
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -95,57 +114,136 @@ object UpdateCheck {
         refreshNote(context)
     }
 
-    /** The note from the last answer, kept between days so it does not need asking again. */
+    /** The Pre-release channel: pre-releases are offered too. Off (Stable) unless chosen. */
+    fun preRelease(context: Context): Boolean = preState.value ?: prefs(context).getBoolean(KEY_PRE, false).also { preState.value = it }
+
+    /** A new channel forgets the last answer, so the next check (automatic or not) asks again at once. */
+    fun setPreRelease(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PRE, on).remove(KEY_LAST).remove(KEY_RESULT).apply()
+        preState.value = on
+        last.value = null
+    }
+
+    /** Never tell about [tag] again; a newer release is told about as usual (Mihon, Read You). */
+    fun skip(context: Context, tag: String) {
+        prefs(context).edit().putString(KEY_SKIP, tag).apply()
+        refreshNote(context)
+    }
+
+    /** The note from the last answer, kept between days so it does not need asking again; and the last check. */
     fun refreshNote(context: Context) {
         val p = prefs(context)
         val tag = p.getString(KEY_TAG, null)
         val url = p.getString(KEY_URL, null)
         val apk = p.getString(KEY_APK_URL, null)?.let { Apk(it, p.getLong(KEY_APK_SIZE, -1L), p.getString(KEY_APK_SHA, null)) }
-        available.value = if (on(context) && tag != null && url != null && Versions.isNewer(tag, BuildConfig.VERSION_NAME)) Release(tag, url, apk) else null
+        available.value = if (tag != null && url != null && Versions.isNewer(tag, BuildConfig.VERSION_NAME) && p.getString(KEY_SKIP, null) != tag) {
+            Release(tag, url, apk, p.getString(KEY_NOTES, null))
+        } else null
+        val at = p.getLong(KEY_LAST, 0L)
+        val saved = p.getString(KEY_RESULT, null)?.let { r -> Result.entries.firstOrNull { it.name == r } }
+        last.value = if (at > 0 && saved != null) Last(at, lastResult(saved, tag, BuildConfig.VERSION_NAME)) else null
+    }
+
+    /**
+     * What "Last checked" says. A check that reached GitHub is read again against the app installed now, so after
+     * updating it no longer says a new version is available (and the other way round). Pure, so it is unit tested.
+     */
+    fun lastResult(saved: Result, latestTag: String?, installed: String): Result = when (saved) {
+        Result.OFFLINE, Result.FAILED -> saved
+        Result.LATEST, Result.FOUND -> if (latestTag != null && Versions.isNewer(latestTag, installed)) Result.FOUND else Result.LATEST
     }
 
     /** Asks GitHub when the switch is on and the last ask was a day or more ago. */
     suspend fun checkIfDue(context: Context) {
         refreshNote(context)
         if (!on(context)) return
-        val p = prefs(context)
         val now = System.currentTimeMillis()
-        val last = p.getLong(KEY_LAST, 0L)
-        if (now - last in 0 until DAY_MS) return
-        // Counted as tried even if it fails, so a failure waits until the next day
-        p.edit().putLong(KEY_LAST, now).apply()
-        val release = withContext(Dispatchers.IO) { runCatching { fetch() }.getOrNull() } ?: return
-        val e = p.edit().putString(KEY_TAG, release.tag).putString(KEY_URL, release.url)
-        val a = release.apk
-        if (a != null) e.putString(KEY_APK_URL, a.url).putLong(KEY_APK_SIZE, a.size).putString(KEY_APK_SHA, a.sha256)
-        else e.remove(KEY_APK_URL).remove(KEY_APK_SIZE).remove(KEY_APK_SHA)
-        e.apply()
-        refreshNote(context)
-        // Each newer release told about once in a notification too, under Updates (#228)
-        if (Versions.isNewer(release.tag, BuildConfig.VERSION_NAME) && p.getString(KEY_TOLD, null) != release.tag) {
-            p.edit().putString(KEY_TOLD, release.tag).apply()
-            io.github.thisisartman.collectibles.alerts.AlertNotifier(context.applicationContext).notifyUpdate(release.tag, release.url)
+        if (now - prefs(context).getLong(KEY_LAST, 0L) in 0 until DAY_MS) return
+        check(context, notify = true)
+    }
+
+    /**
+     * "Check for updates": asks GitHub now, whether the switch is on or not, and says what it found. A release you
+     * skipped is offered again here, since you asked.
+     */
+    suspend fun checkNow(context: Context): Pair<Result, Release?> = check(context, notify = false)
+
+    private suspend fun check(context: Context, notify: Boolean): Pair<Result, Release?> {
+        if (checking.value) return Result.FAILED to null
+        checking.value = true
+        try {
+            val p = prefs(context)
+            val now = System.currentTimeMillis()
+            // Counted as tried even if it fails, so a failed automatic check waits until the next day
+            fun done(r: Result) { p.edit().putLong(KEY_LAST, now).putString(KEY_RESULT, r.name).apply(); refreshNote(context) }
+            if (!online(context)) { done(Result.OFFLINE); return Result.OFFLINE to null }
+            val pre = preRelease(context)
+            val fetched = withContext(Dispatchers.IO) { runCatching { fetch(pre) } }
+            val release = fetched.getOrElse { e ->
+                val r = if (e is java.net.UnknownHostException) Result.OFFLINE else Result.FAILED
+                done(r); return r to null
+            } ?: run { done(Result.FAILED); return Result.FAILED to null }
+            val e = p.edit().putString(KEY_TAG, release.tag).putString(KEY_URL, release.url)
+            if (release.notes != null) e.putString(KEY_NOTES, release.notes) else e.remove(KEY_NOTES)
+            val a = release.apk
+            if (a != null) e.putString(KEY_APK_URL, a.url).putLong(KEY_APK_SIZE, a.size).putString(KEY_APK_SHA, a.sha256)
+            else e.remove(KEY_APK_URL).remove(KEY_APK_SIZE).remove(KEY_APK_SHA)
+            e.apply()
+            val newer = Versions.isNewer(release.tag, BuildConfig.VERSION_NAME)
+            done(if (newer) Result.FOUND else Result.LATEST)
+            // Each newer release told about once in a notification too, under Updates (#228), unless skipped
+            if (notify && newer && p.getString(KEY_TOLD, null) != release.tag && p.getString(KEY_SKIP, null) != release.tag) {
+                p.edit().putString(KEY_TOLD, release.tag).apply()
+                io.github.thisisartman.collectibles.alerts.AlertNotifier(context.applicationContext).notifyUpdate(release.tag, release.url)
+            }
+            return if (newer) Result.FOUND to release else Result.LATEST to null
+        } finally {
+            checking.value = false
         }
     }
 
-    private fun fetch(): Release? {
-        val c = (URL(API).openConnection() as HttpURLConnection).apply {
+    /** Whether the phone has a network that reaches the internet right now. */
+    private fun online(context: Context): Boolean {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun fetch(pre: Boolean): Release? {
+        val c = (URL(if (pre) API_ALL else API).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000; readTimeout = 15_000
             setRequestProperty("User-Agent", "Meguri/${BuildConfig.VERSION_NAME} (Android)")
             setRequestProperty("Accept", "application/vnd.github+json")
         }
         try {
             if (c.responseCode != 200) return null
-            return parse(JSONObject(c.inputStream.bufferedReader().use { it.readText() }))
+            val text = c.inputStream.bufferedReader().use { it.readText() }
+            return if (pre) newest(org.json.JSONArray(text)) else parse(JSONObject(text))
         } finally {
             c.disconnect()
         }
     }
 
     /**
+     * The newest release in GitHub's list of releases, pre-releases included, drafts left out. Of two with the same
+     * version, the one listed first (GitHub lists the newest first). Pure, so it is unit tested.
+     */
+    fun newest(list: org.json.JSONArray): Release? {
+        var best: Release? = null
+        for (i in 0 until list.length()) {
+            val o = list.optJSONObject(i) ?: continue
+            if (o.optBoolean("draft")) continue
+            val r = parse(o) ?: continue
+            if (Versions.parse(r.tag) == null) continue
+            if (best == null || Versions.isNewer(r.tag, best.tag)) best = r
+        }
+        return best
+    }
+
+    /**
      * The release in GitHub's answer, or null. Its APK is the one asset named Meguri-<version>.apk for its tag
      * (one APK per release, as Obtainium expects), downloaded only from this repository's releases, with a size;
-     * its SHA-256 is read from the asset's `digest` when given.
+     * its SHA-256 is read from the asset's `digest` when given. Its notes are its description, cut to [NOTES_MAX].
      */
     fun parse(o: JSONObject): Release? {
         val tag = o.optString("tag_name").ifBlank { return null }
@@ -162,10 +260,22 @@ object UpdateCheck {
                 ?.takeIf { it.length == 64 && it.all { ch -> ch in '0'..'9' || ch in 'a'..'f' } }
             apk = Apk(link, size, sha)
         }
-        return Release(tag, url, apk)
+        val notes = o.optString("body").takeIf { it.isNotBlank() && !o.isNull("body") }?.take(NOTES_MAX)
+        return Release(tag, url, apk, notes, o.optBoolean("prerelease"))
     }
-}
 
+    /**
+     * Release notes as plain lines for the sheet: Markdown headings, bold and links shown as their words, list items
+     * as "•", blank runs kept to one. Pure, so it is unit tested.
+     */
+    fun plainNotes(md: String): String = md.lines().map { raw ->
+        var s = raw.trimEnd()
+        s = s.replace(Regex("""^\s{0,3}#{1,6}\s+"""), "")
+        s = s.replace(Regex("""^(\s*)[-*+]\s+"""), "$1• ")
+        s = s.replace(Regex("""\[([^\]]+)]\([^)]+\)"""), "$1")
+        s.replace("**", "").replace("__", "").replace("`", "")
+    }.joinToString("\n").replace(Regex("""\n{3,}"""), "\n\n").trim()
+}
 /**
  * Update from inside the app (#222): the release's APK is downloaded with progress, checked, and handed to
  * Android's installer, which asks the user once to allow Meguri to install apps. Checked before it is offered:
