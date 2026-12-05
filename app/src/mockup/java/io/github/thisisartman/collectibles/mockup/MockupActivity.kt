@@ -52,6 +52,7 @@ val MOCKUP_PAGES = listOf(
     "your-photos" to "Your Photos as a page to manage them: breakdown, groups, duplicates, space, Go to page (owner 2026-12-02)",
     "data-pick" to "Back up and Restore by kind, one button each (owner 2026-12-02); nothing is saved",
     "spot-kind" to "Your own place (a Spot) given a place type: A chips, B one field (owner 2026-12-04); nothing is saved",
+    "updates" to "Check for updates in Help and About: A own page, B in the list; pick what the check finds (owner 2026-12-05)",
 )
 
 @Composable
@@ -63,6 +64,7 @@ fun MockupPage(page: String, dir: String?, repo: CollectionRepository, db: io.gi
         "names-review" -> NameReviewPage(db)
         "book-notice" -> BookNoticePage(db)
         "spot-kind" -> SpotKindPage()
+        "updates" -> UpdatesPage()
         else -> Column(Modifier.padding(24.dp)) {
             Text(if (page.isEmpty()) "No page given" else "Unknown page: $page", style = MaterialTheme.typography.titleLarge)
             Text("Open one with --es page <name>. Pages:", Modifier.padding(top = 12.dp, bottom = 8.dp))
