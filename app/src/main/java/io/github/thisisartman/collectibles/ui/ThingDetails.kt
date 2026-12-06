@@ -369,7 +369,7 @@ internal fun NoneHereRow(item: Item, marked: Boolean, onSet: (Boolean) -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(R.string.none_here_marked, stringResource(noneHereLabel(item.type)), formatDate(item.noneHereAt ?: 0L, ja)),
+                stringResource(R.string.none_here_marked, stringResource(noneHereLabel(item.type)), dateText(item.noneHereAt ?: 0L)),
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

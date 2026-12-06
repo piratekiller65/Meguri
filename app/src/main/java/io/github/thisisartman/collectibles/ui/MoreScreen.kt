@@ -1149,11 +1149,15 @@ fun MoreScreen(
             Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
         }
 
-        // Each page opens at its top, as on wide screens below (trial 0.8.2, S23: About opened scrolled past its header,
-        // where Help and about had been scrolled)
-        androidx.compose.runtime.key(section) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
+        // A page you go into opens at its top; one you come back up to keeps its place (trial 0.8.2, S23: About opened
+        // where Help and about had been scrolled; then Back from Licences put About at its top)
+        val scrolls = remember { mutableMapOf<String?, androidx.compose.foundation.ScrollState>() }
+        val scroll = remember(section) {
+            val kept = SettingsPages.scrollKept(section)
+            scrolls.keys.retainAll { it in kept }
+            scrolls.getOrPut(section) { androidx.compose.foundation.ScrollState(0) }
         }
+        Column(Modifier.weight(1f).verticalScroll(scroll)) { Body(section) }
     } else Box(Modifier.fillMaxSize()) {
         // What's new is a page here (#300), not the separate sheet that hid Settings (#151, option B); it keeps the
         // version chips and More of #309. After an update, App still shows it in its own sheet (WideWhatsNewSheet)
@@ -1202,6 +1206,13 @@ internal object SettingsPages {
         S_WEEKLY, S_PHOTOS, S_COLLECTIONS, S_CATALOGUE -> S_DATA
         else -> null
     }
+
+    /**
+     * The pages whose scroll is kept while [section] is open: it, the pages above it and the list (trial 0.8.2: About
+     * opened where Help had been scrolled, and after the first fix came back from Licences at its top). A page you go
+     * into starts at its top; one you come back up to is where you left it.
+     */
+    fun scrollKept(section: String?): Set<String?> = generateSequence(section) { parentOf(it) }.toSet() + setOf<String?>(null)
 
     /** The section on the Settings list a page belongs to (itself for a section), for the highlight on a tablet. */
     fun topOf(page: String?): String? = page?.let { p -> generateSequence(p) { parentOf(it) }.last() }

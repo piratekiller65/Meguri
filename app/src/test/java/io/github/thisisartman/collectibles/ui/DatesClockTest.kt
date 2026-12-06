@@ -24,6 +24,14 @@ class DatesClockTest {
         assertEquals("午後8:23", Dates.time(at, Locale.JAPAN))
     }
 
+    // Trial 0.8.2 (S23, English US): dates read "Nov 7, 2026"; the house style is "23 Nov 2026" in every English locale
+    @Test fun englishDatesAreDayMonthYear() {
+        assertEquals("23 Nov 2026", Dates.day(at, Locale.US))
+        assertEquals("23 Nov 2026", Dates.day(at, Locale.UK))
+        assertEquals("23 Nov", Dates.dayShort(at, Locale.US, sameYear = true))
+        assertEquals("2026/11/23", Dates.day(at, Locale.JAPAN))
+    }
+
     @Test fun dateAndTimeUseTheSameClock() {
         Dates.use24 = false
         assert(Dates.dayTime(at, Locale.US).endsWith(", 8:23 PM"))

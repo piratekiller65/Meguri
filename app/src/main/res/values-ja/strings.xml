@@ -741,7 +741,7 @@
     <string name="feedback_with_log">アプリのログを添付（不具合の調査に役立ちます）</string>
     <string name="feedback_send">メールで送る</string>
     <string name="feedback_no_mail_app">メールアプリを開けませんでした。メールアプリを設定してからもう一度お試しください。</string>
-    <string name="regions_builtin">カード・スタンプは以前のバージョンからこの端末にあります。ダウンロードしても記録はそのままで、更新と地図が追加されます。</string>
+    <string name="regions_builtin">カードとスタンプはアプリに入っています。ダウンロードしても記録はそのままで、更新と地図が追加されます。</string>
     <string name="map_credits_title">地図データ</string>
     <string name="item_picture_open">カバー写真を開く</string>
     <plurals name="no_stamp_count"><item quantity="other">スタンプなし %d</item></plurals>
@@ -758,7 +758,7 @@
     <string name="nearby_help_collectibles">スタンプとカードそのもの。「スタンプ」と「カード」に分かれています。</string>
     <string name="nearby_help_again">？をタップすると、いつでもこの説明を表示できます。</string>
     <string name="nearby_help_got_it">OK</string>
-    <string name="nearby_group_type">種類ごとに分ける</string>
+    <string name="nearby_group_type">カテゴリーごとに分ける</string>
     <string name="place_kind_stations">駅</string>
     <string name="place_kind_cities">市町村</string>
     <string name="place_kind_shrines">寺社</string>

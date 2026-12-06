@@ -272,10 +272,10 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
                         RegionPart(
                             stringResource(R.string.catalogue_part_cards),
                             when {
-                                !haveCatalogue -> stringResource(if (pref in local) R.string.catalogue_state_on_phone else R.string.catalogue_state_not) + " · " + size(core.sumOf { it.bytes })
+                                !haveCatalogue -> stringResource(if (pref in local) R.string.catalogue_state_on_phone else R.string.catalogue_state_not) + ", " + size(core.sumOf { it.bytes })
                                 missing.isNotEmpty() -> pluralStringResource(R.plurals.regions_partial, missing.size, missing.size)
-                                catUpdates.isNotEmpty() -> stringResource(R.string.catalogue_state_update) + " · " + size(catUpdates.sumOf { it.bytes })
-                                else -> stringResource(R.string.regions_on_phone_plain) + " · " + size(catalogue.filter { it.id in installed }.sumOf { it.bytes })
+                                catUpdates.isNotEmpty() -> stringResource(R.string.catalogue_state_update) + ", " + size(catUpdates.sumOf { it.bytes })
+                                else -> stringResource(R.string.regions_on_phone_plain) + ", " + size(catalogue.filter { it.id in installed }.sumOf { it.bytes })
                             },
                             note = if (!haveCatalogue && pref in local) stringResource(R.string.regions_builtin) else null,
                         ) {
@@ -307,7 +307,7 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
                                         mapHere -> R.string.regions_on_phone_plain
                                         else -> R.string.catalogue_state_not
                                     },
-                                ) + " · " + size(map.bytes),
+                                ) + ", " + size(map.bytes),
                                 toggle = if (!haveCatalogue) withMap else null, onToggle = { withMap = it }, enabled = !busy,
                             ) {
                                 if (haveCatalogue && !mapHere) Button(
@@ -332,7 +332,7 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
                                 ?: stringResource(R.string.cards_progress, 0, left)
                             left == 0 -> stringResource(R.string.cards_row_all, have)
                             else -> stringResource(R.string.cards_download_sub, have, codes.size)
-                        } + (pictureBytes[pref]?.takeIf { it > 0 }?.let { " · " + size(it) } ?: "")
+                        } + (pictureBytes[pref]?.takeIf { it > 0 }?.let { ", " + size(it) } ?: "")
                         RegionPart(stringResource(R.string.cards_download), sub) {
                             // One picture download at a time, whichever region it is for
                             if (left > 0) Button(
@@ -387,8 +387,8 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        prefectureName(pref, ja) + " · " + pluralStringResource(R.plurals.cards_ask_count, toFetch, toFetch) +
-                            (estimate?.let { " · " + stringResource(R.string.cards_ask_size, size(it)) } ?: ""),
+                        prefectureName(pref, ja) + ", " + pluralStringResource(R.plurals.cards_ask_count, toFetch, toFetch) +
+                            (estimate?.let { ", " + stringResource(R.string.cards_ask_size, size(it)) } ?: ""),
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(stringResource(R.string.cards_ask_body))

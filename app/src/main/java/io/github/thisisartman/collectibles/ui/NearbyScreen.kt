@@ -730,7 +730,9 @@ fun NearbyScreen(
                         val stationIds = remember(list) { list.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
                         val tiles = remember(list, stationIds) { list.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in stationIds } }
                         if (tiles.isEmpty() && loadedRows != null) EmptyNote()
-                        else SheetGrid(columns, listOf(byName, k, columns), topKey = tiles.firstOrNull()?.item?.id) {
+                        // A new search starts at the top, as on Places (trial 0.8.2, S23: "Urawa" opened part-way down,
+                        // Urawa Station out of sight, when the list had been scrolled before)
+                        else SheetGrid(columns, listOf(byName, k, columns, query), topKey = tiles.firstOrNull()?.item?.id) {
                             itemsIndexed(tiles, key = { _, r -> r.item.id }) { i, r ->
                                 // The first row's tallest tile sets the resting height; top padding 4 dp
                                 Box(if (i == 0 && page == pager.currentPage) firstRow else Modifier) {

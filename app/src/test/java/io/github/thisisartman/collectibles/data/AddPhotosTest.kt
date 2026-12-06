@@ -48,6 +48,14 @@ class AddPhotosTest {
         assertEquals(PhotoKind.EKITAG, p.kind)
     }
 
+    // Trial 0.8.2 (S23): a Yahiko Ekitag listed "Yahiko Station" twice, the second being the station stamp of the same name
+    @Test fun aSameNamedItemIsNotListedTwice() {
+        val k = known + PhotoSuggest.Known("yahikostamp", ItemType.EKI_STAMP, "柏崎駅", "Kashiwazaki Station")
+        val p = AddPhotos.build(SharedPhoto("y"), "柏崎駅 2026.11.07", true,
+            PhotoSuggest.Suggestion(PhotoSuggest.Rule.EKITAG, ItemType.EKITAG, PhotoSuggest.Target.Existing("kashiwazaki"), PhotoKind.EKITAG), k)
+        assertEquals(1, p.cands.count { it.nameJa == "柏崎駅" })
+    }
+
     @Test fun readsTheTagDate() {
         val c = Calendar.getInstance().apply { timeInMillis = AddPhotos.tagDate("2026.05.24")!! }
         assertEquals(2026, c.get(Calendar.YEAR)); assertEquals(4, c.get(Calendar.MONTH)); assertEquals(24, c.get(Calendar.DAY_OF_MONTH))

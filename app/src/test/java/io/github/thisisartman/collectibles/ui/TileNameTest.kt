@@ -12,5 +12,6 @@ class TileNameTest {
     @Test fun japaneseStationsKeep駅() = assertEquals("浦佐駅", TileName.short("浦佐駅", ItemType.EKI_STAMP, true))
     @Test fun cardsLoseTheBracketsSoTheCodeShows() = assertEquals("Niigata-ken A001", TileName.short("Niigata-ken (Ryuiki Gesuido) A001", ItemType.MANHOLE_CARD, false))
     @Test fun japaneseCardsLoseTheBracketsToo() = assertEquals("新潟県 A001", TileName.short("新潟県（流域下水道） A001", ItemType.MANHOLE_CARD, true))
-    @Test fun cardsWithoutBracketsAreUntouched() = assertEquals("Nagaoka · Kaen doki", TileName.short("Nagaoka · Kaen doki", ItemType.MANHOLE_CARD, false))
+    // Trial 0.8.2: no middle-dot joins on screen; the data keeps them, the tile shows a comma
+    @Test fun cardsShowACommaForTheDot() = assertEquals("Nagaoka, Kaen doki", TileName.short("Nagaoka · Kaen doki", ItemType.MANHOLE_CARD, false))
 }

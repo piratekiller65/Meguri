@@ -39,8 +39,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Where every release, its downloads and its full notes are. */
@@ -155,5 +153,9 @@ private fun sectionIcon(title: String): ImageVector = when {
 
 /** "29 Nov 2026" / "2026/11/29" in the phone's own style; null when the date is unknown. */
 private fun releaseDate(iso: String?): String? = iso?.let {
-    runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())) }.getOrNull()
+    // Through Dates, so an English (US) phone reads "29 Nov 2026" too (trial 0.8.2)
+    runCatching {
+        val day = LocalDate.parse(it)
+        Dates.day(java.util.Calendar.getInstance().apply { clear(); set(day.year, day.monthValue - 1, day.dayOfMonth, 12, 0) }.timeInMillis, Locale.getDefault())
+    }.getOrNull()
 }

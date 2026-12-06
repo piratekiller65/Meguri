@@ -138,8 +138,8 @@ class PlacesTest {
         assertEquals("浦佐駅", Places.name(station, japanese = true))
         val card = Place(listOf(row("tsubame", ItemType.MANHOLE_CARD, 37.6, 138.9, nameJa = "燕市 合併20周年", romaji = "Tsubame · 20 years as one city", placeName = "燕市役所 2階 下水道課 20番窓口（土日祝は夜間休日受付）")))
         assertEquals("燕市役所", Places.name(card, japanese = true))
-        // The place names are Japanese only: in English the card's own name
-        assertEquals("Tsubame · 20 years as one city", Places.name(card, japanese = false))
+        // The place names are Japanese only: in English the card's own name, its " · " shown as a comma (trial 0.8.2)
+        assertEquals("Tsubame, 20 years as one city", Places.name(card, japanese = false))
         val noPlace = Place(listOf(row("dam", ItemType.DAM_CARD, 37.0, 139.0, nameJa = "奥只見ダム")))
         assertEquals("奥只見ダム", Places.name(noPlace, japanese = true))
         assertEquals("新潟県下水道公社", Places.shortPlace("新潟県下水道公社（新潟浄化センター管理棟 2階事務室）"))

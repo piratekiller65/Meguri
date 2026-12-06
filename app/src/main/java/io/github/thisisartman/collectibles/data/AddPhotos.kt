@@ -77,7 +77,10 @@ object AddPhotos {
         val cands = mutableListOf<Cand>()
         match?.let { cands += Cand(it.id, it.nameJa, it.nameRomaji, if (exact) Why.NAME else Why.CLOSE) }
         val also = if (core == null || core.length < 2) emptyList()
-        else known.filter { it.id != existing && it.type in STATION_TYPES && PhotoSuggest.fold(it.nameJa).contains(core) }
+        // Not the matched item again under another type (trial 0.8.2: Yahiko's Ekitag and station stamp both listed as
+        // "Yahiko Station"); the Type chips decide which square the photo fills
+        else known.filter { it.id != existing && it.type in STATION_TYPES && PhotoSuggest.fold(it.nameJa).contains(core) &&
+            (match == null || PhotoSuggest.fold(it.nameJa) != PhotoSuggest.fold(match.nameJa)) }
             .distinctBy { it.nameJa }.take(3)
         also.forEach { cands += Cand(it.id, it.nameJa, it.nameRomaji, Why.ALSO_HAS, core) }
         // A read name nothing on the phone has: a custom spot, picked only when nothing in the list is close

@@ -762,7 +762,7 @@
     <string name="feedback_with_log">Include the app log (helps with bugs)</string>
     <string name="feedback_send">Send by email</string>
     <string name="feedback_no_mail_app">No mail app could open this. Install or set up a mail app and try again.</string>
-    <string name="regions_builtin">Its cards and stamps are already on this phone, from the earlier version. Downloading keeps your finds and adds updates and the map.</string>
+    <string name="regions_builtin">Its cards and stamps come with the app. Downloading keeps your finds and adds updates and the map.</string>
     <string name="map_credits_title">Map data</string>
     <string name="item_picture_open">Open cover photo</string>
     <plurals name="no_stamp_count"><item quantity="one">%d has no stamp</item><item quantity="other">%d have no stamp</item></plurals>
@@ -779,7 +779,7 @@
     <string name="nearby_help_collectibles">the stamps and cards themselves, split into Stamps and Cards.</string>
     <string name="nearby_help_again">Tap ? any time to see this again.</string>
     <string name="nearby_help_got_it">Got it</string>
-    <string name="nearby_group_type">Group by type</string>
+    <string name="nearby_group_type">Group by category</string>
     <string name="place_kind_stations">Stations</string>
     <string name="place_kind_cities">Cities and towns</string>
     <string name="place_kind_shrines">Shrines and temples</string>

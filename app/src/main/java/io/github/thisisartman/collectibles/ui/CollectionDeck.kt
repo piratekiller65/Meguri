@@ -401,7 +401,12 @@ private fun DeckButton(label: String, enabled: Boolean, filled: Boolean, small: 
             else OutlinedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }, colors = IconButtonDefaults.outlinedIconButtonColors()) { icon() }
         }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Dimmed with its circle when off, at Material's 38% for disabled content (trial 0.8.2, S23: after "All checked"
+        // the words stayed full strength and read as live)
+        Text(
+            label, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.let { if (enabled) it else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) },
+        )
     }
 }
 

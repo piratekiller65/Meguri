@@ -28,7 +28,8 @@ object TileName {
         ItemType.ROADSIDE_STATION ->
             if (japanese) name.removePrefix("道の駅").trim() else name.removePrefix("Michi-no-Eki").removePrefix("Michi-no-eki").trim()
         // "Niigata-ken (Ryuiki Gesuido) A001" was cut before its code (#146): the part in brackets goes
-        ItemType.MANHOLE_CARD -> name.replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").trim()
+        // and the data's " · " shows as a comma (trial 0.8.2: no middle-dot joins on screen)
+        ItemType.MANHOLE_CARD -> name.replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").replace(" · ", ", ").trim()
         else -> name
     }.ifBlank { name }
 }
@@ -39,7 +40,7 @@ object TileName {
  */
 @androidx.compose.runtime.Composable
 fun Item.shortName(japanese: Boolean): String =
-    if (type == ItemType.MANHOLE_CARD) displayName(japanese).replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").trim()
+    if (type == ItemType.MANHOLE_CARD) displayName(japanese).replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").replace(" · ", ", ").trim()
     else tileLabel(japanese)
 
 /**
@@ -163,7 +164,7 @@ internal fun ekitagNote(note: String, japanese: Boolean): String? {
     if (month !in 1..12 || day !in 1..31) return null
     val branch = m.groups[4]?.value?.takeIf { it.isNotBlank() }
     return if (japanese) "${y}年${month}月${day}日からエキタグあり" + (branch?.let { "（$it）" } ?: "") + "。タッチする場所はエキタグアプリで確認できます。"
-    else "Ekitag since ${MONTHS[month - 1]} $day, $y" + (branch?.let { " ($it)" } ?: "") + ". The Ekitag app shows where to tap it."
+    else "Ekitag since $day ${MONTHS[month - 1]} $y" + (branch?.let { " ($it)" } ?: "") + ". The Ekitag app shows where to tap it."
 }
 
 /** The separator between parts of a line: " | " in English (owner, 2026-12-02: the dot felt odd), "・" in Japanese. */

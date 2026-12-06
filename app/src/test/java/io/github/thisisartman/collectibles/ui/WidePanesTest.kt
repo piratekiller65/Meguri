@@ -41,6 +41,14 @@ class WidePanesTest {
         assertTrue(WideLayout.paneBackInside(portrait = false, pageOpen = true, innerPage = true))
     }
 
+    // Trial 0.8.2 (S23): About opened where Help had been scrolled; then Back from Licences put About at its top
+    @Test fun `a page keeps its scroll only while it or a page under it is open`() {
+        assertEquals(setOf("licences", "about", "help", null), SettingsPages.scrollKept("licences"))
+        assertFalse("about" in SettingsPages.scrollKept("help"))
+        assertFalse("help" in SettingsPages.scrollKept("look"))
+        assertEquals(setOf<String?>(null), SettingsPages.scrollKept(null))
+    }
+
     @Test fun `settings opens on Appearance sideways`() {
         assertEquals("look", WideLayout.paneDetail(null, SettingsPages.all, portrait = false))
         assertNull(WideLayout.paneDetail(null, SettingsPages.all, portrait = true))

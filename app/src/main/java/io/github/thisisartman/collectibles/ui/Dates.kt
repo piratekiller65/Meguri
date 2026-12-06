@@ -31,7 +31,20 @@ object Dates {
     fun timeFormat(locale: Locale = Locale.getDefault()) = java.text.SimpleDateFormat(timePattern(locale), locale)
     fun time(ms: Long, locale: Locale = Locale.getDefault()): String = timeFormat(locale).format(Date(ms))
 
-    fun day(ms: Long, locale: Locale): String = DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(ms))
+    /**
+     * "23 Nov 2026" in English whatever the region (trial 0.8.2: an English (US) phone read "Nov 7, 2026"; the
+     * house style puts the day first), the phone's medium date in other languages ("2026/11/23").
+     */
+    fun day(ms: Long, locale: Locale): String =
+        if (locale.language == "en") java.text.SimpleDateFormat("d MMM yyyy", locale).format(Date(ms))
+        else DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(ms))
+
+    /** A day without its year when [sameYear] ("23 Nov", "11月23日"), else as [day]. */
+    fun dayShort(ms: Long, locale: Locale, sameYear: Boolean): String = when {
+        !sameYear -> day(ms, locale)
+        locale.language == "en" -> java.text.SimpleDateFormat("d MMM", locale).format(Date(ms))
+        else -> java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMd"), locale).format(Date(ms))
+    }
     fun dayTime(ms: Long, locale: Locale): String =
         day(ms, locale) + (if (locale.language == "ja") " " else ", ") + time(ms, locale)
     fun day(context: Context, ms: Long): String = day(ms, context.resources.configuration.locales[0])
@@ -66,11 +79,10 @@ fun dateText(ms: Long): String = Dates.day(ms, LocalConfiguration.current.locale
 @Composable
 fun dateTimeText(ms: Long): String = Dates.dayTime(ms, LocalConfiguration.current.locales[0])
 
-/** A day without its year when it is this year ("Nov 21", "11月21日"), for the Trip report's day chips (#147). */
+/** A day without its year when it is this year ("21 Nov", "11月21日"), for the Trip report's day chips (#147). */
 @Composable
 fun shortDateText(ms: Long): String {
     val locale = LocalConfiguration.current.locales[0]
     val year = { t: Long -> Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.YEAR) }
-    val skeleton = if (year(ms) == year(System.currentTimeMillis())) "MMMd" else "yMMMd"
-    return java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(Date(ms))
+    return Dates.dayShort(ms, locale, sameYear = year(ms) == year(System.currentTimeMillis()))
 }

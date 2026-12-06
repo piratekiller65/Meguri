@@ -1,6 +1,7 @@
 package io.github.thisisartman.collectibles.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -70,7 +71,7 @@ private val BUILT_IN = listOf(ItemType.MANHOLE_CARD, ItemType.DAM_CARD, ItemType
  * a new one and it becomes a kind of its own (a museum stamp, a kind of card Meguri doesn't know), with its own tile
  * in My book. Where and what you paid are optional.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NewItemScreen(
     vm: MainViewModel, onBack: () -> Unit, onSaved: (itemId: String, findId: String, withPhoto: Boolean) -> Unit,
@@ -106,6 +107,11 @@ fun NewItemScreen(
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // Picking a place result keeps the form where it was, with the chosen place in view (trial 0.8.2, S23: the form
+    // jumped to its top when the focused search field left it)
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val placeAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var placePicked by remember { mutableStateOf(false) }
 
     val options = BUILT_IN.map { KindOption(stringResource(it.label()), it.category(), it) } +
         customTypes.map { KindOption(it.name, it.category(), ItemType.CUSTOM, it.id) }
@@ -318,7 +324,8 @@ fun NewItemScreen(
             )
             val p = place
             if (p != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (placePicked) LaunchedEffect(p) { placeAt.bringIntoView(); placePicked = false }
+                Row(Modifier.bringIntoViewRequester(placeAt), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(p.name, style = MaterialTheme.typography.bodyMedium)
                         p.address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
@@ -354,6 +361,8 @@ fun NewItemScreen(
                     list.forEach { h ->
                         Column(
                             Modifier.fillMaxWidth().tapShape {
+                                focus.clearFocus()
+                                placePicked = true
                                 place = h; hits = null
                                 // Fill only an empty name, so nothing you typed is overwritten
                                 if (name.isBlank()) name = (if (ja) h.nameJa else h.nameEn) ?: h.name
