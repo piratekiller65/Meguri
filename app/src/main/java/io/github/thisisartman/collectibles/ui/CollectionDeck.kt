@@ -278,7 +278,8 @@ private fun ChoiceList(
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        stringResource(R.string.count, have, list.size),
+                        // A place marked "No stamp here" is out of the total, as on My book (trial 0.8.2, Poco: 26 / 390 here, 26/389 there)
+                        stringResource(R.string.count, have, list.count { !it.noneHere }),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
