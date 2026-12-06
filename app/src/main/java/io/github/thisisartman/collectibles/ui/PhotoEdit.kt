@@ -3,6 +3,7 @@ package io.github.thisisartman.collectibles.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.semantics.contentDescription
@@ -394,6 +395,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             // Back to Free on the corners it opens on: the card the app found, or the whole photo
             quad = autoQuad ?: EditQuad.whole(s.width.toFloat(), s.height.toFloat())
             frame = Frame.FREE
+            // A "couldn't find" note from an earlier Auto-crop no longer applies (trial 0.8.2, Poco: it stayed)
+            autoNone = false
         }
 
         fun rotate() {
@@ -676,8 +679,21 @@ private fun FreeCanvas(bmp: Bitmap, turns: Int, degrees: Float, quad: FloatArray
     val move = androidx.compose.runtime.rememberUpdatedState(onDrag)
     val label = stringResource(R.string.photo_edit_corner_handle)
     val accent = MaterialTheme.colorScheme.primary
+    // The corners sit at the screen's sides when the photo fills the width, inside Android's back-swipe strip: a
+    // corner dragged inward also went Back and asked to discard (trial 0.8.2, Poco). Each corner's 48 dp target is
+    // kept out of the system gestures (Android allows 200 dp of each side; two corners use 96)
+    fun cornerBox(k: Int): (androidx.compose.ui.layout.LayoutCoordinates) -> Rect = { c ->
+        val q = latest.value
+        if (q.size < 8) Rect.Zero else {
+            val (s, ox, oy) = EditGeometry.fit(fw, fh, c.size.width.toFloat(), c.size.height.toFloat())
+            Rect(Offset(ox + q[2 * k] * s, oy + q[2 * k + 1] * s), slopPx)
+        }
+    }
     Canvas(
-        Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(bmp, turns) {
+        Modifier.fillMaxSize()
+            .systemGestureExclusion(cornerBox(0)).systemGestureExclusion(cornerBox(1))
+            .systemGestureExclusion(cornerBox(2)).systemGestureExclusion(cornerBox(3))
+            .semantics { contentDescription = label }.pointerInput(bmp, turns) {
             detectDragGestures(
                 onDragStart = { at ->
                     val (s, ox, oy) = EditGeometry.fit(fw, fh, size.width.toFloat(), size.height.toFloat())
