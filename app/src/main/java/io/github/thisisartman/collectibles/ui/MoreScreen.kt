@@ -1149,7 +1149,11 @@ fun MoreScreen(
             Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
         }
 
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
+        // Each page opens at its top, as on wide screens below (trial 0.8.2, S23: About opened scrolled past its header,
+        // where Help and about had been scrolled)
+        androidx.compose.runtime.key(section) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
+        }
     } else Box(Modifier.fillMaxSize()) {
         // What's new is a page here (#300), not the separate sheet that hid Settings (#151, option B); it keeps the
         // version chips and More of #309. After an update, App still shows it in its own sheet (WideWhatsNewSheet)
