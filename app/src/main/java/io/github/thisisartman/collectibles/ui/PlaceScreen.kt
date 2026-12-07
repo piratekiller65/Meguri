@@ -7,6 +7,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,15 +139,16 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             ),
             enabled = place != null,
         )
-        // In the tablet's Nearby sheet (#151, option A): a compact row with Back and the kind; on the phone the top bar
+        // In the tablet's Nearby sheet (#151, option A): a compact row with Back and the kind. On the phone no top bar
+        // (owner, 2026-12-08, board 9): Back sits on the picture
         if (inSheet) Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
             Box(Modifier.weight(1f)) {
                 Text(place?.let { stringResource(it.kind.one()) } ?: "", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-        } else TopAppBar(
+        } else if (place == null) TopAppBar(
             windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-            title = { Text(place?.let { stringResource(it.kind.one()) } ?: "") },
+            title = { },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) } },
         )
         if (place == null) return@Column
@@ -237,39 +244,35 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             heroUri, onClose = { big = false },
             onEdit = hero?.takeIf { io.github.thisisartman.collectibles.photo.PhotoStore.isApp(heroUri) }?.let { (p, _) -> { big = false; tidyEdit = p to EditStart.NONE } },
         )
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            item {
-                PlaceHero(heroUri, place.things, onOpen = { big = true }) {
-                    // Every thing's sheet, collected or not: its hours, None here, Edit and the reports
-                    var more by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(
-                            onClick = { more = true },
-                            colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.45f), contentColor = Color.White),
-                        ) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options)) }
-                        DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
-                            shown.forEachIndexed { i, t ->
-                                DropdownMenuItem(
-                                    text = { Text(if (shown.size == 1) stringResource(R.string.place_details) else stringResource(R.string.place_details_of, chipLabel(i))) },
-                                    onClick = { more = false; sheetFor = t.item.id },
-                                )
-                            }
-                        }
+        // Every thing's sheet from the picture's ⋮, collected or not: its hours, None here, Edit and the reports
+        val heroMenu: @Composable () -> Unit = {
+            var more by remember { mutableStateOf(false) }
+            Box {
+                IconButton(
+                    onClick = { more = true },
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.45f), contentColor = Color.White),
+                ) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options)) }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    shown.forEachIndexed { i, t ->
+                        DropdownMenuItem(
+                            text = { Text(if (shown.size == 1) stringResource(R.string.place_details) else stringResource(R.string.place_details_of, chipLabel(i))) },
+                            onClick = { more = false; sheetFor = t.item.id },
+                        )
                     }
                 }
             }
+        }
+        val body: @Composable () -> Unit = {
             hero?.takeIf { (p, type) -> untidied(type, p) && p.id !in tidy.notNow }?.let { (p, type) ->
-                item {
-                    TidyBubble(
-                        boost = PhotoBundle.cropsStamp(type, p.role),
-                        onCrop = { tidyEdit = p to EditStart.AUTO_CROP },
-                        onBoost = { tidyEdit = p to EditStart.BOOST },
-                        onNotNow = { tidy.dismiss(p.id) },
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp),
-                    )
-                }
+                TidyBubble(
+                    boost = PhotoBundle.cropsStamp(type, p.role),
+                    onCrop = { tidyEdit = p to EditStart.AUTO_CROP },
+                    onBoost = { tidyEdit = p to EditStart.BOOST },
+                    onNotNow = { tidy.dismiss(p.id) },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                )
             }
-            item {
+            run {
                 PlaceHeader(
                     place.anchor.item, Places.name(place, ja), Places.name(place, !ja).takeIf { it != Places.name(place, ja) },
                     place.kind.icon(), stringResource(place.kind.one()),
@@ -281,7 +284,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                     meters = vm.distanceTo(place.anchor),
                 )
             }
-            item {
+            run {
                 Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).tipAnchor(TipId.PLACE).tourTarget(TourStep.PLACE)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         shown.forEachIndexed { i, t ->
@@ -298,9 +301,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                     )
                 }
             }
-            item {
-                Box(Modifier.tourTarget(TourStep.PHOTO)) { SectionTitle(stringResource(R.string.place_your_photos)) }
-            }
+            Box(Modifier.tourTarget(TourStep.PHOTO)) { SectionTitle(stringResource(R.string.place_your_photos)) }
             // Each thing's photos under its name: tap a photo to see it, change its kind, make it the cover or remove
             // it; tap a dotted square to add one. A picture stored on two things here shows once, under the first (#296)
             val sectionPhotos = io.github.thisisartman.collectibles.data.SamePhoto.once(
@@ -310,7 +311,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                 },
             )
             sections.forEachIndexed { i, s ->
-                item(key = "photos-" + s.main.item.id) {
+                androidx.compose.runtime.key("photos-" + s.main.item.id) {
                     if (sections.size > 1) {
                         val label = labels[i].let { l -> if (labels.count { it == l } > 1) l + sep() + s.main.item.displayName(ja) else l }
                         Text(
@@ -325,8 +326,13 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                     )
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
+            Spacer(Modifier.height(24.dp))
         }
+
+        if (inSheet) Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            PlaceHero(heroUri, place.things, onOpen = { big = true }, menu = heroMenu)
+            body()
+        } else FixedHeroPage(heroUri, place.things, onOpen = { big = true }, onBack = onBack, menu = heroMenu, body = body)
 
         val open = sheetFor?.let { sid -> shown.firstOrNull { it.item.id == sid } }
         if (open != null) {
@@ -370,6 +376,78 @@ private fun rememberTidyNotNow(context: Context): TidyNotNow {
     val prefs = remember { context.getSharedPreferences("place_page", Context.MODE_PRIVATE) }
     var set by remember { mutableStateOf(prefs.getStringSet("tidy_not_now", emptySet()).orEmpty().toSet()) }
     return TidyNotNow(set) { id -> set = set + id; prefs.edit().putStringSet("tidy_not_now", set).apply() }
+}
+
+/**
+ * The phone's place page (owner, 2026-12-08, board 9): the picture edge to edge and square, fixed at the top and
+ * reaching up under the status bar, with Back and ⋮ on it; the page is a sheet with round top corners that scrolls up
+ * over the picture, and can always scroll far enough to cover it. No picture yet: a lower band with the ring. Back and
+ * ⋮ fade as the sheet comes up to them (the phone's back gesture still works).
+ */
+@Composable
+private fun ColumnScope.FixedHeroPage(
+    uri: String?, things: List<ItemRow>, onOpen: () -> Unit, onBack: () -> Unit, menu: @Composable () -> Unit, body: @Composable () -> Unit,
+) {
+    val openPicture = stringResource(R.string.item_picture_open)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(density)
+    val scroll = rememberScrollState()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        val heroH = if (uri != null) maxWidth else maxWidth / 2
+        val pageH = maxHeight
+        val overlap = 24.dp
+        // The picture, fixed; drawn up under the status bar, with a light shade there so the clock stays readable
+        Box(
+            Modifier.fillMaxWidth().layout { m, c ->
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, heroH.roundToPx() + statusTop))
+                layout(c.maxWidth, heroH.roundToPx()) { p.place(0, -statusTop) }
+            }.background(MaterialTheme.colorScheme.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.fillMaxSize().padding(top = with(density) { statusTop.toDp() }), contentAlignment = Alignment.Center) {
+                if (uri != null) {
+                    val (bmp, done) = rememberPicture(uri, 1200)
+                    when {
+                        bmp != null -> Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        done -> SectorRing(things, 120.dp, asPlace = true)
+                        else -> CircularProgressIndicator()
+                    }
+                } else SectorRing(things, 96.dp, asPlace = true)
+            }
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(with(density) { statusTop.toDp() } + 24.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))),
+            )
+        }
+        // The page, scrolling over the picture: the gap above it opens the picture
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            Spacer(
+                Modifier.fillMaxWidth().height(heroH - overlap).then(
+                    if (uri != null) Modifier.clickable(onClickLabel = openPicture, role = androidx.compose.ui.semantics.Role.Image) { onOpen() } else Modifier,
+                ),
+            )
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = pageH)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.background)
+                    .padding(top = 8.dp),
+            ) { body() }
+        }
+        // Back and ⋮ on the picture, fading as the sheet's edge reaches them
+        val edge = with(density) { (heroH - overlap).toPx() } - scroll.value
+        val below = with(density) { 64.dp.toPx() }
+        val shown = ((edge - below) / with(density) { 24.dp.toPx() }).coerceIn(0f, 1f)
+        if (shown > 0f) Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).alpha(shown),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onBack,
+                colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.45f), contentColor = Color.White),
+            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
+            Spacer(Modifier.weight(1f))
+            menu()
+        }
+    }
 }
 
 /** The place's picture, large, with the ⋮ menu over its corner; no picture yet, the place's ring. Tap to see it whole. */
@@ -427,33 +505,43 @@ private fun PlaceHeader(item: Item, name: String, other: String?, kindIcon: andr
         // No address line (owner, 2026-12-08: "city, prefecture is enough with the directions button"): the chip, the
         // lines and distance, and Directions at the row's end
         val toPlace = item.lat != null && item.lng != null && (meters == null || meters >= HERE_M)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            FlowRow(
-                Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                val pref = item.prefecture?.takeIf { it.isNotBlank() }
-                if (pref != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                    Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        // The city in Japanese only: the catalogue has no English city names, so English shows the prefecture
-                        val town = item.municipality?.takeIf { ja && it.isNotBlank() }
-                        Text(listOfNotNull(prefectureName(pref, ja), town).joinToString(" "), style = MaterialTheme.typography.labelLarge)
-                    }
+        // The place chip with Directions right after it, the chip's height (owner's hand edit on board 9, 2026-12-08);
+        // the button is drawn 30 dp but takes taps over 48 dp. The lines and distance on the line under them
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val pref = item.prefecture?.takeIf { it.isNotBlank() }
+            if (pref != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    // The city in Japanese only: the catalogue has no English city names, so English shows the prefecture
+                    val town = item.municipality?.takeIf { ja && it.isNotBlank() }
+                    Text(listOfNotNull(prefectureName(pref, ja), town).joinToString(" "), style = MaterialTheme.typography.labelLarge)
                 }
-                if (details.isNotBlank()) Text(
-                    details, Modifier.align(Alignment.CenterVertically),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             // Standing at the place, directions help nobody
-            if (toPlace) FilledTonalIconButton(onClick = { openDirections(context, item, meters) }, modifier = Modifier.padding(start = 8.dp).size(48.dp)) {
-                Icon(
-                    painterResource(R.drawable.ic_directions),
-                    contentDescription = distanceText(meters)?.let { stringResource(R.string.item_directions, it) } ?: stringResource(R.string.item_directions_plain),
-                )
+            if (toPlace) {
+                val label = distanceText(meters)?.let { stringResource(R.string.item_directions, it) } ?: stringResource(R.string.item_directions_plain)
+                Box(
+                    // 48 dp to tap, pulled left so the drawn button sits 8 dp after the chip (9 dp margin inside the 48)
+                    Modifier.offset(x = if (pref != null) (-1).dp else (-9).dp).size(48.dp).clip(CircleShape)
+                        .clickable(onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { openDirections(context, item, meters) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(Modifier.size(30.dp), shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                painterResource(R.drawable.ic_directions), contentDescription = label,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
+        if (details.isNotBlank()) Text(
+            details, Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

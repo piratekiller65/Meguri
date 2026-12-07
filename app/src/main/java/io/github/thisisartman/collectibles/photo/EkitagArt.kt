@@ -163,9 +163,13 @@ object EkitagArt {
         return if (useColour) rgb(med(crs), med(cgs), med(cbs)) else rgb(med(rs), med(gs), med(bs))
     }
 
+    /** The stamp's share of the picture's width (owner, 2026-12-08, board 9 pick 6). */
+    const val STAMP_SHARE = 0.80f
+
     /**
-     * The station's picture from an Ekitag screenshot (owner, 2026-12-08): the stamp cut out plain, on white, filling a
-     * [size] square, with no title or tint; null when no stamp is found, and the screenshot is kept.
+     * The station's picture from an Ekitag screenshot (owner, 2026-12-08, board 9 pick 6): the stamp cut out at
+     * [STAMP_SHARE] of a [size] square, on a pale wash of its ink colour with a soft shadow, as the old template had,
+     * with no title; null when no stamp is found, and the screenshot is kept.
      */
     fun crop(screenshot: Bitmap, size: Int = 1200): Bitmap? {
         val scale = min(1f, WORK.toFloat() / screenshot.width)
@@ -174,15 +178,31 @@ object EkitagArt {
         val px = IntArray(sw * sh).also { small.getPixels(it, 0, sw, 0, 0, sw, sh) }
         if (small !== screenshot) small.recycle()
         val f = find(px, sw, sh) ?: return null
+        val inkColour = ink(px, sw, f)
         val src = Rect((f.x / scale).toInt(), (f.y / scale).toInt(), ((f.x + f.w) / scale).toInt().coerceAtMost(screenshot.width), ((f.y + f.h) / scale).toInt().coerceAtMost(screenshot.height))
+        // The stamp with its shape as alpha, so the wash shows around a round stamp
+        val stamp = Bitmap.createBitmap(src.width(), src.height(), Bitmap.Config.ARGB_8888)
+        Canvas(stamp).apply {
+            drawBitmap(screenshot, src, Rect(0, 0, src.width(), src.height()), null)
+            val maskBmp = Bitmap.createBitmap(f.w, f.h, Bitmap.Config.ARGB_8888)
+            maskBmp.setPixels(IntArray(f.w * f.h) { if (f.inside[it]) Color.BLACK else Color.TRANSPARENT }, 0, f.w, 0, 0, f.w, f.h)
+            drawBitmap(maskBmp, null, Rect(0, 0, src.width(), src.height()), Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+            maskBmp.recycle()
+        }
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
-        c.drawColor(Color.WHITE)
-        val room = size * 0.94f
-        val k = min(room / src.width(), room / src.height())
-        val dw = src.width() * k; val dh = src.height() * k
+        // Square corners: the picture runs edge to edge at the top of the page
+        c.drawColor(Color.rgb(255 - ((255 - Color.red(inkColour)) * 0.14f).toInt(), 255 - ((255 - Color.green(inkColour)) * 0.14f).toInt(), 255 - ((255 - Color.blue(inkColour)) * 0.14f).toInt()))
+        val room = size * STAMP_SHARE
+        val k = min(room / stamp.width, room / stamp.height)
+        val dw = stamp.width * k; val dh = stamp.height * k
         val left = (size - dw) / 2; val top = (size - dh) / 2
-        c.drawBitmap(screenshot, src, RectF(left, top, left + dw, top + dh), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        val dst = RectF(left, top, left + dw, top + dh)
+        val shadow = stamp.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(14f / k, BlurMaskFilter.Blur.NORMAL) }, IntArray(2))
+        c.drawBitmap(shadow, null, RectF(dst.left, dst.top + size * 0.009f, dst.right, dst.bottom + size * 0.009f), Paint(Paint.FILTER_BITMAP_FLAG).apply { color = Color.argb(56, 0, 0, 0) })
+        shadow.recycle()
+        c.drawBitmap(stamp, null, dst, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        stamp.recycle()
         return out
     }
 
