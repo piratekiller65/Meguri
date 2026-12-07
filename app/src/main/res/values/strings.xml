@@ -933,6 +933,7 @@
     <string name="place_details">Details</string>
     <string name="place_details_of">%1$s details</string>
     <string name="place_chip_camera">Collect with the camera</string>
+    <string name="place_chip_screenshot">Collect with a screenshot</string>
     <string name="place_chip_open">Open %1$s</string>
     <string name="place_close">Close</string>
     <string name="tidy_title">Tidy this photo?</string>

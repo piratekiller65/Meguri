@@ -911,6 +911,7 @@
     <string name="place_details">詳細</string>
     <string name="place_details_of">%1$sの詳細</string>
     <string name="place_chip_camera">カメラで集める</string>
+    <string name="place_chip_screenshot">スクリーンショットで集める</string>
     <string name="place_chip_open">%1$sを開く</string>
     <string name="place_close">閉じる</string>
     <string name="tidy_title">この写真を整えますか？</string>

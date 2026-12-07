@@ -207,12 +207,28 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
         // Hold a chip: the camera; still to get, it is collected with the photo (backing out of the camera undoes it)
         // Backing out of the camera keeps it collected, dated today (owner, 2026-12-08), unlike Take photo on a thing
         // still to get elsewhere (S24 finding 7), so the find is not marked new
+        // A thing with a photo already just opens its sheet; an Ekitag is a screenshot, so the photo picker, not the
+        // camera (owner, 2026-12-08)
+        fun hasPhoto(t: ItemRow) = findsById[t.item.id].orEmpty().any { it.photos.isNotEmpty() }
         fun camera(t: ItemRow) {
+            if (hasPhoto(t)) { sheetFor = t.item.id; return }
             confirm()
             val kind = defaultKind(t.item.type)
             val latest = findsById[t.item.id]?.firstOrNull()?.find?.id
+            if (t.item.type == ItemType.EKITAG) {
+                // Collected now, dated today, as with the camera; the screenshot goes on that find
+                if (latest == null) vm.gotIt(t, named(t))
+                choose(t)
+                return
+            }
             if (latest != null) { vm.nextPhotoKind(latest, kind); photo.capture(latest) }
             else vm.gotIt(t, named(t)) { id -> vm.nextPhotoKind(id, kind); photo.capture(id) }
+        }
+        @Composable
+        fun holdLabel(t: ItemRow, label: String) = when {
+            hasPhoto(t) -> stringResource(R.string.place_chip_open, label)
+            t.item.type == ItemType.EKITAG -> stringResource(R.string.place_chip_screenshot)
+            else -> stringResource(R.string.place_chip_camera)
         }
 
         // Tidy this photo? (owner, 2026-12-08): Crop or Boost opens the edit screen doing it; Not now is remembered
@@ -291,7 +307,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
                             ThingChip(
                                 t, chipLabel(i),
                                 onTap = { if (t.collected || t.noneHere) sheetFor = t.item.id else collect(t) },
-                                onHold = { camera(t) },
+                                onHold = { camera(t) }, holdLabel = holdLabel(t, chipLabel(i)),
                             )
                         }
                     }
@@ -551,7 +567,7 @@ private fun PlaceHeader(item: Item, name: String, other: String?, kindIcon: andr
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ThingChip(t: ItemRow, label: String, onTap: () -> Unit, onHold: () -> Unit) {
+private fun ThingChip(t: ItemRow, label: String, onTap: () -> Unit, onHold: () -> Unit, holdLabel: String) {
     val c = MaterialTheme.colorScheme
     val shape = CircleShape
     val bg = if (t.collected) c.primary else if (t.noneHere) Color.Transparent else c.surfaceContainerHighest
@@ -568,7 +584,7 @@ private fun ThingChip(t: ItemRow, label: String, onTap: () -> Unit, onHold: () -
         border = if (t.collected) null else BorderStroke(1.dp, if (t.noneHere) c.outlineVariant else c.outline),
         modifier = Modifier.heightIn(min = 48.dp).padding(vertical = 4.dp).clip(shape)
             .combinedClickable(
-                onClickLabel = tapLabel, onLongClickLabel = stringResource(R.string.place_chip_camera),
+                onClickLabel = tapLabel, onLongClickLabel = holdLabel,
                 onClick = onTap, onLongClick = onHold,
             )
             .semantics { stateDescription = state },
@@ -717,15 +733,22 @@ private fun ThingSheet(
             if (t.collected && photos.isEmpty()) {
                 Text(stringResource(R.string.place_photo_q), Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onTake, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.place_take_photo), maxLines = 1)
-                    }
-                    FilledTonalButton(onClick = onChoose, modifier = Modifier.heightIn(min = 48.dp)) {
+                    // An Ekitag is a screenshot from its app: no camera (owner, 2026-12-08), so Choose is the one button
+                    if (item.type == ItemType.EKITAG) Button(onClick = onChoose, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.place_choose_photo), maxLines = 1)
+                    } else {
+                        Button(onClick = onTake, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.place_take_photo), maxLines = 1)
+                        }
+                        FilledTonalButton(onClick = onChoose, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.place_choose_photo), maxLines = 1)
+                        }
                     }
                 }
             }
