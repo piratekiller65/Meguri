@@ -198,7 +198,15 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
         // Tap a chip: collected at once, dated today, and its sheet opens to add a photo or change the day (board 7)
         fun collect(t: ItemRow) { confirm(); vm.gotIt(t, named(t)); sheetFor = t.item.id }
         // Hold a chip: the camera; still to get, it is collected with the photo (backing out of the camera undoes it)
-        fun camera(t: ItemRow) { confirm(); thingActions(t).takePhoto(defaultKind(t.item.type)) }
+        // Backing out of the camera keeps it collected, dated today (owner, 2026-12-08), unlike Take photo on a thing
+        // still to get elsewhere (S24 finding 7), so the find is not marked new
+        fun camera(t: ItemRow) {
+            confirm()
+            val kind = defaultKind(t.item.type)
+            val latest = findsById[t.item.id]?.firstOrNull()?.find?.id
+            if (latest != null) { vm.nextPhotoKind(latest, kind); photo.capture(latest) }
+            else vm.gotIt(t, named(t)) { id -> vm.nextPhotoKind(id, kind); photo.capture(id) }
+        }
 
         // Tidy this photo? (owner, 2026-12-08): Crop or Boost opens the edit screen doing it; Not now is remembered
         val tidy = rememberTidyNotNow(context)
@@ -394,8 +402,7 @@ private fun PlaceHero(uri: String?, things: List<ItemRow>, onOpen: () -> Unit, m
 
 /**
  * The name in the app's language, large, with the other language under it and the kind beside it (board 6); the
- * prefecture as a chip with the lines, distance and count; the address as kept (the catalogue has it in Japanese
- * only) with a round Directions button.
+ * prefecture (and city, in Japanese) as a chip with the lines, distance and count, and a round Directions button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -414,29 +421,30 @@ private fun PlaceHeader(item: Item, name: String, other: String?, kindIcon: andr
                 Text(kind, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        FlowRow(
-            Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            val pref = item.prefecture?.takeIf { it.isNotBlank() }
-            if (pref != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    val town = item.municipality?.takeIf { ja && it.isNotBlank() }
-                    Text(listOfNotNull(prefectureName(pref, ja), town).joinToString(" "), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            if (details.isNotBlank()) Text(
-                details, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        // No address line (owner, 2026-12-08: "city, prefecture is enough with the directions button"): the chip, the
+        // lines and distance, and Directions at the row's end
         val toPlace = item.lat != null && item.lng != null && (meters == null || meters >= HERE_M)
-        // A station with no address falls back to its hand-out place, often just its own name (長岡駅): left out then
-        val address = (item.address ?: item.placeName)?.takeIf { a -> a.isNotBlank() && a != name && a != other && a != item.nameJa }
-        if (address != null || toPlace) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(address ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val pref = item.prefecture?.takeIf { it.isNotBlank() }
+                if (pref != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                    Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        // The city in Japanese only: the catalogue has no English city names, so English shows the prefecture
+                        val town = item.municipality?.takeIf { ja && it.isNotBlank() }
+                        Text(listOfNotNull(prefectureName(pref, ja), town).joinToString(" "), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                if (details.isNotBlank()) Text(
+                    details, Modifier.align(Alignment.CenterVertically),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             // Standing at the place, directions help nobody
-            if (toPlace) FilledTonalIconButton(onClick = { openDirections(context, item, meters) }, modifier = Modifier.size(48.dp)) {
+            if (toPlace) FilledTonalIconButton(onClick = { openDirections(context, item, meters) }, modifier = Modifier.padding(start = 8.dp).size(48.dp)) {
                 Icon(
                     painterResource(R.drawable.ic_directions),
                     contentDescription = distanceText(meters)?.let { stringResource(R.string.item_directions, it) } ?: stringResource(R.string.item_directions_plain),
@@ -637,7 +645,10 @@ private fun ThingSheet(
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Box(Modifier.padding(end = 12.dp)) {
-                ItemPhotos(item.type, photos, actions, coverId = item.coverPhotoId, shownUri = t.photoUri, hasEkitag = item.type != ItemType.EKI_STAMP)
+                ItemPhotos(
+                    item.type, photos, actions, coverId = item.coverPhotoId, shownUri = t.photoUri,
+                    hasEkitag = item.type != ItemType.EKI_STAMP, hasStamp = item.type != ItemType.EKITAG, edge = 0.dp,
+                )
             }
         }
         Column(Modifier.padding(end = 12.dp)) {
