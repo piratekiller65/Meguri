@@ -415,10 +415,13 @@ private fun PlaceHeader(item: Item, name: String, other: String?, kindIcon: andr
                 Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 other?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            Row(Modifier.padding(start = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(kindIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(kind, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The kind as a muted chip, like the place chip (owner, 2026-12-08)
+            Surface(Modifier.padding(start = 12.dp, top = 4.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+                Row(Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(kindIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(kind, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
         // No address line (owner, 2026-12-08: "city, prefecture is enough with the directions button"): the chip, the
