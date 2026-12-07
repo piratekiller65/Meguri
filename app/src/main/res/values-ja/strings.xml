@@ -900,4 +900,21 @@
     <plurals name="addp_kn_stamp"><item quantity="other">駅スタンプ%d個</item></plurals>
     <plurals name="addp_kn_goshuin"><item quantity="other">御朱印%d枚</item></plurals>
     <plurals name="addp_kn_other"><item quantity="other">写真%d枚</item></plurals>
+    <!-- 0.8.3 station page (owner, 2026-12-08, boards 5 to 7) -->
+    <string name="place_chip_hint">タップで集める、長押しでカメラ</string>
+    <string name="place_collected_on">%1$s に集めました</string>
+    <string name="place_change_date">日付を変更</string>
+    <string name="place_photo_q">写真を追加しますか？</string>
+    <string name="place_take_photo">写真を撮る</string>
+    <string name="place_choose_photo">写真を選ぶ</string>
+    <string name="place_your_photos">あなたの写真</string>
+    <string name="place_details">詳細</string>
+    <string name="place_details_of">%1$sの詳細</string>
+    <string name="place_chip_camera">カメラで集める</string>
+    <string name="place_chip_open">%1$sを開く</string>
+    <string name="place_close">閉じる</string>
+    <string name="tidy_title">この写真を整えますか？</string>
+    <string name="tidy_crop">切り抜き</string>
+    <string name="tidy_boost">補正</string>
+    <string name="tidy_not_now">今はしない</string>
 </resources>

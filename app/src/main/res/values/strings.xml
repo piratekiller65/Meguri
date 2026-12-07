@@ -922,4 +922,21 @@
     <plurals name="addp_kn_stamp"><item quantity="one">%d station stamp</item><item quantity="other">%d station stamps</item></plurals>
     <plurals name="addp_kn_goshuin"><item quantity="one">%d goshuin</item><item quantity="other">%d goshuin</item></plurals>
     <plurals name="addp_kn_other"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
+    <!-- 0.8.3 station page (owner, 2026-12-08, boards 5 to 7) -->
+    <string name="place_chip_hint">Tap to collect, hold for the camera</string>
+    <string name="place_collected_on">Collected %1$s</string>
+    <string name="place_change_date">Change the date</string>
+    <string name="place_photo_q">Add a photo?</string>
+    <string name="place_take_photo">Take photo</string>
+    <string name="place_choose_photo">Choose photo</string>
+    <string name="place_your_photos">Your photos</string>
+    <string name="place_details">Details</string>
+    <string name="place_details_of">%1$s details</string>
+    <string name="place_chip_camera">Collect with the camera</string>
+    <string name="place_chip_open">Open %1$s</string>
+    <string name="place_close">Close</string>
+    <string name="tidy_title">Tidy this photo?</string>
+    <string name="tidy_crop">Crop</string>
+    <string name="tidy_boost">Boost</string>
+    <string name="tidy_not_now">Not now</string>
 </resources>

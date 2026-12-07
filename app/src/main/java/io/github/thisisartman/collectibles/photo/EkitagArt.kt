@@ -164,9 +164,33 @@ object EkitagArt {
     }
 
     /**
+     * The station's picture from an Ekitag screenshot (owner, 2026-12-08): the stamp cut out plain, on white, filling a
+     * [size] square, with no title or tint; null when no stamp is found, and the screenshot is kept.
+     */
+    fun crop(screenshot: Bitmap, size: Int = 1200): Bitmap? {
+        val scale = min(1f, WORK.toFloat() / screenshot.width)
+        val sw = max(1, (screenshot.width * scale).roundToInt()); val sh = max(1, (screenshot.height * scale).roundToInt())
+        val small = Bitmap.createScaledBitmap(screenshot, sw, sh, true)
+        val px = IntArray(sw * sh).also { small.getPixels(it, 0, sw, 0, 0, sw, sh) }
+        if (small !== screenshot) small.recycle()
+        val f = find(px, sw, sh) ?: return null
+        val src = Rect((f.x / scale).toInt(), (f.y / scale).toInt(), ((f.x + f.w) / scale).toInt().coerceAtMost(screenshot.width), ((f.y + f.h) / scale).toInt().coerceAtMost(screenshot.height))
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.drawColor(Color.WHITE)
+        val room = size * 0.94f
+        val k = min(room / src.width(), room / src.height())
+        val dw = src.width() * k; val dh = src.height() * k
+        val left = (size - dw) / 2; val top = (size - dh) / 2
+        c.drawBitmap(screenshot, src, RectF(left, top, left + dw, top + dh), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return out
+    }
+
+    /**
      * The display picture for [screenshot], titled [first] over [second] (the app's language first; [second] may be
-     * empty); null when no stamp is found, and the screenshot is kept. Layout from the owner's notes (Telegram 491,
-     * 2026-11-09): little empty space, the stamp near the top with a little room above, the name large on two lines.
+     * empty); null when no stamp is found. Layout from the owner's notes (Telegram 491, 2026-11-09). No longer made on
+     * import since 0.8.3 (owner, 2026-12-08: the names show on the page, and the plain cut from [crop] looks better as
+     * the station's picture).
      */
     fun render(screenshot: Bitmap, first: String, second: String = "", size: Int = 1200, bold: Typeface = Typeface.DEFAULT_BOLD, regular: Typeface = Typeface.DEFAULT): Bitmap? {
         val scale = min(1f, WORK.toFloat() / screenshot.width)

@@ -98,23 +98,14 @@ object PhotoStore {
         // A manhole cover is kept as the cover itself, cut out as a circle (owner, 2026-11-08); no clear circle, the whole photo.
         // A card is trimmed to the card (2026-11-27); no whole card found, the whole photo.
         // A stamp photo is cut to its stamp by its shape, a goshuin to its page (#221); unsure, the whole photo.
-        // An Ekitag screenshot becomes its stamp on a titled square (owner, 2026-11-09); no stamp found, the screenshot.
+        // An Ekitag screenshot becomes its stamp, cut out plain on white (owner, 2026-12-08: no title on it any more);
+        // no stamp found, the screenshot.
         val cut: Bitmap? = when (decision.crop) {
             PhotoSort.Crop.CIRCLE -> runCatching { CoverCrop.crop(whole) }.getOrNull()
             PhotoSort.Crop.CARD -> runCatching { CardTrim.trim(whole).first }.getOrNull()
             PhotoSort.Crop.STAMP -> StampCrop.cut(whole)
             PhotoSort.Crop.PAGE -> StampCrop.cut(whole, page = true)
-            PhotoSort.Crop.EKITAG -> ekitagTitle?.let { t ->
-                runCatching {
-                    // "first\nsecond": the station's name in the app's language first
-                    // M PLUS Rounded 1c, the owner's pick (Telegram 500, 2026-11-09)
-                    EkitagArt.render(
-                        whole, t.substringBefore('\n'), t.substringAfter('\n', ""),
-                        bold = androidx.core.content.res.ResourcesCompat.getFont(context, io.github.thisisartman.collectibles.R.font.mplus_rounded_bold) ?: android.graphics.Typeface.DEFAULT_BOLD,
-                        regular = androidx.core.content.res.ResourcesCompat.getFont(context, io.github.thisisartman.collectibles.R.font.mplus_rounded_medium) ?: android.graphics.Typeface.DEFAULT,
-                    )
-                }.getOrNull()
-            }
+            PhotoSort.Crop.EKITAG -> runCatching { EkitagArt.crop(whole) }.getOrNull()
             PhotoSort.Crop.NONE -> null
         }
         val cutDone = cut?.takeIf { it !== whole }

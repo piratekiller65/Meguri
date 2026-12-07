@@ -159,6 +159,9 @@ object Places {
         val found = things.withIndex().filter { it.value.collected }
             .sortedWith(compareBy({ it.value.firstAt ?: Long.MAX_VALUE }, { it.index })).map { it.value }
         found.firstOrNull { chosenCover(it) }?.coverUri?.let { return it }
+        // A station's Ekitag, cut out plain, is its picture before the stamp photo (owner, 2026-12-08, board 5)
+        found.firstOrNull { it.item.type == ItemType.EKITAG && (it.coverUri ?: it.firstPhotoUri) != null }
+            ?.let { return it.coverUri ?: it.firstPhotoUri }
         return found.firstNotNullOfOrNull { it.coverUri ?: it.firstPhotoUri }
     }
 
