@@ -370,7 +370,9 @@ private fun PlaceHero(uri: String?, things: List<ItemRow>, onOpen: () -> Unit, m
     val openPicture = stringResource(R.string.item_picture_open)
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.heightIn(max = 340.dp).aspectRatio(1.25f).clip(RoundedCornerShape(20.dp))
+            // Square, as stamps and Ekitags are (a wider frame cut a round stamp's top and bottom off, 2026-12-08);
+            // no picture yet, a low band with the ring
+            Modifier.heightIn(max = if (uri != null) 340.dp else 180.dp).aspectRatio(if (uri != null) 1f else 2f).clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer),
             contentAlignment = Alignment.Center,
         ) {
@@ -384,7 +386,7 @@ private fun PlaceHero(uri: String?, things: List<ItemRow>, onOpen: () -> Unit, m
                     done -> SectorRing(things, 120.dp, asPlace = true)
                     else -> CircularProgressIndicator()
                 }
-            } else SectorRing(things, 120.dp, asPlace = true)
+            } else SectorRing(things, 96.dp, asPlace = true)
             Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { menu() }
         }
     }
@@ -429,7 +431,8 @@ private fun PlaceHeader(item: Item, name: String, other: String?, kindIcon: andr
             )
         }
         val toPlace = item.lat != null && item.lng != null && (meters == null || meters >= HERE_M)
-        val address = (item.address ?: item.placeName)?.takeIf { it.isNotBlank() }
+        // A station with no address falls back to its hand-out place, often just its own name (長岡駅): left out then
+        val address = (item.address ?: item.placeName)?.takeIf { a -> a.isNotBlank() && a != name && a != other && a != item.nameJa }
         if (address != null || toPlace) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(address ?: "", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Standing at the place, directions help nobody
