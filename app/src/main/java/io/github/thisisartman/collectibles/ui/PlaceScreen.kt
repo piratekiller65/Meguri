@@ -412,6 +412,11 @@ private fun ColumnScope.FixedHeroPage(
         val heroH = if (uri != null) maxWidth else maxWidth / 2
         val pageH = maxHeight
         val overlap = 24.dp
+        val (bmp, done) = if (uri != null) rememberPicture(uri, 1200) else (null to true)
+        // Behind everything, the colour at the picture's bottom edge, so pulling the sheet down or its round corners
+        // never show another colour under the picture (owner, 2026-12-08)
+        val edgeColour = remember(bmp) { bmp?.let { bottomEdgeColour(it) } }
+        if (edgeColour != null) Box(Modifier.fillMaxSize().background(edgeColour))
         // The picture, fixed; drawn up under the status bar, with a light shade there so the clock stays readable
         Box(
             Modifier.fillMaxWidth().layout { m, c ->
@@ -422,7 +427,6 @@ private fun ColumnScope.FixedHeroPage(
         ) {
             Box(Modifier.fillMaxSize().padding(top = with(density) { statusTop.toDp() }), contentAlignment = Alignment.Center) {
                 if (uri != null) {
-                    val (bmp, done) = rememberPicture(uri, 1200)
                     when {
                         bmp != null -> Image(bmp.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         done -> SectorRing(things, 120.dp, asPlace = true)
@@ -464,6 +468,18 @@ private fun ColumnScope.FixedHeroPage(
             menu()
         }
     }
+}
+
+/** The average colour of [bmp]'s bottom rows, opaque: what fills the page behind a fixed picture. */
+private fun bottomEdgeColour(bmp: android.graphics.Bitmap): Color {
+    val rows = 4.coerceAtMost(bmp.height)
+    val step = (bmp.width / 64).coerceAtLeast(1)
+    var r = 0L; var g = 0L; var b = 0L; var n = 0L
+    for (y in bmp.height - rows until bmp.height) for (x in 0 until bmp.width step step) {
+        val c = bmp.getPixel(x, y)
+        r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF; n++
+    }
+    return Color((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
 }
 
 /** The place's picture, large, with the ⋮ menu over its corner; no picture yet, the place's ring. Tap to see it whole. */
