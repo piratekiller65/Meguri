@@ -417,7 +417,7 @@ private fun CollectedRow(date: Long?, ja: Boolean, onOpen: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateDialog(date: Long?, onClose: () -> Unit, onPick: (Long) -> Unit) {
+internal fun DateDialog(date: Long?, onClose: () -> Unit, onPick: (Long) -> Unit) {
     // The picker works in UTC days; a day picked is kept at noon here, as a find with a day and no time
     val utc = date?.let {
         val c = java.util.Calendar.getInstance().apply { timeInMillis = it }
@@ -425,7 +425,13 @@ private fun DateDialog(date: Long?, onClose: () -> Unit, onPick: (Long) -> Unit)
             clear(); set(c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
         }.timeInMillis
     }
-    val state = rememberDatePickerState(initialSelectedDateMillis = utc ?: System.currentTimeMillis())
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = utc ?: System.currentTimeMillis(),
+        // No days after today
+        selectableDates = object : androidx.compose.material3.SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = Dates.notFuture(utcTimeMillis, System.currentTimeMillis())
+        },
+    )
     DatePickerDialog(
         onDismissRequest = onClose,
         confirmButton = {
@@ -456,8 +462,12 @@ private fun OnePhotoSheet(
     var pick by remember { mutableStateOf(p.pick) }
     var kind by remember { mutableStateOf(p.kind) }
     var query by remember { mutableStateOf("") }
-    BackHandler(onBack = onClose)
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = onClose)) {
+    // Back or a tap outside asks before dropping a change (owner, 2026-12-07, trial board 4B), as New collectible does
+    var askDiscard by remember { mutableStateOf(false) }
+    val changed = date != p.date || pick != p.pick || kind != p.kind || cands != p.cands
+    val close = { if (changed) askDiscard = true else onClose() }
+    BackHandler(onBack = close)
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close)) {
         Surface(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().clickable(enabled = false) {},
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -546,6 +556,7 @@ private fun OnePhotoSheet(
         }
     }
     if (dateOpen) DateDialog(date, onClose = { dateOpen = false }) { date = it }
+    if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onClose() }, onKeep = { askDiscard = false })
 }
 
 /** "Add as a custom spot": name, type, what the place is, date; Save puts it in Ready, uncategorised. */

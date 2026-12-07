@@ -332,7 +332,7 @@ private fun StampRow(
                     val hits = rankSearch(targets, q, { it.item.searchScore(q) }, { vm.distanceTo(it) }).take(5).map { it to (vm.distanceTo(it) ?: Double.MAX_VALUE) }
                     hits.forEach { (r, d) ->
                         androidx.compose.material3.TextButton(onClick = { w.chosen = r.item.id; w.query = "" }, modifier = Modifier.fillMaxWidth()) {
-                            Text(listOfNotNull(r.item.displayName(ja), distanceText(d.takeIf { it < Double.MAX_VALUE })).joinToString(" | "), modifier = Modifier.fillMaxWidth())
+                            Text(listOfNotNull(r.item.displayName(ja), distanceText(d.takeIf { it < Double.MAX_VALUE })).joinToString(", "), modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }

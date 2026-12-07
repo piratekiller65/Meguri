@@ -62,7 +62,8 @@ sealed interface LinkRead {
 }
 
 /** A snackbar message with an optional undo. */
-data class Logged(val findId: String, val name: String, val atMs: Long, val shownAt: Long = System.nanoTime())
+/** [dayMs]: a find dated by hand (Collected on…); the snackbar names that day instead of the time now. */
+data class Logged(val findId: String, val name: String, val atMs: Long, val shownAt: Long = System.nanoTime(), val dayMs: Long? = null)
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -149,6 +150,18 @@ class MainViewModel @Inject constructor(
             val id = repo.logFind(row.item.id, Via.MANUAL)
             emit(Logged(id, name, System.currentTimeMillis()))
             onLogged(id)
+        }
+    }
+
+    /**
+     * Collect by hand on a day picked ("Collected on…", owner, 2026-12-07, trial board 11): a find on that day with no
+     * time and no place, as for things you already had ([CollectionRepository.markOn]).
+     */
+    fun gotItOn(row: ItemRow, name: String, atMs: Long) {
+        log.d("Tap", "Collected on a picked day: ${row.item.id}")
+        viewModelScope.launch {
+            val id = repo.markOn(listOf(row.item.id), atMs).firstOrNull() ?: return@launch
+            emit(Logged(id, name, System.currentTimeMillis(), dayMs = atMs))
         }
     }
 

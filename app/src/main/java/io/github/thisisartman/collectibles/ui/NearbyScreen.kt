@@ -921,11 +921,12 @@ fun NearbyScreen(
                                     Text(boldMatch(r.item.displayName(ja), query), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     // The card code first and the status pinned at the end, so a long line cuts the
                                     // Japanese name and the prefecture, never these (#146)
-                                    Row {
+                                    // Owner, 2026-12-07 (trial board, option C): the names first, then the kind and
+                                    // "Collected" as chips, pinned so a long line cuts the names, never the chips
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             listOfNotNull(
                                                 r.item.code?.takeIf { r.item.type == ItemType.MANHOLE_CARD },
-                                                kindName(r.item),
                                                 r.item.nameJa.takeIf { !ja && it != r.item.displayName(ja) },
                                                 r.item.prefecture?.let { prefectureName(it, ja) },
                                             ).joinToString(sep()),
@@ -933,13 +934,13 @@ fun NearbyScreen(
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
-                                        // Only "Collected": "Not collected" on most rows cut off the kind and prefecture before
-                                        // it (review S1, #324); not collected is what a search row is unless it says so
-                                        if (r.findCount > 0) Text(
-                                            sep() + stringResource(R.string.map_collected),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        RowChip(kindName(r.item), strong = false)
+                                        // Only "Collected": not collected is what a search row is unless it says so (#324)
+                                        if (r.findCount > 0) {
+                                            Spacer(Modifier.width(4.dp))
+                                            RowChip(stringResource(R.string.map_collected), strong = true)
+                                        }
                                     }
                                 }
                                 distanceText(distTo(r))?.let { d ->
@@ -1296,6 +1297,15 @@ fun SectionTitle(text: String) {
 @Composable
 fun TypeDot(type: ItemType) {
     Box(Modifier.size(8.dp).clip(CircleShape).background(LocalTypeColors.current.of(type)))
+}
+
+/** A small label chip at the end of a list line: the kind, or a state such as "Collected" ([strong]). */
+@Composable
+fun RowChip(text: String, strong: Boolean) {
+    Surface(shape = RoundedCornerShape(50), color = if (strong) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+        Text(text, Modifier.padding(horizontal = 7.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall,
+            color = if (strong) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
 }
 
 @Composable

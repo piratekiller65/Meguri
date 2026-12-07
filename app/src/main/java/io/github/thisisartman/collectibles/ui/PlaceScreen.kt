@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -145,7 +147,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
         val sections = remember(shown, rows) { photoSections(shown, rows) }
         val photo = LocalPhoto.current
         val context = LocalContext.current
-        val ekitagLabel = stringResource(R.string.type_ekitag)
+        val ekitagLabel = sep() + stringResource(R.string.type_ekitag)
         // The item page's photo actions (ItemScreen), per section: a photo goes on the latest find, and with none
         // yet, adding a photo collects the thing first. On a station an Ekitag screenshot goes on the Ekitag
         fun actionsFor(s: PhotoSection): FindPhotoActions {
@@ -153,7 +155,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             val tagTarget = s.ekitag?.let { findsById[it.item.id]?.firstOrNull()?.find?.id }
             fun owner(kind: String): Pair<ItemRow, String?> =
                 if (s.ekitag != null && kind == PhotoKind.EKITAG) s.ekitag to tagTarget else s.main to target
-            fun named(who: ItemRow) = who.item.displayName(ja).let { if (who.item.type == ItemType.EKITAG) "$it | $ekitagLabel" else it }
+            fun named(who: ItemRow) = who.item.displayName(ja).let { if (who.item.type == ItemType.EKITAG) it + ekitagLabel else it }
             return FindPhotoActions(
                 takePhoto = { kind ->
                     val (who, t) = owner(kind)
@@ -288,7 +290,7 @@ private fun PlaceActions(
 ) {
     val ja = isJapanese()
     val confirm = rememberConfirm()
-    val ekitagLabel = stringResource(R.string.type_ekitag)
+    val ekitagLabel = sep() + stringResource(R.string.type_ekitag)
     val name = t.item.displayName(ja)
     FlowRow(
         Modifier.fillMaxWidth().padding(12.dp),
@@ -309,13 +311,23 @@ private fun PlaceActions(
                 onClick = {
                     confirm()
                     onCollect()
-                    vm.gotIt(t, if (t.item.type == ItemType.EKITAG) "$name | $ekitagLabel" else name)
+                    vm.gotIt(t, if (t.item.type == ItemType.EKITAG) name + ekitagLabel else name)
                 },
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).tourTarget(TourStep.PLACE),
             ) {
                 Icon(painterResource(R.drawable.ic_collect), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.got_it), maxLines = 1, softWrap = false)
+            }
+            // Collected before today: pick the day (owner, 2026-12-07, trial board 11)
+            var pickDay by remember { mutableStateOf(false) }
+            FilledTonalIconButton(onClick = { pickDay = true }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.CalendarMonth, contentDescription = stringResource(R.string.collected_on))
+            }
+            if (pickDay) DateDialog(null, onClose = { pickDay = false }) { day ->
+                confirm()
+                onCollect()
+                vm.gotItOn(t, if (t.item.type == ItemType.EKITAG) name + ekitagLabel else name, day)
             }
         }
     }

@@ -301,7 +301,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     }
 
     val logged by vm.logged.collectAsStateWithLifecycle()
-    val loggedText = logged?.let { stringResource(R.string.logged, it.name, formatTime(it.atMs)) }
+    val loggedText = logged?.let { stringResource(R.string.logged, it.name, it.dayMs?.let { d -> formatDate(d, isJapanese()) } ?: formatTime(it.atMs)) }
     val undoText = stringResource(R.string.undo)
     LaunchedEffect(logged) {
         val l = logged ?: return@LaunchedEffect

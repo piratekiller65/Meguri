@@ -217,7 +217,7 @@ fun CataloguePage(vm: MoreViewModel, onLoadCsv: () -> Unit) {
                         context.getString(t.pluralLabel()).replace(" ", " ") + " " + n
                     }
                     if (counts.isNotEmpty()) Text(
-                        counts.joinToString(" | "),
+                        counts.joinToString(", "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(

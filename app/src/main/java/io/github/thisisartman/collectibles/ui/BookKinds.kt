@@ -148,15 +148,18 @@ private fun kindPlural(type: ItemType): Int = when (type) {
 @Composable
 fun ProgressRing(collected: Int, total: Int?, color: Color, size: Dp, modifier: Modifier = Modifier) {
     val track = LocalTypeColors.current.dash.copy(alpha = 0.35f)
-    // A kind with no total (Goshuin, Museum stamps, Spots) gets only the outline, never a full ring that reads as
-    // complete (owner, B1 A, #324)
+    // A kind with no total (Goshuin, Museum stamps, Spots): the circle filled in its colour with just the count once
+    // you have one (owner, 2026-12-07, trial board 8), no arc that reads as part of a whole
     val sweep = if (total == null) 0f else if (total == 0) 0f else 360f * collected / total
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 6.dp.toPx()
             val arc = Size(this.size.width - w, this.size.height - w)
             val at = Offset(w / 2, w / 2)
-            drawArc(track, 0f, 360f, false, at, arc, style = Stroke(w))
+            if (total == null && collected > 0) {
+                drawCircle(color.copy(alpha = 0.30f), radius = this.size.minDimension / 2 - w / 2)
+                drawArc(color, 0f, 360f, false, at, arc, style = Stroke(w))
+            } else drawArc(track, 0f, 360f, false, at, arc, style = Stroke(w))
             if (sweep > 0f) drawArc(color, -90f, sweep, false, at, arc, style = Stroke(w, cap = StrokeCap.Round))
         }
         Text(

@@ -20,8 +20,8 @@ class CatalogueReportTest {
     @Test fun availabilityNamesTheItem() {
         val p = params(CatalogueReport.url(CatalogueReport.Kind.AVAILABILITY, card))
         assertEquals("availability.yml", p["template"])
-        assertEquals("長岡市 かわぐっち (Nagaoka Kawagutchi) | 15-202-C001", p["item"])
-        assertEquals("[Availability] 長岡市 かわぐっち (Nagaoka Kawagutchi) | 15-202-C001", p["title"])
+        assertEquals("長岡市 かわぐっち (Nagaoka Kawagutchi), 15-202-C001", p["item"])
+        assertEquals("[Availability] 長岡市 かわぐっち (Nagaoka Kawagutchi), 15-202-C001", p["title"])
     }
 
     @Test fun addUsesThePlaceAndAMapLinkButNoItem() {

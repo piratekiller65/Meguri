@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +66,9 @@ fun BoxScope.LogSheet(
         // No dim (owner, 2026-12-01): the card carries its own shadow; a tap anywhere else still closes it
         Box(
             Modifier.fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
+                // Hidden from TalkBack, which closes the card with Back: an unnamed full-screen button was its first stop
+                .clearAndSetSemantics {},
         )
     }
     // Phones: above the bar's + in the middle. Tablets: just above the left island, its left edge on the island's,
@@ -99,7 +104,12 @@ fun BoxScope.LogSheet(
             TipLine(Icons.Filled.TouchApp, null, stringResource(R.string.tip_plus_hold)),
         )
         FirstTip(TipId.PLUS, tip, above = true, enabled = open) {
-            Surface(shape = RoundedCornerShape(if (wide != null) 28.dp else 24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 16.dp) {
+            // TalkBack announces the card as the Add menu when it opens (owner, 2026-12-07, trial board 12)
+            val pane = stringResource(R.string.tour_plus_title)
+            Surface(
+                shape = RoundedCornerShape(if (wide != null) 28.dp else 24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 16.dp,
+                modifier = Modifier.semantics { paneTitle = pane },
+            ) {
                 if (wide?.oneHanded == true) {
                     // One-handed (owner, 2026-12-01): a column beside the +, Add level with it, Trip above and Scan below
                     // As wide as the island beside it (owner, 2026-12-01): 6 dp edge and 76 dp buttons make its 88 dp

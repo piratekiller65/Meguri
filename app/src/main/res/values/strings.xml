@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sep">" | "</string>
+    <string name="sep">", "</string>
     <string name="nav_nearby">Nearby</string>
     <string name="nav_book">My book</string>
 
-    <string name="nearby_location_off">Location is switched off | A to Z</string>
-    <string name="nearby_location_not_allowed">Location not allowed | A to Z</string>
-    <string name="nearby_no_position">No position yet | A to Z</string>
+    <string name="nearby_location_off">Location is switched off, A to Z</string>
+    <string name="nearby_location_not_allowed">Location not allowed, A to Z</string>
+    <string name="nearby_no_position">No position yet, A to Z</string>
     <string name="nearby_try_again">Try again</string>
     <string name="nearby_from_fix">From your position at %1$s</string>
     <string name="nearby_allow_location">Allow location</string>
@@ -27,7 +27,7 @@
     <string name="state_collected">Collected</string>
     <string name="state_to_get">Not collected</string>
     <string name="undo">Undo</string>
-    <string name="logged">Collected %1$s | %2$s</string>
+    <string name="logged">Collected %1$s, %2$s</string>
     <string name="last">Last: %1$s</string>
     <string name="count">%1$d / %2$d</string>
     <string name="km">%1$s km</string>
@@ -48,17 +48,17 @@
     <string name="item_your_record">Finds</string>
     <string name="item_handed_out_at">Handed out at</string>
     <string name="item_hours">Hours</string>
-    <string name="open_until">Open now | until %1$s</string>
-    <string name="open_at">Closed now | opens at %1$s</string>
+    <string name="open_until">Open now, until %1$s</string>
+    <string name="open_at">Closed now, opens at %1$s</string>
     <string name="open_closed_for_today">Closed for today</string>
     <string name="open_closed_today">Closed today</string>
     <string name="open_today">Open today</string>
-    <string name="open_may_vary"> | dates may vary</string>
+    <string name="open_may_vary">, dates may vary</string>
     <string name="item_office">Shrine or temple office</string>
     <string name="item_office_hours">Office hours</string>
     <string name="item_station">Station</string>
     <string name="item_stamp_location">Stamp location</string>
-    <string name="item_wave">Wave %1$s | %2$s</string>
+    <string name="item_wave">Wave %1$s, %2$s</string>
     <string name="item_wave_only">Wave %1$s</string>
     <string name="back">Back</string>
     <string name="nearby_finding">Finding your position…</string>
@@ -69,18 +69,18 @@
     <string name="find_date_unavailable">Date unavailable</string>
     <string name="find_add_date">Add date</string>
     <string name="item_remove_find_text_no_date">This removes this find (date unavailable). If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
-    <string name="nearby_next">Next: %1$s | %2$s</string>
-    <string name="item_directions">Directions | %1$s</string>
+    <string name="nearby_next">Next: %1$s, %2$s</string>
+    <string name="item_directions">Directions, %1$s</string>
     <string name="item_directions_plain">Directions</string>
-    <string name="item_cover_directions">Cover | %1$s</string>
+    <string name="item_cover_directions">Cover, %1$s</string>
     <string name="item_cover_directions_plain">Cover</string>
-    <string name="item_dam_directions">Dam | %1$s</string>
+    <string name="item_dam_directions">Dam, %1$s</string>
     <string name="item_dam_directions_plain">Dam</string>
     <string name="item_call">Call</string>
     <string name="item_remove_find">Remove</string>
     <string name="item_remove_find_title">Remove this find?</string>
     <string name="item_remove_find_text">This removes the find from %1$s. If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
-    <string name="line_nearest">Next: %1$s | %2$s</string>
+    <string name="line_nearest">Next: %1$s, %2$s</string>
 
     <string name="new_title">New collectible</string>
     <string name="new_save">Collect</string>
@@ -173,16 +173,16 @@
     <string name="alerts_channel_sub">When you are close to something you still need</string>
     <string name="trip_channel">Travelling alerts</string>
     <string name="trip_channel_sub">Shown while Travelling alerts are on</string>
-    <string name="alert_text">%1$s | %2$s away</string>
-    <string name="alert_text_here">%1$s | you are here</string>
+    <string name="alert_text">%1$s, %2$s away</string>
+    <string name="alert_text_here">%1$s, you are here</string>
     <string name="alert_done">Collect</string>
     <string name="alert_dismiss">Dismiss</string>
     <string name="alert_logged">Collected %1$s</string>
     <string name="trip_on_until">Travelling alerts on until %1$s</string>
     <string name="trip_checking">Looking for collectibles nearby</string>
-    <string name="trip_nearest">Nearest: %1$s | %2$s</string>
+    <string name="trip_nearest">Nearest: %1$s, %2$s</string>
     <string name="trip_stop">Stop</string>
-    <string name="trip_quiet">%1$s | quiet until %2$s</string>
+    <string name="trip_quiet">%1$s, quiet until %2$s</string>
     <string name="tile_on">On</string>
     <string name="tile_off">Off</string>
     <string name="map_title_all">Map</string>
@@ -256,7 +256,7 @@
     <string name="collection_color">Colour</string>
     <string name="collection_icon">Icon</string>
     <string name="collection_has_cost">Note what I paid</string>
-    <string name="collection_new">New type</string>
+    <string name="collection_new">New category</string>
     <string name="more_my_collections">Categories</string>
     <string name="quantity_times">×%1$d</string>
     <string name="find_edit_title">This find</string>
@@ -294,7 +294,7 @@
     <string name="trip_no_route">These two stations are not joined by the lines in the app.</string>
     <string name="trip_shinkansen">Shinkansen</string>
     <string name="trip_local">Local lines</string>
-    <string name="trip_summary">%1$d stations | %2$d to collect</string>
+    <string name="trip_summary">%1$d stations, %2$d to collect</string>
     <string name="trip_get_off">Get off</string>
     <string name="trip_get_off_at">Get off at %1$s</string>
     <string name="trip_change_to">Change to %1$s</string>
@@ -321,14 +321,14 @@
     <string name="trip_report_share_csv">Share CSV</string>
     <string name="trip_report_more">+%1$d more</string>
     <string name="trip_report_kind">%1$s ×%2$d</string>
-    <string name="trip_report_day">%1$s | %2$s</string>
+    <string name="trip_report_day">%1$s, %2$s</string>
     <string name="trip_report_footer">Meguri</string>
     <string name="type_dam_plural">Dam cards</string>
     <string name="type_museum_plural">Museum stamps</string>
     <string name="none_here_stamp">No stamp here</string>
     <string name="none_here">None here</string>
     <string name="none_here_ask">%1$s?</string>
-    <string name="none_here_marked">%1$s | checked %2$s</string>
+    <string name="none_here_marked">%1$s, checked %2$s</string>
     <string name="none_here_undo">There is one</string>
     <string name="photo_cover_set">Set as cover photo</string>
     <string name="photo_cover_clear">Remove cover photo</string>
@@ -337,7 +337,7 @@
     <string name="settings_data">Data &amp; backup</string>
     <string name="settings_look">Appearance</string>
     <string name="settings_catalogue">Catalogue</string>
-    <string name="settings_catalogue_sub">Regions | card pictures | load a CSV for more</string>
+    <string name="settings_catalogue_sub">Regions, card pictures, load a CSV for more</string>
     <string name="settings_help">Help and about</string>
     <string name="settings_help_sub">Version %1$s</string>
     <string name="settings_collections_sub">None yet</string>
@@ -446,7 +446,7 @@
     <string name="share_somewhere">Where these were taken</string>
     <string name="share_choose">Choose what this is</string>
     <string name="share_change">Change</string>
-    <plurals name="share_add_all"><item quantity="one">Add | %d item</item><item quantity="other">Add all | %d items</item></plurals>
+    <plurals name="share_add_all"><item quantity="one">Add %d item</item><item quantity="other">Add all %d items</item></plurals>
     <plurals name="share_added"><item quantity="one">Added %1$d photo to %2$s</item><item quantity="other">Added %1$d photos to %2$s</item></plurals>
     <plurals name="share_items"><item quantity="one">%d item</item><item quantity="other">%d items</item></plurals>
     <string name="share_search">Search stations, cards, places</string>
@@ -468,7 +468,7 @@
     <string name="filter_all">All</string>
     <string name="filter_have">Collected</string>
     <string name="photo_hint_title">Photo near %1$s</string>
-    <string name="photo_hint_text">%1$s | %2$s from where it was taken</string>
+    <string name="photo_hint_text">%1$s, %2$s from where it was taken</string>
     <string name="photo_hint_attach">Attach</string>
     <string name="photo_hint_pick">Pick another</string>
     <string name="photo_view_fullscreen">View full screen</string>
@@ -628,18 +628,18 @@
         <item quantity="one">It has %1$d collectible. To remove the category, remove the collectible first: open it, then More options, Remove collectible.</item>
         <item quantity="other">It has %1$d collectibles. To remove the category, remove them first: open each, then More options, Remove collectible.</item>
     </plurals>
-    <string name="cat_empty">No custom types yet.</string>
+    <string name="cat_empty">No categories of your own yet.</string>
     <string name="cat_save">Save</string>
     <string name="about_dev_mode">Developer mode</string>
     <string name="about_dev_mode_sub">Logs every tap, page, import, backup and scan, so a problem can be traced. Open them in Help and about, then Logs.</string>
     <string name="about_dev_mode_dev">Always on in the dev build: every tap, page, import, backup and scan is logged.</string>
     <string name="alerts_distances">Set custom alert distance</string>
     <string name="alerts_main_sub">Alerts for every category, unless set below.</string>
-    <string name="alerts_same_as">Same as above (%1$s)</string>
+    <string name="alerts_same_as">%1$s (default)</string>
     <string name="alerts_distance_for">Distance for %1$s</string>
     <string name="alerts_distances_hide">Hide distances</string>
     <string name="alerts_distances_show">Show distances</string>
-    <string name="cat_yours">Custom types</string>
+    <string name="cat_yours">Your categories</string>
     <string name="alerts_line_trip">Travelling</string>
     <plurals name="alerts_line_categories">
         <item quantity="one">%1$d category</item>
@@ -773,11 +773,11 @@
     <!-- Nearby: Places and Collectibles (#192) -->
     <string name="nearby_view_places">Places</string>
     <string name="nearby_view_collectibles">Collectibles</string>
-    <string name="nearby_view_count">%1$s | %2$d</string>
+    <string name="nearby_view_count">%1$s, %2$d</string>
     <string name="nearby_help">Help</string>
     <string name="nearby_help_places">everywhere near you to collect something, a station, a city office, a shrine. The ring shows what you have there.</string>
     <string name="nearby_help_collectibles">the stamps and cards themselves, split into Stamps and Cards.</string>
-    <string name="nearby_help_again">Tap ? any time to see this again.</string>
+    <string name="nearby_help_again">Tap {help} any time to see this again.</string>
     <string name="nearby_help_got_it">Got it</string>
     <string name="nearby_group_type">Group by category</string>
     <string name="place_kind_stations">Stations</string>
@@ -791,7 +791,7 @@
     <string name="place_kind_dam">Dam</string>
     <string name="place_kind_place">Spot</string>
     <string name="spot_kind_question">What is this place?</string>
-    <string name="place_kind_heading">%1$s | %2$d</string>
+    <string name="place_kind_heading">%1$s, %2$d</string>
     <string name="place_of">%1$d of %2$d</string>
     <string name="place_to_get">to get</string>
     <string name="place_add_photo">Add photo</string>
@@ -815,7 +815,7 @@
     <string name="settings_sub_look_wide">Theme, colours, Nearby, alignment, language</string>
     <string name="settings_sub_alerts">Alert type, distance, update frequency, categories, bedtime mode</string>
     <string name="settings_sub_notify">Alerts, suggestions, backups, updates</string>
-    <string name="settings_sub_data">Custom types, photos, catalogue, backup, restore</string>
+    <string name="settings_sub_data">Your categories, photos, catalogue, backup, restore</string>
     <string name="settings_sub_catalogue">Regions, offline maps, card pictures, your lists</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
     <string name="link_copied">No app here can open this link, so it was copied</string>
@@ -884,6 +884,7 @@
     <string name="addp_k_goshuin">Goshuin</string>
     <string name="addp_k_other">Other</string>
     <string name="addp_collected">Collected</string>
+    <string name="collected_on">Collected on…</string>
     <string name="addp_add_date">Add date</string>
     <string name="addp_change">Change</string>
     <string name="addp_from_tag">From the tag.</string>

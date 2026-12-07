@@ -620,7 +620,7 @@
     <string name="about_dev_mode_dev">開発版では常にオン：タップ、画面、読み込み、バックアップ、スキャンをすべて記録します。</string>
     <string name="alerts_distances">カテゴリーごとの距離を設定</string>
     <string name="alerts_main_sub">下で設定したもの以外は、すべてのカテゴリーでこの距離を使います。</string>
-    <string name="alerts_same_as">上と同じ（%1$s）</string>
+    <string name="alerts_same_as">%1$s（標準）</string>
     <string name="alerts_distance_for">%1$sの距離</string>
     <string name="alerts_distances_hide">距離を隠す</string>
     <string name="alerts_distances_show">距離を表示</string>
@@ -756,7 +756,7 @@
     <string name="nearby_help">ヘルプ</string>
     <string name="nearby_help_places">駅、市役所、寺社など、近くで何かを集められる場所。輪は、そこで集めたものを表します。</string>
     <string name="nearby_help_collectibles">スタンプとカードそのもの。「スタンプ」と「カード」に分かれています。</string>
-    <string name="nearby_help_again">？をタップすると、いつでもこの説明を表示できます。</string>
+    <string name="nearby_help_again">{help}をタップすると、いつでもこの説明を表示できます。</string>
     <string name="nearby_help_got_it">OK</string>
     <string name="nearby_group_type">カテゴリーごとに分ける</string>
     <string name="place_kind_stations">駅</string>
@@ -862,6 +862,7 @@
     <string name="addp_k_goshuin">御朱印</string>
     <string name="addp_k_other">その他</string>
     <string name="addp_collected">取得日</string>
+    <string name="collected_on">取得日を選ぶ…</string>
     <string name="addp_add_date">日付を追加</string>
     <string name="addp_change">変更</string>
     <string name="addp_from_tag">タグの日付。</string>

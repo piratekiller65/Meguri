@@ -362,29 +362,11 @@ private fun DistanceSlider(
     onSet: (ItemType, Int?) -> Unit,
 ) {
     val choices = AlertSettings.RADIUS_CHOICES
-    var pos by remember(value) { mutableStateOf(choices.indexOf(value).coerceAtLeast(0).toFloat()) }
     // 16 dp on every side of the section; 8 dp between its parts
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.alerts_how_close), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(radiusText(choices[pos.toInt()]), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        Slider(
-            value = pos, onValueChange = { pos = Math.round(it).toFloat() },
-            onValueChangeFinished = { onPick(choices[pos.toInt()]) },
-            valueRange = 0f..(choices.size - 1).toFloat(), steps = choices.size - 2,
-            // The 1 km end sits in the phone's back-swipe edge: dragging it went Back on the Poco
-            modifier = Modifier.systemGestureExclusion(),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            choices.forEachIndexed { i, r ->
-                Text(
-                    radiusText(r), Modifier.weight(1f),
-                    textAlign = when (i) { 0 -> TextAlign.Start; choices.lastIndex -> TextAlign.End; else -> TextAlign.Center },
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        Text(stringResource(R.string.alerts_how_close), style = MaterialTheme.typography.bodyLarge)
+        // Three buttons, one tap each (owner, 2026-12-07, trial board 3B): the slider's labels could not be tapped
+        Choice3(choices.map { radiusText(it) }, choices.indexOf(value).coerceAtLeast(0)) { onPick(choices[it]) }
         Text(
             stringResource(R.string.alerts_main_sub), Modifier.padding(top = 6.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -412,11 +394,13 @@ private fun DistanceSlider(
                             Spacer(Modifier.width(10.dp))
                             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Box {
-                                // Following the slider: its distance, greyed. Its own: in full colour
+                                // Following the main distance: greyed. Your own: gold and bold, no extra words
+                                // (owner, 2026-12-07, trial board 2B)
                                 TextButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                                     Text(
                                         radiusText(d.meters),
                                         color = if (d.isDefault) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                        fontWeight = if (d.isDefault) null else androidx.compose.ui.text.font.FontWeight.Bold,
                                     )
                                     Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.alerts_distance_for, name))
                                 }

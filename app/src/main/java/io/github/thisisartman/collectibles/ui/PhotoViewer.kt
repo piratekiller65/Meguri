@@ -78,7 +78,9 @@ private fun rememberPicture(uri: String, maxPx: Int): Pair<Bitmap?, Boolean> {
 @Composable
 fun LargePhoto(uri: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null, onFullscreen: () -> Unit) {
     val (bmp, done) = rememberPicture(uri, 1200)
-    Box(modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+    // No black behind the picture: the titled Ekitag square has rounded, see-through corners, which showed black
+    // (owner, 2026-12-07, trial board 6B)
+    Box(modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
         when {
             bmp != null -> Image(
                 bmp.asImageBitmap(), contentDescription = stringResource(R.string.photo_view_fullscreen),
