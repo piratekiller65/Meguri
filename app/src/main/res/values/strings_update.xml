@@ -2,7 +2,6 @@
 <!-- Check for updates (#131) and update from inside the app (#222) -->
 <resources>
     <string name="update_check">Check for updates</string>
-    <string name="update_check_sub">Once a day, from GitHub</string>
     <string name="update_available">Update available: %1$s</string>
     <string name="update_button">Update</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
@@ -13,5 +12,38 @@
     <string name="update_failed_download">Couldn\'t download the update</string>
     <string name="update_failed_check">The download didn\'t match the release, so it wasn\'t kept</string>
     <string name="update_failed_signature">This update isn\'t signed like your app, so it can\'t install</string>
+    <!-- Installing updates: Play Protect warnings (owner, 2026-12-04) -->
+    <string name="install_help_title">Installing updates</string>
+    <string name="install_help_sub">What to do when Android or Play Protect warns you</string>
+    <string name="install_help_link">Play Protect warning? Here\'s what to do</string>
+    <string name="install_help_intro">Meguri comes from GitHub, not the Play Store. Android checks apps from outside the store more carefully, so the first update can show a warning or two. They don\'t mean anything is wrong with Meguri.</string>
+    <string name="install_help_1">1. The first time, Android asks whether Meguri may install apps. Tap \"Settings\", turn on \"Allow from this source\", then go back.</string>
+    <string name="install_help_2">2. If Play Protect says \"App scan recommended\" or \"Unsafe app blocked\", tap \"More details\", then \"Install anyway\". If it offers to scan the app first, you can let it.</string>
+    <string name="install_help_3">3. When Android asks \"Do you want to update this app?\", tap \"Update\". Your collection, photos and settings stay as they are.</string>
+    <string name="install_help_4">4. If nothing happens, open Meguri again and tap \"Update\" once more.</string>
+    <string name="install_help_safe">Meguri only installs a file whose signature matches the app you already have, and checks that it is the file on the release page before it opens the installer.</string>
     <string name="privacy_updates">Check for updates (on unless you turn it off): once a day, the latest version number. When you tap Update, that version\'s app file</string>
+    <!-- Check for updates in Help and About (owner, 2026-12-05) -->
+    <string name="update_version">Version %1$s</string>
+    <string name="update_checking_now">Checking for updates…</string>
+    <string name="update_latest">No new updates available</string>
+    <string name="update_offline">No internet connection</string>
+    <string name="update_failed">Failed to check for updates</string>
+    <string name="update_last_checked">Last checked</string>
+    <string name="update_auto">Automatically check for updates</string>
+    <string name="update_auto_sub">Once a day</string>
+    <string name="update_channel">Update channel</string>
+    <string name="update_channel_stable">Stable</string>
+    <string name="update_channel_pre">Pre-release</string>
+    <string name="update_channel_stable_sub">Versions that are ready for everyone</string>
+    <string name="update_channel_pre_sub">Get pre-release versions before they\'re ready for everyone</string>
+    <string name="update_new_title">New version available</string>
+    <string name="update_new_info">Version %1$s · %2$s</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_view_github">View on GitHub</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_skip_title">Skip %1$s?</string>
+    <string name="update_skip_text">You won\'t be reminded about this version again, but you\'ll still be notified when a newer one is released.</string>
+    <string name="update_skip_confirm">Skip</string>
 </resources>

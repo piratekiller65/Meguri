@@ -49,6 +49,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -308,6 +312,7 @@ fun AnchoredTip(anchor: String, lines: List<TipLine>, show: Boolean, onDismiss: 
         }
     }
     if (!up) return
+    val tipPane = stringResource(R.string.tip_pane)
     val area = tipArea()
     val margin = with(density) { 8.dp.toPx() }
     val gap = with(density) { 4.dp.toPx() }
@@ -329,7 +334,9 @@ fun AnchoredTip(anchor: String, lines: List<TipLine>, show: Boolean, onDismiss: 
                 lines, place.caret,
                 caretStart = with(density) { (place.caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(0f).toDp() },
                 onGotIt = onDismiss,
+                // TalkBack announces the bubble as a pane and reads its lines (owner, 2026-12-07, trial board 12)
                 modifier = Modifier
+                    .semantics { paneTitle = tipPane; liveRegion = LiveRegionMode.Polite }
                     .onSizeChanged { bubble = it }
                     .graphicsLayer {
                         val g = grow.value

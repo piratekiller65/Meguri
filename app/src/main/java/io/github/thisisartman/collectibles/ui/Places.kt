@@ -8,6 +8,21 @@ import io.github.thisisartman.collectibles.location.distanceM
 /** What a place is, for its icon and its heading under Group by kind (#192). In heading order. */
 enum class PlaceKind { STATION, CITY, SHRINE, ROADSIDE, DAM, OTHER }
 
+/** A Spot's own place kind (schema v10), or null: a plain Spot, any other kind of thing, or a value this app doesn't know. */
+fun io.github.thisisartman.collectibles.data.Item.spotKind(): PlaceKind? =
+    if (type != ItemType.PLACE) null
+    else placeKind?.let { k -> PlaceKind.entries.firstOrNull { it.name == k } }?.takeIf { it != PlaceKind.OTHER }
+
+/** The map and list icon for a Spot of [kind]; a city or town, and a plain Spot, keep the Spot pin. */
+@androidx.annotation.DrawableRes
+fun spotIcon(kind: PlaceKind?): Int = when (kind) {
+    PlaceKind.STATION -> io.github.thisisartman.collectibles.R.drawable.ic_type_station
+    PlaceKind.SHRINE -> io.github.thisisartman.collectibles.R.drawable.ic_type_shrine
+    PlaceKind.ROADSIDE -> io.github.thisisartman.collectibles.R.drawable.ic_type_roadside
+    PlaceKind.DAM -> io.github.thisisartman.collectibles.R.drawable.ic_type_dam
+    PlaceKind.CITY, PlaceKind.OTHER, null -> io.github.thisisartman.collectibles.R.drawable.ic_type_place
+}
+
 /**
  * A place on Nearby's Places view (#192, owner approved round 3 on 2026-11-26): the things you can get there, a
  * station's stamp first, then its Ekitag, then the rest. The first thing stands for the place.
@@ -15,7 +30,7 @@ enum class PlaceKind { STATION, CITY, SHRINE, ROADSIDE, DAM, OTHER }
 data class Place(val things: List<ItemRow>) {
     val anchor: ItemRow get() = things.first()
     val id: String get() = anchor.item.id
-    val kind: PlaceKind = Places.kindOf(things.map { it.item.type })
+    val kind: PlaceKind = Places.kindOfRows(things)
     val collected: Int get() = things.count { it.collected }
     val complete: Boolean get() = things.all { it.collected }
     /** Checked and nothing there for every thing: goes last, faded, as on the Collectibles grid. */
@@ -56,7 +71,10 @@ object Places {
             val (cy, cx) = cellOf(lat, lng)
             var best = -1
             var bestM = Double.MAX_VALUE
+            // A Spot of your own is never a tile on a station (trial 0.8.2, F25.6: an OSM spot joined Urasa station)
+            val own = r.item.type == ItemType.PLACE
             for (dy in -1L..1L) for (dx in -1L..1L) cells[cy + dy to cx + dx]?.forEach { i ->
+                if (own && station[i]) return@forEach
                 val s = seeds[i]!!
                 val m = distanceM(lat, lng, s.first, s.second)
                 if (m <= JOIN_M && (m < bestM || (m == bestM && i < best))) { best = i; bestM = m }
@@ -93,6 +111,20 @@ object Places {
      * place you added yourself (type Place) is a place, whatever is handed out there (#296: a ropeway with a goshuin
      * read "Shrine or temple").
      */
+    /**
+     * A place's kind from its things: a station stays a station; otherwise a Spot you gave a place kind (owner,
+     * 2026-12-05) says what the place is; otherwise [kindOf] its things' types.
+     */
+    fun kindOfRows(rows: List<ItemRow>): PlaceKind {
+        val types = rows.map { it.item.type }
+        if (types.any { it == ItemType.EKI_STAMP || it == ItemType.EKITAG }) return PlaceKind.STATION
+        // A dam or roadside station from the catalogue stays one when a Spot is added there (trial 0.8.2, F25: a
+        // Spot's kind relabelled the whole Dam place)
+        if (types.any { it == ItemType.DAM_CARD || it == ItemType.ROADSIDE_STATION }) return kindOf(types.filter { it != ItemType.PLACE })
+        rows.firstNotNullOfOrNull { it.item.spotKind() }?.let { return it }
+        return kindOf(types)
+    }
+
     fun kindOf(types: List<ItemType>): PlaceKind = when {
         types.any { it == ItemType.EKI_STAMP || it == ItemType.EKITAG } -> PlaceKind.STATION
         ItemType.PLACE in types -> PlaceKind.OTHER

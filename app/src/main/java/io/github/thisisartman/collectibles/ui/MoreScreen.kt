@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.stateIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -82,6 +85,8 @@ import io.github.thisisartman.collectibles.debug.FileLog
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
+import io.github.thisisartman.collectibles.data.ListImport
+import io.github.thisisartman.collectibles.data.PlaceList
 import java.util.Locale
 import javax.inject.Inject
 
@@ -100,52 +105,39 @@ class MoreViewModel @Inject constructor(
     val jobs: DataJobs,
     /** Region packs (0.5): the catalogue and offline map per prefecture, downloaded. */
     val packs: io.github.thisisartman.collectibles.data.RegionPacks,
+    /** Region downloads, one at a time (#321): held for the life of the app, so the queue outlives this page. */
+    val downloads: RegionDownloads,
 ) : ViewModel() {
     fun run(block: suspend () -> Unit) { work.launch(block) }
 
-    /** The pack index: the last one read, then refreshed from the server when Regions opens. */
-    val packIndex = kotlinx.coroutines.flow.MutableStateFlow(packs.cachedIndex())
+    /** The pack index: the last one read, then refreshed from the server when Catalogue opens. */
+    val packIndex = downloads.index
     /** True while the index is being read; false with no index means no connection. */
-    val packIndexLoading = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val packIndexLoading = downloads.indexLoading
     /** The prefecture being downloaded and how far (0 to 1), or null. */
-    val packProgress = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, Float>?>(null)
-    /** A failed download or removal, said once on the Regions page. */
-    val packError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val packProgress = downloads.progress
+    /** A failed download, said once on the Catalogue page. */
+    val packError = downloads.error
 
-    fun refreshPackIndex() = run {
-        packIndexLoading.value = true
-        packs.fetchIndex()?.let { packIndex.value = it }
-        packIndexLoading.value = false
-    }
+    fun refreshPackIndex() = downloads.refreshIndex()
 
-    /** Downloads a prefecture: its main catalogue packs, its map when [withMap], and any [extras] (optional types). */
-    fun downloadPrefecture(prefecture: String, withMap: Boolean, extras: Set<ItemType> = emptySet()) = run {
+    /** Queues a prefecture's download: its main catalogue packs, and its map when [withMap] (#321). */
+    fun downloadPrefecture(prefecture: String, withMap: Boolean) = downloads.add(listOf(RegionJob(prefecture, withMap)))
+
+    fun removePrefecture(prefecture: String, context: android.content.Context) = run {
         val index = packIndex.value ?: return@run
-        val installed = packs.installed.value
-        // A pack already on the phone at the same version is not fetched again ("Download the rest", #134)
-        val chosen = index.of(prefecture).filter { p ->
-            (if (p.isMap) withMap else p.core || p.type in extras) && installed[p.id] != p.sha256
-        }
-        packProgress.value = prefecture to 0f
-        packs.install(chosen) { done, total -> packProgress.value = prefecture to (if (total > 0) done.toFloat() / total else 1f) }
-            .onFailure { packError.value = prefecture }
-        packProgress.value = null
-    }
-
-    /** Downloads what changed for every prefecture on this phone. */
-    fun updatePacks() = run {
-        val index = packIndex.value ?: return@run
-        val changed = packs.updates(index)
-        if (changed.isEmpty()) return@run
-        packProgress.value = "" to 0f
-        packs.install(changed) { done, total -> packProgress.value = "" to (if (total > 0) done.toFloat() / total else 1f) }
-            .onFailure { packError.value = "" }
-        packProgress.value = null
-    }
-
-    fun removePrefecture(prefecture: String) = run {
-        val index = packIndex.value ?: return@run
+        suspend fun codes() = db.dao().allItems().filter { it.type == ItemType.MANHOLE_CARD && it.prefecture == prefecture }.mapNotNull { it.code }.toSet()
+        val before = codes()
         packs.remove(prefecture, index)
+        // The pictures of cards that went with the region go too; those of cards you kept stay (#321)
+        CardPictures.remove(context.applicationContext, before - codes())
+        refresh()
+    }
+
+    /** Takes only the offline map of [prefecture] off the phone (#321). */
+    fun removeMap(prefecture: String) = run {
+        val index = packIndex.value ?: return@run
+        packs.removeMap(prefecture, index)
     }
 
     /** For the onboarding's region list: counts from the pack index, or the catalogue inside the app without a connection. */
@@ -187,14 +179,41 @@ class MoreViewModel @Inject constructor(
     val findCount = kotlinx.coroutines.flow.MutableStateFlow(0)
     fun refresh() {
         viewModelScope.launch {
-            catalogue.value = db.dao().allItems().filter { it.prefecture != null }
+            val all = db.dao().allItems()
+            // A place list's entries (#326) are not a region's, even with a prefecture
+            catalogue.value = all.filter { it.prefecture != null && !PlaceList.isListKey(it.catalogKey) }
                 .groupBy { it.prefecture!! }.toSortedMap()
                 .mapValues { (_, l) -> l.groupingBy { it.type }.eachCount() }
+            listCounts.value = all.filter { PlaceList.isListKey(it.catalogKey) }
+                .mapNotNull { it.customTypeId }.groupingBy { it }.eachCount()
             customNames.value = db.dao().allCollectionTypes().map { it.name }
-            findCount.value = db.dao().allFinds().size
+            findCount.value = db.dao().findTotal()
             customCounts.value = db.dao().allItems().mapNotNull { it.customTypeId }.groupingBy { it }.eachCount()
+            cardCodesByPrefecture.value = db.dao().allItems()
+                .filter { it.type == ItemType.MANHOLE_CARD && it.prefecture != null && it.code != null }
+                .groupBy({ it.prefecture!! }, { it.code!! })
         }
     }
+
+    /** Your place lists (#326): category id -> how many of its entries came from a list file. */
+    val listCounts = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    suspend fun importList(uri: android.net.Uri): Result<ListImport> =
+        runCatching { io.importList(uri) }.also { r ->
+            r.exceptionOrNull()?.let { if (it !is kotlinx.coroutines.CancellationException) log.e("Lists", "Import failed", it) }
+            refresh()
+        }
+
+    fun removeList(typeId: String) = run { io.removeList(typeId); refresh() }
+
+    suspend fun exportCategory(typeId: String, uri: android.net.Uri): Result<Int> =
+        runCatching { io.exportCategory(typeId, uri) }.onFailure { log.e("Lists", "Export failed", it) }
+
+    suspend fun saveListTemplate(uri: android.net.Uri): Result<Unit> =
+        runCatching { io.saveListTemplate(uri) }.onFailure { log.e("Lists", "Saving the template failed", it) }
+
+    /** Prefecture -> the codes of its manhole cards on this phone, for each region's card pictures (#321). */
+    val cardCodesByPrefecture = kotlinx.coroutines.flow.MutableStateFlow<Map<String, List<String>>>(emptyMap())
 
     /** Your own categories, live, and how many items each has (Settings > Categories). */
     val customTypes = db.dao().observeCollectionTypes()
@@ -229,8 +248,17 @@ class MoreViewModel @Inject constructor(
     data class PhotoSummary(val groups: List<PhotoGroup>, val kept: Int, val bytes: Long, val linked: Int, val missing: Int)
     val photos = kotlinx.coroutines.flow.MutableStateFlow<PhotoSummary?>(null)
 
-    fun loadPhotos(context: android.content.Context) = viewModelScope.launch {
-        photos.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    /**
+     * Keeps [photos] current while the caller runs (the Your Photos row or page on screen): read again after every
+     * photo added, edited or removed (S24 run, finding 9: it was read once and went stale).
+     */
+    suspend fun watchPhotos(context: android.content.Context) {
+        val app = context.applicationContext
+        db.dao().observePhotoTotal().collectLatest { photos.value = photoSummary(app) }
+    }
+
+    private suspend fun photoSummary(context: android.content.Context): PhotoSummary =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val items = db.dao().allItems().associateBy { it.id }
             val itemOfFind = db.dao().allFinds().associate { it.id to it.itemId }
             val names = db.dao().allCollectionTypes().associate { it.id to it.name }
@@ -250,17 +278,23 @@ class MoreViewModel @Inject constructor(
                 }
             PhotoSummary(groups, kept.size, kept.sumOf { size(it) }, all.size - kept.size, all.count { it.missing })
         }
-    }
 
     suspend fun cardCodes(): List<String> = db.dao().allItems()
         .filter { it.type == ItemType.MANHOLE_CARD }.mapNotNull { it.code }
 
     /** Card pictures being downloaded: done and total, or null when idle. Held by [work], so it survives leaving Settings. */
     val cardProgress = work.cardProgress
+    /** The prefecture whose card pictures are downloading, or null (#321). */
+    val cardRegion = work.cardRegion
 
-    fun downloadCards(context: android.content.Context) {
+    /** Downloads the missing card pictures: every card's, or only [prefecture]'s (#321). */
+    fun downloadCards(context: android.content.Context, prefecture: String? = null) {
         val app = context.applicationContext
-        work.downloadCards({ progress -> CardPictures.download(app, cardCodes(), progress) }) { r ->
+        val codes: suspend () -> List<String> = {
+            if (prefecture == null) cardCodes()
+            else db.dao().allItems().filter { it.type == ItemType.MANHOLE_CARD && it.prefecture == prefecture }.mapNotNull { it.code }
+        }
+        work.downloadCards({ progress -> CardPictures.download(app, codes(), progress) }, prefecture) { r ->
             log.i("Cards", "Card pictures: ${r.downloaded} downloaded, ${r.notOnSite} not on the site yet, ${r.failed} failed")
             val text = app.getString(SettingsWork.cardsDoneMessage(r), r.downloaded, r.failed)
             work.say(
@@ -346,6 +380,16 @@ fun MoreScreen(
         vm.run {
             val r = runCatching { vm.io.importCatalog(uri) }
             vm.work.say(catalogueMessage(app, r))
+            // A prefecture the file brought gets its row on Catalogue straight away (#321)
+            vm.refresh()
+        }
+    }
+    // The place list template (#326), saved from Help
+    val saveTemplate = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        vm.run {
+            val r = vm.saveListTemplate(uri)
+            vm.work.say(if (r.isSuccess) app.getString(R.string.lists_saved, LIST_TEMPLATE_FILE) else app.getString(R.string.lists_save_failed))
         }
     }
     var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
@@ -689,9 +733,7 @@ fun MoreScreen(
         S_DATA to stringResource(R.string.settings_data),
         S_LOOK to stringResource(R.string.settings_look),
         S_CATALOGUE to stringResource(R.string.settings_catalogue),
-        S_REGIONS to stringResource(R.string.regions_title),
         S_HELP to stringResource(R.string.settings_help),
-        S_INSTALLED to stringResource(R.string.settings_installed),
         S_ABOUT to stringResource(R.string.more_about),
         S_ALERT_CATS to stringResource(R.string.alerts_categories),
         S_SOURCES to stringResource(R.string.about_sources),
@@ -704,6 +746,7 @@ fun MoreScreen(
         S_PHOTOS to stringResource(R.string.photos_kept),
         S_SHORTCUTS to stringResource(R.string.help_shortcuts),
         S_WHATS_NEW to stringResource(R.string.help_whats_new),
+        S_INSTALL_HELP to stringResource(R.string.install_help_title),
     )
     // What's new: a dialog on a phone; on a tablet its own Settings page (#300), beside the list when held sideways
     var whatsNew by remember { mutableStateOf(false) }
@@ -721,10 +764,11 @@ fun MoreScreen(
         when (page) {
             null -> {
                 // A newer release, when Check for updates is on (#131): first, where people see it
-                UpdateNote()
+                UpdateNote(onHelp = { section = S_INSTALL_HELP })
                 // Each line says what is inside the section, like Android's own Settings ("Mobile, Wi-Fi, hotspot"), not
                 // what is set now (owner, 2026-12-01: "the point of those subtitles is to explain what is inside that
-                // category"). Order (owner, 2026-11-09): Appearance, Alerts, Notifications, Data & backup, Catalogue, Help
+                // category"). Order (owner, 2026-11-09): Appearance, Alerts, Notifications, Data & backup, Help; Catalogue is inside
+                // Data & backup (owner, 2026-12-06)
                 SectionLine(
                     titles.getValue(S_LOOK),
                     stringResource(if (rememberWideLayout() != null) R.string.settings_sub_look_wide else R.string.settings_sub_look),
@@ -737,15 +781,11 @@ fun MoreScreen(
                 // The four kinds of notification, each a switch (#228)
                 SectionLine(
                     titles.getValue(S_NOTIFY), stringResource(R.string.settings_sub_notify),
-                    R.drawable.ic_notification, selected = highlight == S_NOTIFY,
+                    R.drawable.ic_settings_notifications, selected = highlight == S_NOTIFY,
                 ) { section = S_NOTIFY }
                 // What is inside, unless the weekly backup failed: that still shows here, as it needs doing something
                 val dataLine = if (autoOn && autoFailed) autoSub else stringResource(R.string.settings_sub_data)
-                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA) { section = S_DATA }
-                SectionLine(
-                    titles.getValue(S_CATALOGUE), stringResource(R.string.settings_sub_catalogue),
-                    R.drawable.ic_settings_catalogue, selected = highlight == S_CATALOGUE,
-                ) { section = S_CATALOGUE }
+                SectionLine(titles.getValue(S_DATA), dataLine, R.drawable.ic_settings_backup, selected = highlight == S_DATA, error = autoOn && autoFailed) { section = S_DATA }
                 SectionLine(titles.getValue(S_HELP), stringResource(R.string.settings_sub_help), R.drawable.ic_settings_help, last = true, selected = highlight == S_HELP) { section = S_HELP }
             }
             S_COLLECTIONS -> {
@@ -769,7 +809,7 @@ fun MoreScreen(
                             Text(t.name, style = MaterialTheme.typography.bodyLarge)
                             val n = counts[t.id] ?: 0
                             Text(
-                                stringResource(t.category().label()) + " · " + pluralStringResource(R.plurals.items, n, n),
+                                stringResource(t.category().label()) + ", " + pluralStringResource(R.plurals.items, n, n),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -885,7 +925,6 @@ fun MoreScreen(
                             OneHandedMode.set(context, it)
                         }
                     }
-                    Note(stringResource(R.string.look_hand_sub))
                 }
                 SectionTitle(stringResource(R.string.more_language))
                 Choice(listOf(stringResource(R.string.more_english), stringResource(R.string.more_japanese)), if (ja) 1 else 0) {
@@ -904,11 +943,13 @@ fun MoreScreen(
                     if (customNames.isEmpty()) stringResource(R.string.settings_collections_sub) else customNames.joinToString(", "),
                 ) { section = S_COLLECTIONS }
                 val photoSummary by vm.photos.collectAsState()
-                LaunchedEffect(Unit) { vm.loadPhotos(context) }
+                LaunchedEffect(Unit) { vm.watchPhotos(context) }
                 MoreRow(
                     stringResource(R.string.photos_kept),
                     photoSummary?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.photos_kept_sub, it.kept, it.kept, android.text.format.Formatter.formatShortFileSize(context, it.bytes)) },
                 ) { section = S_PHOTOS }
+                // Regions, offline maps, card pictures and place lists are data too (owner, 2026-12-06)
+                MoreRow(stringResource(R.string.settings_catalogue), stringResource(R.string.settings_sub_catalogue)) { section = S_CATALOGUE }
                 // Owner, 2026-11-09: weekly backup as a row with its own switch; its details one tap in
                 SectionTitle(stringResource(R.string.backup_section))
                 // Its own choice each time, not the weekly backup's "Include photos" (finding 31)
@@ -917,7 +958,7 @@ fun MoreScreen(
                 FirstTip(TipId.BACKUP, modifier = Modifier.tourTarget(TourStep.BACKUP), lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Backup, stringResource(R.string.more_backup), stringResource(R.string.tip_backup)))) {
                     JobRow(stringResource(R.string.more_backup), stringResource(R.string.backup_now_sub), DataJob.BACKUP, running, jobResults) { askBackup = true }
                 }
-                SplitSwitchRow(stringResource(R.string.more_auto), autoSub, autoOn, onOpen = { section = S_WEEKLY }) { on ->
+                SplitSwitchRow(stringResource(R.string.more_auto), autoSub, autoOn, onOpen = { section = S_WEEKLY }, error = autoOn && autoFailed) { on ->
                     if (on) askWhere = true else { vm.auto.disable(); autoTick++ }
                 }
                 // Restore, Add from a backup and Add photos from a file in one row (#300): it shows whichever of the
@@ -953,7 +994,7 @@ fun MoreScreen(
                         AutoBackup.Where.SERVER -> R.string.where_server
                         else -> R.string.where_folder
                     }
-                    MoreRow(stringResource(R.string.where_row), stringResource(whereLabel) + " · " + (whereName ?: "?")) {
+                    MoreRow(stringResource(R.string.where_row), stringResource(whereLabel) + ", " + (whereName ?: "?")) {
                         askWhere = true
                     }
                     var photos by remember { mutableStateOf(vm.auto.includePhotos) }
@@ -980,7 +1021,7 @@ fun MoreScreen(
             }
             S_PHOTOS -> {
                 val summary by vm.photos.collectAsState()
-                LaunchedEffect(Unit) { vm.loadPhotos(context) }
+                LaunchedEffect(Unit) { vm.watchPhotos(context) }
                 val sum = summary
                 if (sum == null) Note("…")
                 else {
@@ -991,7 +1032,7 @@ fun MoreScreen(
                         g.lines.forEach { l ->
                             InfoRow(
                                 stringResource(l.kindLabel),
-                                pluralStringResource(R.plurals.photos_count, l.count, l.count) + " · " +
+                                pluralStringResource(R.plurals.photos_count, l.count, l.count) + ", " +
                                     android.text.format.Formatter.formatShortFileSize(context, l.bytes),
                             )
                         }
@@ -1000,99 +1041,9 @@ fun MoreScreen(
                     if (sum.missing > 0) Note(pluralStringResource(R.plurals.photos_missing, sum.missing, sum.missing))
                 }
             }
-            S_CATALOGUE -> {
-                // Three entries, each saying what it holds (#300): Regions to download, the catalogues on this phone,
-                // and the card pictures. Prefectures sit one tap in, so the page stays short (owner, 2026-11-09)
-                val prefCount = catalogue.size
-                // Region packs (0.5): download a prefecture's catalogue and offline map
-                MoreRow(stringResource(R.string.regions_title), stringResource(R.string.regions_sub)) { section = S_REGIONS }
-                MoreRow(stringResource(R.string.settings_installed), pluralStringResource(R.plurals.settings_installed_sub, prefCount, prefCount)) { section = S_INSTALLED }
-                // Card pictures (#53): onto this phone only, never in the app or backups
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                val progress by vm.cardProgress.collectAsState()
-                val have by CardPictures.have.collectAsState()
-                val none by CardPictures.none.collectAsState()
-                var codes by remember { mutableStateOf<List<String>?>(null) }
-                LaunchedEffect(Unit) { codes = vm.cardCodes() }
-                val total = codes?.size
-                // Nothing left to fetch: every card is here, or the site has no picture of it yet (#160)
-                val left = remember(codes, have, none) { codes?.let { CardPictures.toFetch(it).size } }
-                val allHere = total != null && total > 0 && left == 0
-                var askCards by remember { mutableStateOf(false) }
-                MoreRow(
-                    stringResource(R.string.cards_download),
-                    progress?.takeIf { it.second > 0 }?.let { (d, t) -> stringResource(R.string.cards_progress, d, t) }
-                        ?: if (allHere) stringResource(R.string.cards_row_all, have.size)
-                        // No cards to fetch pictures for: say what to do first, not "0 of 0, tap to download" (#142)
-                        else if (total == 0) stringResource(R.string.cards_none)
-                        else stringResource(R.string.cards_download_sub, have.size, total ?: 0),
-                ) {
-                    // Asks first, with how many and about how much, as Regions does (#300); a tap used to start the
-                    // download straight away. While one runs the row shows how far, and a tap does nothing
-                    if (total != null && total > 0 && progress == null) askCards = true
-                }
-                var confirmRemove by remember { mutableStateOf(false) }
-                if (askCards) {
-                    val toFetch = left ?: 0
-                    // The pictures here give the average size; none here yet, only the count
-                    val estimate = remember(have.size, toFetch) {
-                        SettingsWork.cardsEstimateBytes(have.size, CardPictures.sizeBytes(ctx), toFetch)
-                    }
-                    AlertDialog(
-                        onDismissRequest = { askCards = false },
-                        title = { Text(stringResource(if (toFetch > 0) R.string.cards_ask_title else R.string.cards_download)) },
-                        text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (toFetch > 0) Text(
-                                    pluralStringResource(R.plurals.cards_ask_count, toFetch, toFetch) +
-                                        (estimate?.let { " · " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(ctx, it)) } ?: ""),
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(if (toFetch > 0) stringResource(R.string.cards_ask_body) else stringResource(R.string.cards_all, have.size))
-                            }
-                        },
-                        confirmButton = {
-                            if (toFetch > 0) TextButton(onClick = { askCards = false; vm.downloadCards(ctx) }) { Text(stringResource(R.string.cards_ask_download)) }
-                            else TextButton(onClick = { askCards = false }) { Text(stringResource(R.string.photo_view_close)) }
-                        },
-                        // Remove sits here, not as a row of its own (#300), and still asks again first (finding 39)
-                        dismissButton = {
-                            Row {
-                                if (have.isNotEmpty()) TextButton(
-                                    onClick = { askCards = false; confirmRemove = true },
-                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                ) { Text(stringResource(R.string.cards_remove_confirm)) }
-                                if (toFetch > 0) TextButton(onClick = { askCards = false }) { Text(stringResource(android.R.string.cancel)) }
-                            }
-                        },
-                    )
-                }
-                // Asks first (finding 39)
-                if (confirmRemove) AlertDialog(
-                    onDismissRequest = { confirmRemove = false },
-                    title = { Text(stringResource(R.string.cards_remove_title)) },
-                    text = { Text(stringResource(R.string.cards_remove_text)) },
-                    confirmButton = {
-                        TextButton(onClick = { confirmRemove = false; CardPictures.removeAll(ctx) }) { Text(stringResource(R.string.cards_remove_confirm)) }
-                    },
-                    dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(android.R.string.cancel)) } },
-                )
-            }
-            S_REGIONS -> RegionsPage(vm)
-            S_INSTALLED -> {
-                // One block per prefecture: what of each category is in the app
-                catalogue.forEach { (pref, byType) ->
-                    InfoRow(
-                        prefectureName(pref, ja),
-                        byType.toList().sortedBy { it.first.ordinal }
-                            // "Ekitag 20": a name then its count, so names keep their capitals and 1 reads fine
-                            .joinToString(context.getString(R.string.settings_list_sep)) { (t, n) -> context.getString(t.pluralLabel()) + " " + n },
-                    )
-                }
-                MoreRow(stringResource(R.string.more_import), stringResource(R.string.more_import_sub)) {
-                    openCatalog.launch(CATALOGUE_TYPES)
-                }
-            }
+            // One list of regions (#321): each holds its cards and stamps, its offline map and its card pictures. It
+            // replaces the Regions, Installed catalogues and Card pictures rows; Load catalogue (CSV) is in its menu
+            S_CATALOGUE -> CataloguePage(vm, onLoadCsv = { openCatalog.launch(CATALOGUE_TYPES) })
             S_HELP -> {
                 // Feedback by mail to the owner, with screenshots (2026-11-15)
                 MoreRow(stringResource(R.string.feedback_title), stringResource(R.string.feedback_row_sub)) { feedback = true }
@@ -1101,6 +1052,8 @@ fun MoreScreen(
                     if (wide == null) whatsNew = true else section = S_WHATS_NEW
                 }
                 MoreRow(changelogTitle(), if (isJapanese()) "すべてのバージョンと変更点" else "Every version and what changed") { section = S_CHANGELOG }
+                // A CSV to make your own place list from (#326)
+                MoreRow(stringResource(R.string.help_list_template), stringResource(R.string.help_list_template_sub)) { saveTemplate.launch(LIST_TEMPLATE_FILE) }
                 // The bottom bar's shortcuts (#223) and the icon's (#205), on a page of their own (#300: the row
                 // couldn't be tapped)
                 MoreRow(stringResource(R.string.help_shortcuts), stringResource(R.string.help_shortcuts_sub)) { section = S_SHORTCUTS }
@@ -1111,13 +1064,8 @@ fun MoreScreen(
                 MoreRow(stringResource(R.string.tips_again), stringResource(R.string.tips_again_sub)) {
                     Tips.reset(context); scope.launch { snackbar.showSnackbar(tipsDone) }
                 }
-                // Check for updates (#131), off by default; the note sits right under it when there is one
-                val updates = io.github.thisisartman.collectibles.data.UpdateCheck
-                ToggleRow(stringResource(R.string.update_check), stringResource(R.string.update_check_sub), updates.on(context)) { on ->
-                    updates.set(context, on)
-                    if (on) scope.launch { updates.checkIfDue(app) }
-                }
-                UpdateNote()
+                // Check for updates (#131), in Help and About alike (owner, 2026-12-05: B, in the list)
+                UpdateRows(snackbar) { section = S_INSTALL_HELP }
                 MoreRow(stringResource(R.string.more_logs), stringResource(R.string.help_logs_sub), onClick = onLogs)
                 MoreRow(stringResource(R.string.more_about), stringResource(R.string.help_about_sub)) { section = S_ABOUT }
             }
@@ -1128,6 +1076,9 @@ fun MoreScreen(
                 MoreRow(stringResource(R.string.about_sources), SOURCES.joinToString(", ") { it.name }) { section = S_SOURCES }
                 MoreRow(stringResource(R.string.about_art), ART.joinToString(", ") { it.name }) { section = S_ART }
                 MoreRow(stringResource(R.string.about_inspired), INSPIRATION.joinToString(", ") { it.name }) { section = S_INSPIRED }
+                // The same update rows as in Help (owner, 2026-12-05), as Mihon, Kotatsu and Seal keep them in About
+                SectionTitle(stringResource(R.string.update_check))
+                UpdateRows(snackbar) { section = S_INSTALL_HELP }
                 SectionTitle(stringResource(R.string.about_legal))
                 MoreRow(stringResource(R.string.about_licences), stringResource(R.string.about_licences_sub, LIBRARIES.size)) { section = S_LICENCES }
                 MoreRow(stringResource(R.string.about_privacy), stringResource(R.string.about_privacy_sub)) { section = S_PRIVACY }
@@ -1161,10 +1112,12 @@ fun MoreScreen(
             S_LICENCES -> CreditList(stringResource(R.string.about_licences_intro), LIBRARIES)
             S_PRIVACY -> PrivacyPage()
             S_CHANGELOG -> ChangelogPage()
+            S_INSTALL_HELP -> InstallHelpPage()
             S_SHORTCUTS -> {
                 SectionTitle(stringResource(R.string.shortcuts_bar))
-                InfoRow(stringResource(R.string.shortcut_tap_nearby), stringResource(R.string.bar_action_search))
-                InfoRow(stringResource(R.string.shortcut_hold_nearby), stringResource(R.string.bar_action_expand))
+                // A second tap steps the Nearby list up (NearbyAgain); holding offers Search (trial 0.8.2, F23.11)
+                InfoRow(stringResource(R.string.shortcut_tap_nearby), stringResource(R.string.bar_action_expand))
+                InfoRow(stringResource(R.string.shortcut_hold_nearby), stringResource(R.string.bar_action_search))
                 InfoRow(stringResource(R.string.shortcut_hold_plus), stringResource(R.string.bar_action_scan))
                 InfoRow(stringResource(R.string.shortcut_hold_book), stringResource(R.string.bar_action_settings))
                 // The app shortcuts on a long press of the Meguri icon (res/xml/shortcuts.xml)
@@ -1196,12 +1149,20 @@ fun MoreScreen(
             Text(section?.let { titles[it] } ?: stringResource(R.string.more_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp))
         }
 
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Body(section) }
+        // A page you go into opens at its top; one you come back up to keeps its place (trial 0.8.2, S23: About opened
+        // where Help and about had been scrolled; then Back from Licences put About at its top)
+        val scrolls = remember { mutableMapOf<String?, androidx.compose.foundation.ScrollState>() }
+        val scroll = remember(section) {
+            val kept = SettingsPages.scrollKept(section)
+            scrolls.keys.retainAll { it in kept }
+            scrolls.getOrPut(section) { androidx.compose.foundation.ScrollState(0) }
+        }
+        Column(Modifier.weight(1f).verticalScroll(scroll)) { Body(section) }
     } else Box(Modifier.fillMaxSize()) {
         // What's new is a page here (#300), not the separate sheet that hid Settings (#151, option B); it keeps the
         // version chips and More of #309. After an update, App still shows it in its own sheet (WideWhatsNewSheet)
         // Behind Catalogue and its pages, Japan with the prefectures on this phone (#300); elsewhere where you collected
-        val catalogueMap = SettingsPages.topOf(shownPage) == S_CATALOGUE
+        val catalogueMap = shownPage != null && generateSequence(shownPage) { SettingsPages.parentOf(it) }.any { it == S_CATALOGUE }
         WidePanes(
             wide, pageOpen = shownPage != null, backdrop = if (catalogueMap) ({ CatalogueMap(vm) }) else backdrop,
             list = {
@@ -1232,20 +1193,26 @@ private fun parentOf(section: String?): String? = SettingsPages.parentOf(section
 internal object SettingsPages {
     /** Every Settings page, Appearance first: the one a tablet held sideways shows until another is chosen. */
     val all = listOf(
-        S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_CATALOGUE, S_HELP,
-        S_COLLECTIONS, S_REGIONS, S_INSTALLED, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
-        S_SHORTCUTS, S_WHATS_NEW,
+        S_LOOK, S_ALERTS, S_NOTIFY, S_DATA, S_HELP,
+        S_CATALOGUE, S_COLLECTIONS, S_ABOUT, S_ALERT_CATS, S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY, S_WEEKLY, S_PHOTOS, S_CHANGELOG,
+        S_SHORTCUTS, S_WHATS_NEW, S_INSTALL_HELP,
     )
 
     /** Inner pages go back to their section; sections go back to the list. */
     fun parentOf(section: String?): String? = when (section) {
-        S_INSTALLED, S_REGIONS -> S_CATALOGUE
-        S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW -> S_HELP
+        S_ABOUT, S_CHANGELOG, S_SHORTCUTS, S_WHATS_NEW, S_INSTALL_HELP -> S_HELP
         S_ALERT_CATS -> S_ALERTS
         S_SOURCES, S_ART, S_INSPIRED, S_LICENCES, S_PRIVACY -> S_ABOUT
-        S_WEEKLY, S_PHOTOS, S_COLLECTIONS -> S_DATA
+        S_WEEKLY, S_PHOTOS, S_COLLECTIONS, S_CATALOGUE -> S_DATA
         else -> null
     }
+
+    /**
+     * The pages whose scroll is kept while [section] is open: it, the pages above it and the list (trial 0.8.2: About
+     * opened where Help had been scrolled, and after the first fix came back from Licences at its top). A page you go
+     * into starts at its top; one you come back up to is where you left it.
+     */
+    fun scrollKept(section: String?): Set<String?> = generateSequence(section) { parentOf(it) }.toSet() + setOf<String?>(null)
 
     /** The section on the Settings list a page belongs to (itself for a section), for the highlight on a tablet. */
     fun topOf(page: String?): String? = page?.let { p -> generateSequence(p) { parentOf(it) }.last() }
@@ -1276,10 +1243,8 @@ private const val S_ALERTS = "alerts"
 private const val S_NOTIFY = "notifications"
 private const val S_DATA = "data"
 private const val S_LOOK = "look"
-private const val S_CATALOGUE = "catalogue"
-private const val S_REGIONS = "regions"
+private const val S_CATALOGUE = MoreStart.CATALOGUE
 private const val S_HELP = "help"
-private const val S_INSTALLED = "installed"
 private const val S_ABOUT = "about"
 private const val S_ALERT_CATS = "alert_categories"
 private const val S_SOURCES = "sources"
@@ -1292,10 +1257,11 @@ private const val S_WEEKLY = "weekly"
 private const val S_PHOTOS = "photos"
 private const val S_SHORTCUTS = "shortcuts"
 private const val S_WHATS_NEW = "whats_new"
+private const val S_INSTALL_HELP = "install_help"
 
 /** One section on the Settings list: its name, what is set now, and an arrow. */
 @Composable
-private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, selected: Boolean = false, onClick: () -> Unit) {
+private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = false, selected: Boolean = false, error: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             // The section shown beside the list on a tablet held sideways (#151)
@@ -1318,7 +1284,8 @@ private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = f
         androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            // A problem that needs doing something (a failed weekly backup) in the error colour (review Se1, #324)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
         androidx.compose.material3.Icon(
             androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -1329,18 +1296,21 @@ private fun SectionLine(title: String, sub: String, icon: Int, last: Boolean = f
 }
 
 /** The file types the catalogue picker offers (Settings and the onboarding). */
-internal val CATALOGUE_TYPES = arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream", "*/*")
+internal const val LIST_TEMPLATE_FILE = "meguri-list-template.csv"
+
+internal val CATALOGUE_TYPES =arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/octet-stream", "*/*")
 
 
 /** The picker's storage root is refused by Android, so open it somewhere it accepts. */
 private val STARTING_FOLDER = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")
 
-private class PendingRestore(val info: BackupInfo, val now: CurrentCounts)
+/** A read backup waiting on the person's OK; also the onboarding's ([rememberOnboardingRestore]). */
+internal class PendingRestore(val info: BackupInfo, val now: CurrentCounts)
 
 private class PendingMerge(val info: BackupInfo, val plan: io.github.thisisartman.collectibles.data.BackupMerge.Plan)
 
 @Composable
-private fun RestoreDialog(p: PendingRestore, onCancel: () -> Unit, onConfirm: () -> Unit) {
+internal fun RestoreDialog(p: PendingRestore, onCancel: () -> Unit, onConfirm: () -> Unit) {
     val date = p.info.createdMs?.let { dateTimeText(it) } ?: "?"
     // A valid but empty backup would wipe everything: it needs a second, explicit step.
     val wipes = p.info.finds == 0 && p.now.finds > 0
@@ -1419,11 +1389,11 @@ private fun ToggleRow(title: String, sub: String?, checked: Boolean, onChange: (
 
 /** Words that open a page, a thin line, then a switch (Android's own settings pattern; owner, 2026-11-09). */
 @Composable
-private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen: () -> Unit, onChange: (Boolean) -> Unit) {
+private fun SplitSwitchRow(title: String, sub: String, checked: Boolean, onOpen: () -> Unit, error: Boolean = false, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Column(Modifier.weight(1f).tapShape(onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         androidx.compose.material3.VerticalDivider(Modifier.height(32.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Box(
@@ -1458,6 +1428,149 @@ private fun MoreRow(title: String, sub: String?, enabled: Boolean = true, onClic
 }
 
 private const val DISABLED_ALPHA = 0.38f
+
+/**
+ * Check for updates, in Help and About alike (owner, 2026-12-05: B, the rows in the list; the words other apps use,
+ * from NewPipe, Seal, Mihon, Breezy Weather, Kotatsu, Read You and Obtainium). "Check for updates" with this
+ * version asks GitHub now: a newer version opens [UpdateSheet], anything else says so in a snackbar. Then when it
+ * last checked and what it found, the once-a-day switch, the update channel, the note with Update while there is
+ * a newer version, and Installing updates.
+ */
+@Composable
+private fun UpdateRows(snackbar: SnackbarHostState, onHelp: () -> Unit) {
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val scope = rememberCoroutineScope()
+    val updates = io.github.thisisartman.collectibles.data.UpdateCheck
+    LaunchedEffect(Unit) { updates.refreshNote(app) }
+    val checking = updates.checking.value
+    var sheet by remember { mutableStateOf<io.github.thisisartman.collectibles.data.UpdateCheck.Release?>(null) }
+    val latestText = stringResource(R.string.update_latest)
+    val offlineText = stringResource(R.string.update_offline)
+    val failedText = stringResource(R.string.update_failed)
+    Row(
+        Modifier.fillMaxWidth().tapShape(enabled = !checking) {
+            scope.launch {
+                val (result, release) = updates.checkNow(app)
+                when (result) {
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.FOUND -> sheet = release
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.LATEST -> snackbar.showSnackbar(latestText)
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.OFFLINE -> snackbar.showSnackbar(offlineText)
+                    io.github.thisisartman.collectibles.data.UpdateCheck.Result.FAILED -> snackbar.showSnackbar(failedText)
+                }
+            }
+        }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.update_check), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                if (checking) stringResource(R.string.update_checking_now) else stringResource(R.string.update_version, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (checking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    updates.last.value?.let { last ->
+        val res = context.resources
+        val locale = res.configuration.locales[0] ?: java.util.Locale.getDefault()
+        val whenText = DataJobText.whenText(res, DataJobText.dayOf(last.atMs, System.currentTimeMillis()), last.atMs, locale)
+            .replaceFirstChar { it.titlecase(locale) }
+        val what = stringResource(
+            when (last.result) {
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.LATEST -> R.string.update_latest
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.FOUND -> R.string.update_new_title
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.OFFLINE -> R.string.update_offline
+                io.github.thisisartman.collectibles.data.UpdateCheck.Result.FAILED -> R.string.update_failed
+            },
+        )
+        InfoRow(stringResource(R.string.update_last_checked), "$whenText, $what")
+    }
+    ToggleRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_sub), updates.on(context)) { on ->
+        updates.set(context, on)
+        if (on) scope.launch { updates.checkIfDue(app) }
+    }
+    val pre = updates.preRelease(context)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(stringResource(R.string.update_channel), style = MaterialTheme.typography.bodyLarge)
+        androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            listOf(R.string.update_channel_stable to false, R.string.update_channel_pre to true).forEachIndexed { i, (label, value) ->
+                SegmentedButton(
+                    selected = pre == value, onClick = { if (pre != value) updates.setPreRelease(context, value) },
+                    shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, 2),
+                ) { Text(stringResource(label), maxLines = 1) }
+            }
+        }
+        Text(
+            stringResource(if (pre) R.string.update_channel_pre_sub else R.string.update_channel_stable_sub),
+            Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    UpdateNote(onHelp = onHelp)
+    MoreRow(stringResource(R.string.install_help_title), stringResource(R.string.install_help_sub), onClick = onHelp)
+    sheet?.let { r -> UpdateSheet(r, onDismiss = { sheet = null }) }
+}
+
+/**
+ * A newer version, from a check you asked for (Mihon, Seal, Kotatsu): its version and download size, what's new,
+ * View on GitHub, then Not now or Update, and Skip this version, which asks first. Update starts the download; the
+ * note under the rows then shows its progress and Install.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun UpdateSheet(release: io.github.thisisartman.collectibles.data.UpdateCheck.Release, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val version = release.tag.removePrefix("v")
+    var askSkip by remember { mutableStateOf(false) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            Text(stringResource(R.string.update_new_title), style = MaterialTheme.typography.headlineSmall)
+            val size = release.apk?.size?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.1f MB", it / 1_000_000.0) }
+            Text(
+                if (size != null) stringResource(R.string.update_new_info, version, size) else stringResource(R.string.update_version, version),
+                Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            release.notes?.let { md ->
+                Text(stringResource(R.string.update_whats_new), Modifier.padding(top = 16.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    io.github.thisisartman.collectibles.data.UpdateCheck.plainNotes(md),
+                    Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            TextButton(onClick = { openLink(context, release.url) }, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(R.string.update_view_github)) }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.update_not_now))
+                }
+                androidx.compose.material3.Button(
+                    onClick = {
+                        if (release.apk == null) openLink(context, release.url)
+                        else io.github.thisisartman.collectibles.data.UpdateInstall.start(context, release)
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.update_button)) }
+            }
+            TextButton(onClick = { askSkip = true }, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally).padding(top = 4.dp)) {
+                Text(stringResource(R.string.update_skip))
+            }
+        }
+    }
+    if (askSkip) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { askSkip = false },
+        title = { Text(stringResource(R.string.update_skip_title, version)) },
+        text = { Text(stringResource(R.string.update_skip_text)) },
+        confirmButton = {
+            TextButton(onClick = { askSkip = false; io.github.thisisartman.collectibles.data.UpdateCheck.skip(context, release.tag); onDismiss() }) {
+                Text(stringResource(R.string.update_skip_confirm))
+            }
+        },
+        dismissButton = { TextButton(onClick = { askSkip = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
 
 /**
  * Back up now, Restore or Add photos from a file (#217). While it runs: the step and its count ("Backing up… 45 of

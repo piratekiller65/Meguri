@@ -22,6 +22,19 @@ python3 tools/packs/make_packs.py <catalogue.csv> app/src/main/assets/map/prefec
 
 Running it twice on the same input gives the same files and checksums, so an update only shows for packs that really changed.
 
+## Checked place lists (2026-12)
+
+A prefecture's checked place lists (`Place lists/<Prefecture> <date>/`, kept outside the repository) go into the catalogue before step 2:
+
+```sh
+python3 tools/packs/merge_place_lists.py app/src/main/assets/catalogue/trip-niigata.csv "Place lists/Niigata 2026-12-03" JP-15 catalogue-packs.csv
+python3 tools/packs/make_packs.py catalogue-packs.csv app/src/main/assets/map/prefectures.json <out> --map JP-15=map-niigata.pmtiles
+```
+
+- Stations, dams and roadside stations: a place already in the catalogue keeps its key and Japanese name and takes the list's English name; a new one is added. Goshuin comes from the list's catalogue-format file, with English names from its checked review list. Rows marked `drop` are left out.
+- Packs carry **no sources**: `source_url` is empty and the credit and status sentences are taken out of `notes`. The OpenStreetMap and ministry credits are given once, in the data repository's licence file and on the app's About page. The lists' own source columns never reach a pack.
+- Every row gets `availability`: `confirmed` where an official list says the thing is handed out there, else `unconfirmed`. Apps that don't know the column ignore it.
+
 ## Testing on a phone
 
 Debug builds read packs from `http://127.0.0.1:8765/`. Serve the output folder from the laptop and forward the port over USB:

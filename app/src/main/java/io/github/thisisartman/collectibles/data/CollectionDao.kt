@@ -20,14 +20,15 @@ private const val ITEM_ROW = """
         (SELECT c.content_uri FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0),
         (SELECT p.content_uri FROM photo p JOIN acquisition a ON p.acquisition_id = a.id
            WHERE a.item_id = i.id AND p.missing = 0
-           ORDER BY COALESCE(a.acquired_at, 0) DESC, p.created_at DESC LIMIT 1)) AS photo_uri,
+           ORDER BY CASE WHEN p.role IN ('stamp', 'goshuin', 'ekitag', 'proof') THEN 0 ELSE 1 END,
+             a.acquired_at IS NULL, a.acquired_at, a.created_at, p.created_at LIMIT 1)) AS photo_uri,
       (SELECT MIN(a.acquired_at) FROM acquisition a WHERE a.item_id = i.id) AS first_at,
       (SELECT c.content_uri FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0) AS cover_uri,
       (SELECT c.role FROM photo c WHERE c.id = i.cover_photo_id AND c.missing = 0) AS cover_role,
       (SELECT p.content_uri FROM photo p JOIN acquisition a ON p.acquisition_id = a.id
            WHERE a.item_id = i.id AND p.missing = 0
            ORDER BY CASE WHEN p.role IN ('stamp', 'goshuin', 'ekitag', 'proof') THEN 0 ELSE 1 END,
-             COALESCE(a.acquired_at, 0), a.created_at, p.created_at LIMIT 1) AS first_photo_uri
+             a.acquired_at IS NULL, a.acquired_at, a.created_at, p.created_at LIMIT 1) AS first_photo_uri
     FROM item i
 """
 
@@ -135,6 +136,26 @@ interface CollectionDao {
         AND id NOT IN (SELECT item_id FROM acquisition)""")
     suspend fun deleteUntouched(prefecture: String, type: String): Int
 
+    /**
+     * Removing one of your place lists (#326): its entries you have not touched, as [deleteUntouched] does for a region.
+     * An entry with a find cannot go (the find's key forbids it), nor one you edited, marked or gave a cover.
+     */
+    @Query("""DELETE FROM item WHERE custom_type_id = :typeId AND catalog_key LIKE 'LIST:%' AND origin = 'CSV_IMPORT'
+        AND edited_at IS NULL AND none_here_at IS NULL AND cover_photo_id IS NULL
+        AND id NOT IN (SELECT item_id FROM acquisition)""")
+    suspend fun deleteUntouchedListEntries(typeId: String): Int
+
+    /** What is left of a removed list is your own from then on, in the same category (#326). */
+    @Query("UPDATE item SET catalog_key = NULL, origin = 'USER', updated_at = :now WHERE custom_type_id = :typeId AND catalog_key LIKE 'LIST:%'")
+    suspend fun keepListEntries(typeId: String, now: Long): Int
+
+    @Query("SELECT * FROM item WHERE custom_type_id = :typeId")
+    suspend fun itemsOfCustomType(typeId: String): List<Item>
+
+    /** A Spot's place kind (schema v10), set when it is added; null makes it a plain Spot again. */
+    @Query("UPDATE item SET place_kind = :kind, updated_at = :now WHERE id = :itemId AND type = 'PLACE'")
+    suspend fun setPlaceKind(itemId: String, kind: String?, now: Long): Int
+
     /** A cover position read off a scanned card (#203): only where there is none yet, and not counted as your edit. */
     @Query("UPDATE item SET cover_lat = :lat, cover_lng = :lng, updated_at = :now WHERE id = :itemId AND cover_lat IS NULL")
     suspend fun setCoverIfEmpty(itemId: String, lat: Double, lng: Double, now: Long): Int
@@ -209,6 +230,14 @@ interface CollectionDao {
     @Query("SELECT * FROM photo ORDER BY created_at")
     suspend fun allPhotos(): List<Photo>
 
+    /** One photo by id (#269 P1: single-photo actions read one row, not every photo). */
+    @Query("SELECT * FROM photo WHERE id = :id")
+    suspend fun photo(id: String): Photo?
+
+    /** An item's finds' ids (#269 P1). */
+    @Query("SELECT id FROM acquisition WHERE item_id = :itemId")
+    suspend fun findIdsOfItem(itemId: String): List<String>
+
     @Query("SELECT * FROM line ORDER BY id")
     suspend fun allLines(): List<Line>
 
@@ -221,6 +250,10 @@ interface CollectionDao {
 
     @Query("SELECT COUNT(*) FROM photo")
     suspend fun photoTotal(): Int
+
+    /** Sends again whenever a photo is added, edited or removed (Room re-reads on every change to the table). */
+    @Query("SELECT COUNT(*) FROM photo")
+    fun observePhotoTotal(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM line")
     suspend fun lineCount(): Int
@@ -251,7 +284,8 @@ interface CollectionDao {
     suspend fun updateFinds(finds: List<Acquisition>): Int
 
     /** The prefectures and types the phone has catalogue items of, to square the installed packs after a restore. */
-    @Query("SELECT DISTINCT prefecture, type FROM item WHERE catalog_key IS NOT NULL AND prefecture IS NOT NULL")
+    // Your place lists (#326) are not regions, though their entries have catalogue keys
+    @Query("SELECT DISTINCT prefecture, type FROM item WHERE catalog_key IS NOT NULL AND catalog_key NOT LIKE 'LIST:%' AND prefecture IS NOT NULL")
     suspend fun catalogueRegions(): List<CatalogueRegion>
 
     // Your own collections (#64, schema v2)
@@ -279,6 +313,9 @@ interface CollectionDao {
     @Query("UPDATE acquisition SET cost_yen = :yen WHERE id = :id")
     suspend fun setFindCost(id: String, yen: Int?)
 
+    @Query("UPDATE acquisition SET acquired_at = :at WHERE id = :id")
+    suspend fun setFindDate(id: String, at: Long)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertFinds(finds: List<Acquisition>)
 
@@ -304,6 +341,10 @@ interface CollectionDao {
     /** The edit screen's Filter for a photo (#295): true cleaned, false as taken. */
     @Query("UPDATE photo SET cleaned = :cleaned WHERE id = :id")
     suspend fun setPhotoCleaned(id: String, cleaned: Boolean)
+
+    /** A photo's last saved edit, for the edit screen to open on. */
+    @Query("UPDATE photo SET last_edit = :edit WHERE id = :id")
+    suspend fun setPhotoLastEdit(id: String, edit: String?)
 
     @Query("UPDATE photo SET missing = :missing WHERE id = :id")
     suspend fun setPhotoMissing(id: String, missing: Boolean)

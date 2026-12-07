@@ -97,9 +97,10 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
     LaunchedEffect(rows.isNotEmpty()) { if (rows.isNotEmpty()) vm.readShareText() }
     val reading = readsText && suggested == null
     val textGroups = remember(photos, suggested, rows) { textGroups(photos.orEmpty(), suggested.orEmpty(), rows) }
-    val confirmed = remember(textGroups) { mutableStateMapOf<Int, Boolean>() }
+    // Ticks keyed on the photos and suggestions, not on every database change (#269 P4: a find's position being filled in cleared them)
+    val confirmed = remember(photos, suggested) { mutableStateMapOf<Int, Boolean>() }
     // "Change" on a suggestion: the item picked instead, by group
-    val instead = remember(textGroups) { mutableStateMapOf<Int, String>() }
+    val instead = remember(photos, suggested) { mutableStateMapOf<Int, String>() }
     var changingText by remember { mutableStateOf<Int?>(null) }
     val rest = remember(photos, textGroups) { photos?.let { p -> val read = textGroups.flatMap { it.photos }.toSet(); p.filter { it !in read } } }
     val groups = remember(rest) { rest?.let { ShareGrouping.byPlace(it) }.orEmpty() }
@@ -192,11 +193,21 @@ fun ShareScreen(vm: MainViewModel, onClose: () -> Unit, onAdded: (photos: Int, i
             }
         }
         val count = picked.size + pickedText.size
+        // Adding many photos takes a while (26 took about a minute, S24 run, finding 10): how far it has got, as a bar
+        val totalPhotos = picked.sumOf { it.second.photos.size } + pickedText.sumOf { it.second.size }
+        val added by vm.shareAdded.collectAsState()
+        if (adding && totalPhotos > 0) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.share_adding, added.coerceAtMost(totalPhotos), totalPhotos), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.LinearProgressIndicator(progress = { added.coerceAtMost(totalPhotos).toFloat() / totalPhotos }, modifier = Modifier.fillMaxWidth())
+            }
+        }
         Button(
             enabled = count > 0 && !adding,
             onClick = {
                 adding = true
                 scope.launch {
+                    vm.startShareAdd()
                     val (n1, items1) = vm.addSuggested(pickedText)
                     val (n, items) = vm.addShared(picked)
                     // Leave first; the message is shown by the app, so it outlives this page
@@ -236,7 +247,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(
-                groupTitle(g, row, ja) + " · " + pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size),
+                groupTitle(g, row, ja) + ", " + pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size),
                 style = MaterialTheme.typography.titleSmall,
             )
             LazyRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -254,7 +265,7 @@ private fun GroupCard(g: PhotoGroup, row: ItemRow?, ja: Boolean, onChange: () ->
                         Text(row.item.displayName(ja), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val d = g.centre?.let { c -> row.item.lat?.let { la -> row.item.lng?.let { lo -> distanceM(c.first, c.second, la, lo) } } }
                         Text(
-                            listOfNotNull(stringResource(row.item.type.label()), distanceText(d)).joinToString(" · "),
+                            listOfNotNull(stringResource(row.item.type.label()), distanceText(d)).joinToString(", "),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -373,7 +384,7 @@ private fun SuggestionCard(
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                     Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(
-                        listOfNotNull(type, if (new != null) stringResource(R.string.share_new) else null, pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size)).joinToString(" · "),
+                        listOfNotNull(type, if (new != null) stringResource(R.string.share_new) else null, pluralStringResource(R.plurals.share_photos, g.photos.size, g.photos.size)).joinToString(", "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

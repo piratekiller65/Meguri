@@ -52,13 +52,21 @@ import kotlinx.coroutines.launch
 import io.github.thisisartman.collectibles.debug.LogsScreen
 import io.github.thisisartman.collectibles.photo.CameraCapture
 
-/** Opens the system camera for a find; the photo is attached when the camera returns. */
+/**
+ * Opens the system camera for a find; the photo is attached when the camera returns. [newFind]: the find was made only
+ * for this photo, so backing out of the camera without one removes it (S24 run, finding 7: cancelling collects nothing).
+ */
 fun interface PhotoLauncher {
-    fun capture(findId: String)
+    fun capture(findId: String, newFind: Boolean)
 }
 
-val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { } }
+/** The camera for a find that was already there. */
+fun PhotoLauncher.capture(findId: String) = capture(findId, newFind = false)
 
+val LocalPhoto = staticCompositionLocalOf<PhotoLauncher> { PhotoLauncher { _, _ -> } }
+
+/** An Undo tapped sooner than this after Collect is a second tap on Collect (trial 0.8.2, F7.9). */
+private const val UNDO_GUARD_MS = 700L
 private const val NEARBY = WideRoutes.NEARBY
 private const val BOOK = WideRoutes.BOOK
 private const val MORE = WideRoutes.MORE
@@ -144,6 +152,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     var scanTrigger by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // + → Search: each tap focuses Nearby's search bar once
     var searchTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // Nearby tapped again on Nearby (owner, 2026-12-02): calls the sheet back, then pulls it up ([NearbyAgain])
+    var nearbyTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // A hold on Nearby: the sheet opens to full screen (#223)
     var expandTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // One-handed mode's island (#306): Search opens the sheet's search bar; My location goes to you
@@ -156,6 +166,13 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val hasCatalogue = loadedRows?.any { it.item.origin != io.github.thisisartman.collectibles.data.Origin.USER }
     // Items you added get their prefecture from their position, so they sit under it in My book (0.5.0 bug: Hakkaisan
     // under "No prefecture"). Runs on every change to the list; only items still missing one are written.
+    // The prefectures and the downloaded maps' index, read once in the background as Meguri opens, so the first map
+    // or Nearby doesn't read them on the main thread (#269 P3)
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { PrefectureAsset.all(appContext); OfflineMap.available(appContext) }
+        }
+    }
     LaunchedEffect(loadedRows) {
         val rows = loadedRows ?: return@LaunchedEffect
         val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -171,22 +188,28 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     // No tip over What's new or the + card (#315)
     androidx.compose.runtime.SideEffect { TipGate.whatsNew = whatsNew; TipGate.plusCard = showLog }
 
-    // Pending camera capture "findId|uri", kept across process death while the camera is open (FR-9b).
+    // Pending camera capture "findId|uri|new", kept across process death while the camera is open (FR-9b); "new" is 1
+    // when the find was made only for this photo
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val p = pending ?: return@rememberLauncherForActivityResult
         pending = null
-        val findId = p.substringBefore('|')
-        val uri = Uri.parse(p.substringAfter('|'))
+        val capture = PendingCapture.parse(p)
+        val uri = Uri.parse(capture.uri)
         val info = if (ok) CameraCapture.describe(resolver, uri) else null
-        if (info != null) vm.attachPhoto(findId, info) else CameraCapture.discardIfEmpty(resolver, uri)
-        vm.retryPosition(findId)
-        vm.reshowLogged(findId)
+        if (info != null) vm.attachPhoto(capture.findId, info) else CameraCapture.discardIfEmpty(resolver, uri)
+        if (info == null && capture.newFind) {
+            // Backed out of the camera for something not yet collected: nothing is collected (S24 run, finding 7)
+            vm.cancelCollect(capture.findId)
+            return@rememberLauncherForActivityResult
+        }
+        vm.retryPosition(capture.findId)
+        vm.reshowLogged(capture.findId)
     }
     val photo = remember {
-        PhotoLauncher { findId ->
+        PhotoLauncher { findId, newFind ->
             val uri = CameraCapture.newPhotoUri(resolver) ?: return@PhotoLauncher
-            pending = "$findId|$uri"
+            pending = PendingCapture(findId, uri.toString(), newFind).text()
             takePicture.launch(uri)
         }
     }
@@ -249,12 +272,23 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                 vm.logFromAlert(r.itemId, japanese, r.fix) { nav.openItem(r.itemId) }
             }
             AppRequest.StartTrip -> if (!startTrip(context, alertsVm, askFirst = true)) tripPerms.launch(foregroundAlertPermissions())
-            is AppRequest.Share -> { vm.openShare(r.uris); nav.navigate("share") }
+            // Photos shared from the gallery open the same review as Choose photos (trial 0.8.2, F27.44)
+            is AppRequest.Share -> { vm.startAddPhotos(r.uris); nav.navigate(WideRoutes.ADD_PHOTOS) }
             is AppRequest.Attach -> vm.attachPhoto(r.itemId, r.uri) { nav.openItem(r.itemId) }
             // Take photo on the suggestion after a collect (#228): the camera, the picture as the find's place photo
             is AppRequest.PlacePhoto -> {
                 androidx.core.app.NotificationManagerCompat.from(context).cancel(io.github.thisisartman.collectibles.alerts.AlertNotifier.NUDGE_ID)
                 vm.placePhoto(r.findId) { photo.capture(r.findId) }
+            }
+            // The update notification (owner, 2026-12-04): More with the update note, and Update starts the download there
+            is AppRequest.Update -> {
+                androidx.core.app.NotificationManagerCompat.from(context).cancel(io.github.thisisartman.collectibles.alerts.AlertNotifier.UPDATE_ID)
+                io.github.thisisartman.collectibles.data.UpdateCheck.refreshNote(context)
+                showLog = false
+                nav.openMore()
+                val release = io.github.thisisartman.collectibles.data.UpdateCheck.available.value
+                val install = io.github.thisisartman.collectibles.data.UpdateInstall
+                if (r.start && release?.apk != null && install.state.value == null) install.start(context, release)
             }
             // App shortcuts (#205): each page sits straight on Nearby, so Back goes to Nearby
             is AppRequest.Shortcut -> when (r.target) {
@@ -267,12 +301,15 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     }
 
     val logged by vm.logged.collectAsStateWithLifecycle()
-    val loggedText = logged?.let { stringResource(R.string.logged, it.name, formatTime(it.atMs)) }
+    val loggedText = logged?.let { stringResource(R.string.logged, it.name, it.dayMs?.let { d -> formatDate(d, isJapanese()) } ?: formatTime(it.atMs)) }
     val undoText = stringResource(R.string.undo)
     LaunchedEffect(logged) {
         val l = logged ?: return@LaunchedEffect
         val r = snackbar.showSnackbar(loggedText ?: "", actionLabel = undoText, duration = SnackbarDuration.Long)
-        if (r == SnackbarResult.ActionPerformed) vm.undo(l.findId) else vm.clearLogged()
+        // Undo sits where Collect was: a fast second tap on Collect landed on it and undid the find (trial 0.8.2,
+        // F7.9). A tap this soon after the find is that second tap, not an Undo
+        val tooSoon = System.currentTimeMillis() - l.atMs < UNDO_GUARD_MS
+        if (r == SnackbarResult.ActionPerformed && !tooSoon) vm.undo(l.findId) else vm.clearLogged()
     }
 
     // Results of work that outlives its page (backup, restore, CSV, card pictures; finding 32)
@@ -289,7 +326,8 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val showIslands = wide != null && (showBar || WideRoutes.sheetOf(route) != null)
     // The bar's actions, shared by the bottom bar and the tablet's islands.
     // Shortcuts (#223): Nearby again searches, a hold expands the list; a hold on + scans; a hold
-    // on My book opens Settings. The holds act on the page you are on, else they are a tap
+    // on My book opens Settings. A hold does its action from any page (owner, 2026-12-02: hold My book on Nearby opens
+    // Settings, hold Nearby on My book opens Nearby at full height)
     val here = route ?: NEARBY
     val search: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); searchTick++ }
     val expand: () -> Unit = { showLog = false; if (here != NEARBY) nav.openTab(NEARBY); expandTick++ }
@@ -300,11 +338,11 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
     val wideSheet = remember { WideSheetBoard() }
     // An island tap on the page already shown brings its sheet back up if stowed, as Nearby's does (#309)
     val settings: () -> Unit = { showLog = false; if (here == MORE) wideSheet.raise.intValue++; nav.openMore() }
-    val onNearby: () -> Unit = { if (here == NEARBY && !showLog) search() else { showLog = false; nav.openTab(NEARBY) } }
-    val onNearbyHold: () -> Unit = { if (here == NEARBY) expand() else { showLog = false; nav.openTab(NEARBY) } }
+    val onNearby: () -> Unit = { if (here == NEARBY && !showLog) nearbyTick++ else { showLog = false; nav.openTab(NEARBY) } }
+    val onNearbyHold: () -> Unit = expand
     val nearbyActions = listOf(HoldAction(stringResource(R.string.bar_action_search), search), HoldAction(stringResource(R.string.bar_action_expand), expand))
     val onBook: () -> Unit = { showLog = false; if (here == BOOK) wideSheet.raise.intValue++; nav.openTab(BOOK) }
-    val onBookHold: () -> Unit = { if (here == BOOK) settings() else { showLog = false; nav.openTab(BOOK) } }
+    val onBookHold: () -> Unit = settings
     val bookActions = listOf(HoldAction(stringResource(R.string.bar_action_settings), settings))
 
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
@@ -374,7 +412,7 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                     popEnterTransition = { if (wide != null) Motion.sheetIn else Motion.pagePopEnter },
                     popExitTransition = { if (wide != null) Motion.sheetOut else Motion.pagePopExit },
                 ) {
-                    composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation, openSearch = openSearchTick, locate = locateTick) }
+                    composable(NEARBY) { NearbyScreen(vm, nav, onLog = { showLog = true }, focusSearch = searchTick, nearbyAgain = nearbyTick, expandSheet = expandTick, locationBlocked = locationBlocked && !LocationAccess.has(context), onAllowLocation = onAllowLocation, openSearch = openSearchTick, locate = locateTick) }
                     // Every page but the maps sits on a solid background: the item page had none, so for a moment
                     // after a tap the Nearby map showed through it (screen recording on the Poco, 2026-11-07)
                     // Tablets (#151): My book and Settings are sheets over a map, so no solid page under them (it hid the
@@ -445,7 +483,21 @@ fun App(request: AppRequest? = null, onRequestHandled: () -> Unit = {}) {
                                 nav.popBackStack()
                                 nav.openItem(itemId)
                                 if (withPhoto) photo.capture(findId)
-                            }, onExisting = { itemId -> nav.popBackStack(); nav.openItem(itemId) })
+                            }, onExisting = { itemId -> nav.popBackStack(); nav.openItem(itemId) },
+                                onPhotos = { uris -> vm.startAddPhotos(uris); nav.navigate(WideRoutes.ADD_PHOTOS) })
+                        }
+                    }
+                    // Add photos (owner, 2026-12-06): the review of photos picked in New collectible
+                    composable(WideRoutes.ADD_PHOTOS) {
+                        Sheet(vm, nav, WideRoutes.ADD_PHOTOS) {
+                            AddPhotosScreen(vm,
+                                onClose = { nav.popBackStack() },
+                                // From a share there is no New collectible behind it: then only the review closes
+                                onFinished = { if (!nav.popBackStack(WideRoutes.NEW, inclusive = true)) nav.popBackStack() },
+                                onBook = {
+                                    if (!nav.popBackStack(WideRoutes.NEW, inclusive = true)) nav.popBackStack()
+                                    nav.navigate(WideRoutes.BOOK) { launchSingleTop = true }
+                                })
                         }
                     }
                     // "Not in Meguri? Add it" on a notebook stamp (finding 33): the new item becomes that stamp's choice,

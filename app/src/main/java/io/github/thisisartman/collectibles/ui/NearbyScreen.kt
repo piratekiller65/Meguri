@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
@@ -118,10 +119,10 @@ import io.github.thisisartman.collectibles.data.ItemType
 import io.github.thisisartman.collectibles.data.Origin
 
 /** Nearby, layout B (owner's pick, 2026-11-06): the map fills the screen and a sheet of tiles sits over it. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NearbyScreen(
-    vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = {}, focusSearch: Int = 0, expandSheet: Int = 0, locationBlocked: Boolean = false, onAllowLocation: () -> Unit,
+    vm: MainViewModel, nav: NavHostController, onLog: () -> Unit = {}, focusSearch: Int = 0, nearbyAgain: Int = 0, expandSheet: Int = 0, locationBlocked: Boolean = false, onAllowLocation: () -> Unit,
     /** One-handed mode's island (#306): Search and My location, each tick acting once, as [focusSearch]. */
     openSearch: Int = 0, locate: Int = 0,
 ) {
@@ -146,8 +147,23 @@ fun NearbyScreen(
     // location is allowed
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val allowedNow = LocationAccess.has(ctx)
-    LaunchedEffect(lifecycle, allowedNow) {
-        if (allowedNow) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.followPosition() }
+    // The phone's location switch: off and on again while the app is open restarts following, and asks for a fresh
+    // position at once (trial 0.8.2, F4.16: distances stayed wrong until a restart)
+    var locationOn by remember { mutableStateOf(locationSwitchOn(ctx)) }
+    androidx.compose.runtime.DisposableEffect(ctx) {
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) { locationOn = locationSwitchOn(c) }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(ctx, receiver,
+            android.content.IntentFilter(android.location.LocationManager.PROVIDERS_CHANGED_ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { ctx.unregisterReceiver(receiver) } }
+    }
+    LaunchedEffect(lifecycle, allowedNow, locationOn) {
+        if (allowedNow && locationOn) {
+            vm.refreshPosition()
+            lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { vm.followPosition() }
+        } else if (!locationOn) vm.locationSwitchedOff()
     }
     // Read from the collected position, so a tile's distance redraws when it moves
     fun distTo(r: ItemRow): Double? {
@@ -272,15 +288,18 @@ fun NearbyScreen(
     // The onboarding (#81) runs in this sheet while there is no catalogue; it sizes the sheet step by step
     val onboarding = rememberOnboardingState()
     val ctxOnb = androidx.compose.ui.platform.LocalContext.current
-    val prefectures = remember { PrefectureAsset.all(ctxOnb) }
+    // Read off the main thread (#269 P3: the 87 KB file was parsed on the first open); only the setup steps use it
+    val prefectures by androidx.compose.runtime.produceState(emptyList<io.github.thisisartman.collectibles.data.Prefecture>()) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PrefectureAsset.all(ctxOnb) }
+    }
     // "I have a catalogue file" opens the file picker straight away, the same CSV load as in Settings (finding 36).
     // Registered here, not in the onboarding branch, which leaves the screen once the catalogue has loaded
     val more: MoreViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
-    val openCatalog = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val app = ctxOnb.applicationContext
-        more.run { more.work.say(catalogueMessage(app, runCatching { more.io.importCatalog(uri) })) }
-    }
+    // The onboarding's "I have a Meguri backup" (owner, 2026-12-02), and how far a restore is while it runs
+    val restoreBackup = rememberOnboardingRestore(more)
+    val dataRun by more.jobs.running.collectAsStateWithLifecycle()
+    val restoringText = dataRun?.takeIf { it.job == io.github.thisisartman.collectibles.data.DataJob.RESTORE }
+        ?.let { DataJobText.progressText(ctxOnb.resources, it) }
     // The picker and closing sheet carry on after the catalogue has loaded (#81 O3). The loading step stays too: the
     // first pack fills the catalogue long before the last one is in (#134)
     val loadingRegions = onboarding.step == OnboardingStep.LOADING
@@ -401,6 +420,29 @@ fun NearbyScreen(
         if (searchFocused && wideStop != SheetStop.FULL && placeId == null) { raisedFrom = wideStop; wideStop = SheetStop.FULL }
         else if (!searchFocused && query.isEmpty()) { raisedFrom?.let { wideStop = it }; raisedFrom = null }
     }
+    // Nearby tapped again on Nearby (owner, 2026-12-02): stowed comes back, a place goes back to the list, a search
+    // steps aside (as Back does), else the sheet goes to full height. Each tick acts once, as focusSearch
+    var againDone by rememberSaveable { mutableIntStateOf(nearbyAgain) }
+    LaunchedEffect(nearbyAgain) {
+        if (nearbyAgain > againDone) {
+            againDone = nearbyAgain
+            val stowed = if (wide != null) wideStop == SheetStop.STOWED else phoneStowed
+            val full = if (wide != null) wideStop == SheetStop.FULL else sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
+            // Any search ends, also its "N found" sheet with the list closed (trial 0.8.2 F5.10, on all three phones: the
+            // tap only raised the sheet and the search stayed)
+            when (NearbyAgain.step(stowed, wide != null && placeId != null, searchFocused || searching || searchOpen, full)) {
+                NearbyAgain.Step.RAISE -> if (wide != null) wideStop = SheetStop.HALF else phoneStowed = false
+                NearbyAgain.Step.LEAVE_PLACE -> leavePlace()
+                NearbyAgain.Step.CLOSE_SEARCH -> clearSearch()
+                NearbyAgain.Step.FULL -> if (wide != null) wideStop = SheetStop.FULL else runCatching { sheet.bottomSheetState.expand() }
+                NearbyAgain.Step.NONE -> Unit
+            }
+        }
+    }
+    // Closing the keyboard on an empty search leaves the search (owner, 2026-12-02): the list comes back on the first
+    // Back, where before the field kept focus and hid the list until a second Back
+    val imeUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    LaunchedEffect(imeUp) { if (!imeUp && searchFocused && query.isBlank()) clearSearch() }
     // Tablets: the onboarding runs in the sheet, so it is never pulled down to its handle meanwhile
     LaunchedEffect(inOnboarding, wide != null) { if (inOnboarding && wide != null && wideStop == SheetStop.STOWED) wideStop = SheetStop.HALF }
     // A hold on Nearby in the bottom bar opens the list to full screen (#223), once per hold
@@ -491,7 +533,8 @@ fun NearbyScreen(
                         if (!loaded) more.work.say(partialText)
                         onboarding.step = if (already) OnboardingStep.HAVE else OnboardingStep.START
                     },
-                    onLoadFile = { openCatalog.launch(CATALOGUE_TYPES) },
+                    onRestore = restoreBackup,
+                    restoring = restoringText,
                     // The onboarding has asked: the app does not ask again as the catalogue loads, nor at later
                     // starts after a no (finding 42)
                     onPermissionsAnswered = {
@@ -687,7 +730,9 @@ fun NearbyScreen(
                         val stationIds = remember(list) { list.filter { it.item.type == ItemType.EKI_STAMP }.map { stationKey(it) }.toSet() }
                         val tiles = remember(list, stationIds) { list.filter { it.item.type != ItemType.EKITAG || stationKey(it) !in stationIds } }
                         if (tiles.isEmpty() && loadedRows != null) EmptyNote()
-                        else SheetGrid(columns, listOf(byName, k, columns)) {
+                        // A new search starts at the top, as on Places (trial 0.8.2, S23: "Urawa" opened part-way down,
+                        // Urawa Station out of sight, when the list had been scrolled before)
+                        else SheetGrid(columns, listOf(byName, k, columns, query), topKey = tiles.firstOrNull()?.item?.id) {
                             itemsIndexed(tiles, key = { _, r -> r.item.id }) { i, r ->
                                 // The first row's tallest tile sets the resting height; top padding 4 dp
                                 Box(if (i == 0 && page == pager.currentPage) firstRow else Modifier) {
@@ -704,7 +749,8 @@ fun NearbyScreen(
                     }
                 } else if ((if (placesShown) placeList.isEmpty() else shown.isEmpty()) && loadedRows != null) {
                     EmptyNote()
-                } else SheetGrid(columns, listOf(byName, query, view, grouped, columns)) {
+                } else SheetGrid(columns, listOf(byName, query, view, grouped, columns),
+                    topKey = if (placesShown) placeList.firstOrNull()?.id else shown.firstOrNull()?.item?.id) {
                     // Places (#192): one tile per place; Group by type puts them under a heading per type, each
                     // folding on a tap and showing its nearest few, then a more tile (#225)
                     if (placesShown) {
@@ -875,11 +921,12 @@ fun NearbyScreen(
                                     Text(boldMatch(r.item.displayName(ja), query), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     // The card code first and the status pinned at the end, so a long line cuts the
                                     // Japanese name and the prefecture, never these (#146)
-                                    Row {
+                                    // Owner, 2026-12-07 (trial board, option C): the names first, then the kind and
+                                    // "Collected" as chips, pinned so a long line cuts the names, never the chips
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             listOfNotNull(
                                                 r.item.code?.takeIf { r.item.type == ItemType.MANHOLE_CARD },
-                                                kindName(r.item),
                                                 r.item.nameJa.takeIf { !ja && it != r.item.displayName(ja) },
                                                 r.item.prefecture?.let { prefectureName(it, ja) },
                                             ).joinToString(sep()),
@@ -887,11 +934,13 @@ fun NearbyScreen(
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         )
-                                        Text(
-                                            sep() + stringResource(if (r.findCount > 0) R.string.map_collected else R.string.map_not_collected),
-                                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        RowChip(kindName(r.item), strong = false)
+                                        // Only "Collected": not collected is what a search row is unless it says so (#324)
+                                        if (r.findCount > 0) {
+                                            Spacer(Modifier.width(4.dp))
+                                            RowChip(stringResource(R.string.map_collected), strong = true)
+                                        }
                                     }
                                 }
                                 distanceText(distTo(r))?.let { d ->
@@ -1037,7 +1086,12 @@ fun NearbyScreen(
                             // Upright: search at the bottom, in thumb reach (owner, 2026-12-01)
                             // While results show, the sheet is only as tall as they need (at most the 8 the list shows,
                             // and full height): the tiles step aside (owner, 2026-12-01)
-                            if (!(searching && (searchFocused || listOpen))) Box(Modifier.weight(1f, fill = false)) { sheetBody() }
+                            // and step back in when the search closes, sliding down into the bar and back out (owner, 2026-12-02)
+                            AnimatedVisibility(
+                                visible = !(searching && (searchFocused || listOpen)), modifier = Modifier.weight(1f, fill = false),
+                                enter = androidx.compose.animation.expandVertically(expandFrom = Alignment.Bottom) + androidx.compose.animation.fadeIn(),
+                                exit = androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Bottom) + androidx.compose.animation.fadeOut(),
+                            ) { sheetBody() }
                             searchBox(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp).fillMaxWidth(), true)
                         } else {
                             searchBox(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp).fillMaxWidth(), false)
@@ -1102,9 +1156,21 @@ private val SHEET_SIDE = 8.dp
 
 /** The sheet's tile grid, [columns] equal columns per row; a change in [resetKeys] (sort, filter, tile size) starts from the top. */
 @Composable
-private fun SheetGrid(columns: Int, resetKeys: List<Any?>, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
+private fun SheetGrid(
+    columns: Int, resetKeys: List<Any?>, topKey: Any? = null,
+    content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
+) {
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(resetKeys) { grid.scrollToItem(0) }
+    // Whether you have scrolled this list yourself since it was last put back to the top
+    var scrolled by remember { mutableStateOf(false) }
+    LaunchedEffect(grid) {
+        grid.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) scrolled = true }
+    }
+    LaunchedEffect(resetKeys) { scrolled = false; grid.scrollToItem(0) }
+    // A new position sorts a new tile first; the grid keeps its tiles by key, so it stayed on the ones that used to be
+    // nearest, 24 km away, with the nearest above out of sight (trial 0.8.2, Poco F4.1). Back to the top, unless you
+    // scrolled
+    LaunchedEffect(topKey) { if (topKey != null && !scrolled) grid.scrollToItem(0) }
     LazyVerticalGrid(
         state = grid,
         columns = GridCells.Fixed(columns),
@@ -1210,6 +1276,11 @@ internal fun TileFrame(
     }
 }
 
+/** Whether the phone's own location switch is on. */
+private fun locationSwitchOn(c: android.content.Context): Boolean =
+    (c.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager)
+        ?.let { androidx.core.location.LocationManagerCompat.isLocationEnabled(it) } ?: false
+
 private fun lineName(lines: List<io.github.thisisartman.collectibles.data.Line>, lineId: String?, ja: Boolean): String? =
     lines.firstOrNull { it.id == lineId }?.let { if (ja) it.nameJa else it.nameRomaji ?: it.nameJa }
 
@@ -1226,6 +1297,15 @@ fun SectionTitle(text: String) {
 @Composable
 fun TypeDot(type: ItemType) {
     Box(Modifier.size(8.dp).clip(CircleShape).background(LocalTypeColors.current.of(type)))
+}
+
+/** A small label chip at the end of a list line: the kind, or a state such as "Collected" ([strong]). */
+@Composable
+fun RowChip(text: String, strong: Boolean) {
+    Surface(shape = RoundedCornerShape(50), color = if (strong) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+        Text(text, Modifier.padding(horizontal = 7.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall,
+            color = if (strong) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
 }
 
 @Composable

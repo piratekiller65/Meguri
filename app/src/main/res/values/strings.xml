@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sep">" · "</string>
+    <string name="sep">", "</string>
     <string name="nav_nearby">Nearby</string>
     <string name="nav_book">My book</string>
 
-    <string name="nearby_location_off">Location is switched off · A to Z</string>
-    <string name="nearby_location_not_allowed">Location not allowed · A to Z</string>
-    <string name="nearby_no_position">No position yet · A to Z</string>
+    <string name="nearby_location_off">Location is switched off, A to Z</string>
+    <string name="nearby_location_not_allowed">Location not allowed, A to Z</string>
+    <string name="nearby_no_position">No position yet, A to Z</string>
     <string name="nearby_try_again">Try again</string>
     <string name="nearby_from_fix">From your position at %1$s</string>
     <string name="nearby_allow_location">Allow location</string>
@@ -27,7 +27,7 @@
     <string name="state_collected">Collected</string>
     <string name="state_to_get">Not collected</string>
     <string name="undo">Undo</string>
-    <string name="logged">Collected %1$s · %2$s</string>
+    <string name="logged">Collected %1$s, %2$s</string>
     <string name="last">Last: %1$s</string>
     <string name="count">%1$d / %2$d</string>
     <string name="km">%1$s km</string>
@@ -48,17 +48,17 @@
     <string name="item_your_record">Finds</string>
     <string name="item_handed_out_at">Handed out at</string>
     <string name="item_hours">Hours</string>
-    <string name="open_until">Open now · until %1$s</string>
-    <string name="open_at">Closed now · opens at %1$s</string>
+    <string name="open_until">Open now, until %1$s</string>
+    <string name="open_at">Closed now, opens at %1$s</string>
     <string name="open_closed_for_today">Closed for today</string>
     <string name="open_closed_today">Closed today</string>
     <string name="open_today">Open today</string>
-    <string name="open_may_vary"> · dates may vary</string>
+    <string name="open_may_vary">, dates may vary</string>
     <string name="item_office">Shrine or temple office</string>
     <string name="item_office_hours">Office hours</string>
     <string name="item_station">Station</string>
     <string name="item_stamp_location">Stamp location</string>
-    <string name="item_wave">Wave %1$s · %2$s</string>
+    <string name="item_wave">Wave %1$s, %2$s</string>
     <string name="item_wave_only">Wave %1$s</string>
     <string name="back">Back</string>
     <string name="nearby_finding">Finding your position…</string>
@@ -66,18 +66,21 @@
     <string name="item_finding_position">Finding location…</string>
     <string name="item_position_saved">Location saved</string>
     <string name="item_find_map">Map</string>
-    <string name="nearby_next">Next: %1$s · %2$s</string>
-    <string name="item_directions">Directions · %1$s</string>
+    <string name="find_date_unavailable">Date unavailable</string>
+    <string name="find_add_date">Add date</string>
+    <string name="item_remove_find_text_no_date">This removes this find (date unavailable). If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
+    <string name="nearby_next">Next: %1$s, %2$s</string>
+    <string name="item_directions">Directions, %1$s</string>
     <string name="item_directions_plain">Directions</string>
-    <string name="item_cover_directions">Cover · %1$s</string>
+    <string name="item_cover_directions">Cover, %1$s</string>
     <string name="item_cover_directions_plain">Cover</string>
-    <string name="item_dam_directions">Dam · %1$s</string>
+    <string name="item_dam_directions">Dam, %1$s</string>
     <string name="item_dam_directions_plain">Dam</string>
     <string name="item_call">Call</string>
     <string name="item_remove_find">Remove</string>
     <string name="item_remove_find_title">Remove this find?</string>
     <string name="item_remove_find_text">This removes the find from %1$s. If it is the only one, the collectible goes back to Not collected. Its photos leave Meguri; ones you took with the camera stay in your gallery.</string>
-    <string name="line_nearest">Next: %1$s · %2$s</string>
+    <string name="line_nearest">Next: %1$s, %2$s</string>
 
     <string name="new_title">New collectible</string>
     <string name="new_save">Collect</string>
@@ -131,7 +134,6 @@
     <string name="more_auto_sub_failed">The last weekly backup failed. Tap to choose where again.</string>
     <string name="more_auto_now">Run the weekly backup now</string>
     <string name="more_import">Load catalogue (CSV)</string>
-    <string name="more_import_sub">Adds or updates collectibles and railway lines. Your finds are never removed.</string>
     <string name="more_import_done">Catalogue loaded: %1$d new, %2$d updated, %3$d railway lines</string>
     <string name="more_import_same">Catalogue already up to date: %1$d collectibles, %2$d railway lines</string>
     <string name="more_import_none">No catalogue rows found in that file. Is it the catalogue CSV?</string>
@@ -171,23 +173,22 @@
     <string name="alerts_channel_sub">When you are close to something you still need</string>
     <string name="trip_channel">Travelling alerts</string>
     <string name="trip_channel_sub">Shown while Travelling alerts are on</string>
-    <string name="alert_text">%1$s · %2$s away</string>
-    <string name="alert_text_here">%1$s · you are here</string>
+    <string name="alert_text">%1$s, %2$s away</string>
+    <string name="alert_text_here">%1$s, you are here</string>
     <string name="alert_done">Collect</string>
     <string name="alert_dismiss">Dismiss</string>
     <string name="alert_logged">Collected %1$s</string>
     <string name="trip_on_until">Travelling alerts on until %1$s</string>
     <string name="trip_checking">Looking for collectibles nearby</string>
-    <string name="trip_nearest">Nearest: %1$s · %2$s</string>
+    <string name="trip_nearest">Nearest: %1$s, %2$s</string>
     <string name="trip_stop">Stop</string>
-    <string name="trip_quiet">%1$s · quiet until %2$s</string>
+    <string name="trip_quiet">%1$s, quiet until %2$s</string>
     <string name="tile_on">On</string>
     <string name="tile_off">Off</string>
     <string name="map_title_all">Map</string>
     <string name="map_title_stamps">Stamps on the map</string>
     <string name="map_title_cards">Cards on the map</string>
     <string name="map_collected">Collected</string>
-    <string name="map_not_collected">Not collected</string>
     <string name="nearby_tab_stamps">Stamps</string>
     <string name="nearby_tab_cards">Cards</string>
     <string name="nearby_sort">Sort</string>
@@ -204,7 +205,7 @@
     <string name="welcome_other_ways">Moving from another phone? Settings › Data &amp; backup › Restore backup. Anything not in a catalogue can still be logged with +.</string>
 
     <!-- Colour setting (#57, Legion) -->
-    <string name="look_device_colours_sub">Use your phone\'s wallpaper colours instead of Meguri\'s own. The colours for each category stay the same.</string>
+    <string name="look_device_colours_sub">Use your wallpaper\'s colours instead of Meguri\'s own. The colours for each category stay the same.</string>
 
     <!-- Several photos per find (#54, Legion) -->
     <string name="photo_kind_stamp">Stamp</string>
@@ -255,7 +256,7 @@
     <string name="collection_color">Colour</string>
     <string name="collection_icon">Icon</string>
     <string name="collection_has_cost">Note what I paid</string>
-    <string name="collection_new">New type</string>
+    <string name="collection_new">New category</string>
     <string name="more_my_collections">Categories</string>
     <string name="quantity_times">×%1$d</string>
     <string name="find_edit_title">This find</string>
@@ -293,7 +294,7 @@
     <string name="trip_no_route">These two stations are not joined by the lines in the app.</string>
     <string name="trip_shinkansen">Shinkansen</string>
     <string name="trip_local">Local lines</string>
-    <string name="trip_summary">%1$d stations · %2$d to collect</string>
+    <string name="trip_summary">%1$d stations, %2$d to collect</string>
     <string name="trip_get_off">Get off</string>
     <string name="trip_get_off_at">Get off at %1$s</string>
     <string name="trip_change_to">Change to %1$s</string>
@@ -320,14 +321,14 @@
     <string name="trip_report_share_csv">Share CSV</string>
     <string name="trip_report_more">+%1$d more</string>
     <string name="trip_report_kind">%1$s ×%2$d</string>
-    <string name="trip_report_day">%1$s · %2$s</string>
+    <string name="trip_report_day">%1$s, %2$s</string>
     <string name="trip_report_footer">Meguri</string>
     <string name="type_dam_plural">Dam cards</string>
     <string name="type_museum_plural">Museum stamps</string>
     <string name="none_here_stamp">No stamp here</string>
     <string name="none_here">None here</string>
     <string name="none_here_ask">%1$s?</string>
-    <string name="none_here_marked">%1$s · checked %2$s</string>
+    <string name="none_here_marked">%1$s, checked %2$s</string>
     <string name="none_here_undo">There is one</string>
     <string name="photo_cover_set">Set as cover photo</string>
     <string name="photo_cover_clear">Remove cover photo</string>
@@ -336,7 +337,7 @@
     <string name="settings_data">Data &amp; backup</string>
     <string name="settings_look">Appearance</string>
     <string name="settings_catalogue">Catalogue</string>
-    <string name="settings_catalogue_sub">Regions · card pictures · load a CSV for more</string>
+    <string name="settings_catalogue_sub">Regions, card pictures, load a CSV for more</string>
     <string name="settings_help">Help and about</string>
     <string name="settings_help_sub">Version %1$s</string>
     <string name="settings_collections_sub">None yet</string>
@@ -355,7 +356,8 @@
     <string name="onb_fresh_sub">Pick where you collect and start</string>
     <string name="onb_already">I already have some</string>
     <string name="onb_already_sub">Pick where you collect, then tick off what you have</string>
-    <string name="onb_file">I have a catalogue file</string>
+    <string name="onb_backup">I have a Meguri backup</string>
+    <string name="onb_backup_sub">Bring your collection back from a backup file</string>
     <string name="onb_perm_title">What Meguri needs</string>
     <string name="onb_perm_sub">Android asks for each one next. You can change them any time in Settings.</string>
     <string name="onb_perm_location">Location</string>
@@ -376,7 +378,7 @@
     <string name="onb_regions_all">Select all of Japan</string>
     <string name="onb_regions_more">More prefectures are coming.</string>
     <string name="onb_loading">Loading…</string>
-    <string name="onb_load_partial">Part of your region didn\'t download. Open Settings, Catalogue, Regions to get the rest.</string>
+    <string name="onb_load_partial">Part of your region didn\'t download. Open Settings, Data &amp; backup, Catalogue to get the rest.</string>
     <plurals name="onb_load">
         <item quantity="one">Load %d region</item>
         <item quantity="other">Load %d regions</item>
@@ -444,7 +446,7 @@
     <string name="share_somewhere">Where these were taken</string>
     <string name="share_choose">Choose what this is</string>
     <string name="share_change">Change</string>
-    <plurals name="share_add_all"><item quantity="one">Add · %d item</item><item quantity="other">Add all · %d items</item></plurals>
+    <plurals name="share_add_all"><item quantity="one">Add %d item</item><item quantity="other">Add all %d items</item></plurals>
     <plurals name="share_added"><item quantity="one">Added %1$d photo to %2$s</item><item quantity="other">Added %1$d photos to %2$s</item></plurals>
     <plurals name="share_items"><item quantity="one">%d item</item><item quantity="other">%d items</item></plurals>
     <string name="share_search">Search stations, cards, places</string>
@@ -466,7 +468,7 @@
     <string name="filter_all">All</string>
     <string name="filter_have">Collected</string>
     <string name="photo_hint_title">Photo near %1$s</string>
-    <string name="photo_hint_text">%1$s · %2$s from where it was taken</string>
+    <string name="photo_hint_text">%1$s, %2$s from where it was taken</string>
     <string name="photo_hint_attach">Attach</string>
     <string name="photo_hint_pick">Pick another</string>
     <string name="photo_view_fullscreen">View full screen</string>
@@ -475,11 +477,13 @@
     <string name="photo_edit_rotate">Rotate</string>
     <string name="photo_edit_straighten">Straighten</string>
     <string name="photo_edit_reset">Reset</string>
+    <string name="photo_edit_auto">Auto-crop</string>
+    <string name="photo_edit_auto_none">Couldn\'t find a card, stamp or cover to crop.</string>
     <string name="photo_edit_circle">Circle</string>
     <string name="photo_edit_square">Square</string>
     <string name="photo_edit_free">Free</string>
     <string name="photo_edit_corner_handle">Corner: drag to move</string>
-    <string name="photo_edit_filter">Filter</string>
+    <string name="photo_edit_filter">Boost image</string>
     <string name="photo_edit_title">Edit photo</string>
     <string name="photo_edit_frame">Crop frame</string>
     <string name="photo_edit_move_left">Move left</string>
@@ -493,11 +497,10 @@
     <string name="photo_edit_failed">Couldn\'t save the photo</string>
     <string name="type_roadside">Roadside station</string>
     <string name="type_roadside_plural">Roadside stations</string>
-    <string name="type_place">Place</string>
+    <string name="type_place">Spot</string>
     <string name="edit_type">Type</string>
-    <string name="type_place_plural">Places</string>
+    <string name="type_place_plural">Spots</string>
     <string name="cards_download">Card pictures</string>
-    <string name="cards_none">No manhole cards in your catalogue yet. Download a region under Regions first.</string>
     <string name="cards_download_sub">%1$d of %2$d on this phone</string>
     <string name="cards_progress">Downloading %1$d of %2$d…</string>
     <string name="cards_done_ok">Card pictures: %1$d downloaded.</string>
@@ -507,7 +510,6 @@
     </plurals>
     <string name="cards_done">Card pictures: %1$d downloaded. %2$d couldn\'t be downloaded: tap Card pictures to try again</string>
     <string name="cards_remove">Remove card pictures</string>
-    <string name="cards_all">All %1$d on this phone, for your own use (not in backups). Pictures © GKP and each city, via Eki kara Manhole.</string>
     <string name="scan_or_maybe">Or is it %1$s?</string>
     <string name="nb_review_title">Stamps on this page</string>
     <string name="nb_review_hint">Drag a box to move it or its corner to resize it. Tap a box, then its cross, to remove it.</string>
@@ -515,7 +517,7 @@
     <string name="nb_page_gone">This page is no longer open. Scan it again.</string>
     <string name="nb_photo_failed">Couldn\'t open the photo.</string>
     <string name="nb_scan_again">Scan again</string>
-    <string name="nb_match_title">Which station?</string>
+    <string name="nb_match_title">Which stamp is this?</string>
     <string name="nb_reading">Reading the stamps…</string>
     <string name="nb_stamp_n">Stamp %1$d</string>
     <string name="nb_show_original">Show original</string>
@@ -582,11 +584,6 @@
     <string name="look_colours_meguri">Meguri</string>
     <string name="look_colours_wallpaper">Wallpaper</string>
     <string name="look_language_old">On this Android version the language is set in your phone\'s settings. Tapping opens them.</string>
-    <string name="settings_installed">Installed catalogues</string>
-    <plurals name="settings_installed_sub">
-        <item quantity="one">%1$d prefecture · load a CSV for more</item>
-        <item quantity="other">%1$d prefectures · load a CSV for more</item>
-    </plurals>
     <string name="help_whats_new">What\'s new</string>
     <string name="help_logs_sub">What the app recorded, to send when something goes wrong</string>
     <string name="help_about_sub">Version, licences and credits</string>
@@ -602,7 +599,7 @@
     <string name="alerts_station_short">Only where you get off today</string>
     <string name="backup_section">Backup</string>
     <string name="photos_section">Photos</string>
-    <string name="photos_kept">Photos kept in Meguri</string>
+    <string name="photos_kept">Your Photos</string>
     <plurals name="photos_kept_sub"><item quantity="one">%1$d photo, %2$s</item><item quantity="other">%1$d photos, %2$s</item></plurals>
     <string name="photos_kept_note">Meguri keeps its own copy of each photo you add, so it stays even if you delete it from the gallery. Backups with photos carry them to a new phone. %1$d photos, %2$s.</string>
     <string name="photos_none">No photos yet. Photos you add to a find show here.</string>
@@ -631,19 +628,18 @@
         <item quantity="one">It has %1$d collectible. To remove the category, remove the collectible first: open it, then More options, Remove collectible.</item>
         <item quantity="other">It has %1$d collectibles. To remove the category, remove them first: open each, then More options, Remove collectible.</item>
     </plurals>
-    <string name="cat_empty">No custom types yet.</string>
-    <string name="alerts_target_own">Custom distance. The other categories use the default.</string>
-    <string name="alerts_target_same">Uses the default. Move the slider to set a custom distance.</string>
-    <string name="alerts_use_main">Revert to default</string>
+    <string name="cat_empty">No categories of your own yet.</string>
     <string name="cat_save">Save</string>
     <string name="about_dev_mode">Developer mode</string>
     <string name="about_dev_mode_sub">Logs every tap, page, import, backup and scan, so a problem can be traced. Open them in Help and about, then Logs.</string>
     <string name="about_dev_mode_dev">Always on in the dev build: every tap, page, import, backup and scan is logged.</string>
-    <string name="alerts_distances">Within distance</string>
+    <string name="alerts_distances">Set custom alert distance</string>
+    <string name="alerts_main_sub">Alerts for every category, unless set below.</string>
+    <string name="alerts_same_as">%1$s (default)</string>
+    <string name="alerts_distance_for">Distance for %1$s</string>
     <string name="alerts_distances_hide">Hide distances</string>
     <string name="alerts_distances_show">Show distances</string>
-    <string name="alerts_default_mark">Default</string>
-    <string name="cat_yours">Custom types</string>
+    <string name="cat_yours">Your categories</string>
     <string name="alerts_line_trip">Travelling</string>
     <plurals name="alerts_line_categories">
         <item quantity="one">%1$d category</item>
@@ -714,7 +710,7 @@
     <string name="privacy_cards">Card pictures, when you tap Download: the card codes</string>
     <string name="privacy_directions">Directions open Google Maps with the place. A Google Maps link pasted into Trip is opened once to see where it leads</string>
     <string name="privacy_play">Position for alerts and the card scanner run through Google Play services on this phone</string>
-    <string name="photo_cover_auto">The newest photo is shown until you choose one.</string>
+    <string name="photo_cover_auto">The first photo is shown until you choose one.</string>
     <string name="photo_cover_keep">Keep as cover photo</string>
     <string name="check_no_prefecture">No prefecture</string>
     <plurals name="check_left">
@@ -739,11 +735,8 @@
     <string name="photo_remove_title">Remove this photo?</string>
     <string name="photo_missing">Not found</string>
     <!-- Region packs (0.5) -->
-    <string name="regions_title">Regions</string>
-    <string name="regions_sub">Download a prefecture\'s cards, stamps and offline map</string>
     <string name="regions_intro">On this phone: %1$s.</string>
     <string name="regions_offline">Can\'t reach the download server. Check your connection and open this page again.</string>
-    <string name="regions_failed">A download didn\'t finish. Nothing you collected was touched; try again.</string>
     <string name="regions_update_all">Update all (%1$s)</string>
     <string name="regions_with_map">Offline map (%1$s)</string>
     <string name="regions_download">Download (%1$s)</string>
@@ -755,7 +748,6 @@
         <item quantity="other">Part of it is on this phone: %d downloads are missing</item>
     </plurals>
     <string name="regions_download_rest">Download the rest (%1$s)</string>
-    <string name="regions_add_map">Add map (%1$s)</string>
     <string name="regions_remove">Remove</string>
     <string name="regions_remove_title">Remove %1$s?</string>
     <string name="regions_remove_text">The map and anything you haven\'t collected, edited or marked go. Your finds, photos and edits stay.</string>
@@ -770,7 +762,7 @@
     <string name="feedback_with_log">Include the app log (helps with bugs)</string>
     <string name="feedback_send">Send by email</string>
     <string name="feedback_no_mail_app">No mail app could open this. Install or set up a mail app and try again.</string>
-    <string name="regions_builtin">Its cards and stamps are already on this phone, from the earlier version. Downloading keeps your finds and adds updates and the map.</string>
+    <string name="regions_builtin">Its cards and stamps come with the app. Downloading keeps your finds and adds updates and the map.</string>
     <string name="map_credits_title">Map data</string>
     <string name="item_picture_open">Open cover photo</string>
     <plurals name="no_stamp_count"><item quantity="one">%d has no stamp</item><item quantity="other">%d have no stamp</item></plurals>
@@ -781,13 +773,13 @@
     <!-- Nearby: Places and Collectibles (#192) -->
     <string name="nearby_view_places">Places</string>
     <string name="nearby_view_collectibles">Collectibles</string>
-    <string name="nearby_view_count">%1$s · %2$d</string>
+    <string name="nearby_view_count">%1$s, %2$d</string>
     <string name="nearby_help">Help</string>
     <string name="nearby_help_places">everywhere near you to collect something, a station, a city office, a shrine. The ring shows what you have there.</string>
     <string name="nearby_help_collectibles">the stamps and cards themselves, split into Stamps and Cards.</string>
-    <string name="nearby_help_again">Tap ? any time to see this again.</string>
+    <string name="nearby_help_again">Tap {help} any time to see this again.</string>
     <string name="nearby_help_got_it">Got it</string>
-    <string name="nearby_group_type">Group by type</string>
+    <string name="nearby_group_type">Group by category</string>
     <string name="place_kind_stations">Stations</string>
     <string name="place_kind_cities">Cities and towns</string>
     <string name="place_kind_shrines">Shrines and temples</string>
@@ -797,8 +789,9 @@
     <string name="place_kind_city">City or town</string>
     <string name="place_kind_shrine">Shrine or temple</string>
     <string name="place_kind_dam">Dam</string>
-    <string name="place_kind_place">Place</string>
-    <string name="place_kind_heading">%1$s · %2$d</string>
+    <string name="place_kind_place">Spot</string>
+    <string name="spot_kind_question">What is this place?</string>
+    <string name="place_kind_heading">%1$s, %2$d</string>
     <string name="place_of">%1$d of %2$d</string>
     <string name="place_to_get">to get</string>
     <string name="place_add_photo">Add photo</string>
@@ -822,7 +815,111 @@
     <string name="settings_sub_look_wide">Theme, colours, Nearby, alignment, language</string>
     <string name="settings_sub_alerts">Alert type, distance, update frequency, categories, bedtime mode</string>
     <string name="settings_sub_notify">Alerts, suggestions, backups, updates</string>
-    <string name="settings_sub_data">Custom types, photos, backup, restore</string>
-    <string name="settings_sub_catalogue">Regions, card pictures, installed catalogues</string>
+    <string name="settings_sub_data">Your categories, photos, catalogue, backup, restore</string>
+    <string name="settings_sub_catalogue">Regions, offline maps, card pictures, your lists</string>
     <string name="settings_sub_help">Feedback, what\'s new, tips, updates, about</string>
+    <string name="link_copied">No app here can open this link, so it was copied</string>
+    <plurals name="check_cards_some"><item quantity="one">%d card picture isn\'t on this phone</item><item quantity="other">%d card pictures aren\'t on this phone</item></plurals>
+    <string name="trip_link_paste">Paste a Google Maps link</string>
+    <!-- Add photos (owner, 2026-12-06) -->
+    <string name="addp_from_photos">From your photos</string>
+    <string name="addp_from_photos_sub">Pick one or many. You check what Meguri read before anything is added.</string>
+    <string name="addp_choose">Choose photos</string>
+    <string name="addp_or_type">Or type it in</string>
+    <string name="addp_reading">Reading %1$d of %2$d</string>
+    <string name="addp_ticked">Ticked ones are added.</string>
+    <string name="addp_ticked_desc">Ticked</string>
+    <string name="addp_n_ready">%d ready</string>
+    <string name="addp_n_check">%d to check</string>
+    <string name="addp_check">Check these</string>
+    <string name="addp_check_sub">Not sure, so not ticked.</string>
+    <string name="addp_ready">Ready</string>
+    <string name="addp_ready_sub">Sure matches.</string>
+    <string name="addp_own">Ready, uncategorised</string>
+    <string name="addp_own_sub">Read, but not in your region list yet. Added as a custom spot where it belongs. A later update may add it to the list.</string>
+    <string name="addp_skipped">Skipped</string>
+    <string name="addp_skipped_sub">Not added.</string>
+    <string name="addp_put_back">Put back</string>
+    <string name="addp_all_skipped">Every photo is skipped.</string>
+    <string name="addp_all_skipped_sub">Put one back, or close to stop.</string>
+    <string name="addp_tip">Tap a photo to fix it</string>
+    <string name="addp_got_it">Got it</string>
+    <string name="addp_no_name">Photo without a name</string>
+    <string name="addp_custom_line">Custom, not in the region list</string>
+    <string name="addp_already">Already collected. The photos are added to it.</string>
+    <string name="addp_why_not_ekitag">Not an Ekitag screenshot</string>
+    <string name="addp_why_no_match">Read, but no match found</string>
+    <string name="addp_why_no_text">No text found</string>
+    <string name="addp_why_unsure">Not sure which one</string>
+    <string name="addp_nothing">Nothing ticked</string>
+    <string name="addp_stop_title">Stop adding?</string>
+    <string name="addp_stop_text">Nothing has been added yet.</string>
+    <string name="addp_stop">Stop</string>
+    <string name="addp_keep">Keep going</string>
+    <string name="addp_close_desc">Stop adding</string>
+    <string name="addp_moved_ready">%s moved to Ready.</string>
+    <string name="addp_moved_own">%s moved to Ready, uncategorised.</string>
+    <string name="addp_skipped_one">Skipped 1 photo.</string>
+    <string name="addp_custom_added">%s added as a custom spot, in Ready, uncategorised.</string>
+    <string name="addp_this_photo">This photo</string>
+    <string name="addp_read_from">Read from the photo</string>
+    <string name="addp_no_name_found">No name found</string>
+    <string name="addp_date_none">Date unavailable</string>
+    <string name="addp_screenshot">Ekitag screenshot</string>
+    <string name="addp_photo">Photo</string>
+    <string name="addp_search">Search your regions</string>
+    <string name="addp_what">What is it?</string>
+    <string name="addp_best">Best match first.</string>
+    <string name="addp_none">No match in your regions.</string>
+    <string name="addp_add_custom">Add as a custom spot</string>
+    <string name="addp_why_name">Name matches</string>
+    <string name="addp_why_close">Close match, check it</string>
+    <string name="addp_why_also">Also has %s in its name</string>
+    <string name="addp_why_picked">Picked by you</string>
+    <string name="addp_custom_suffix">%s. Custom, not in the region list</string>
+    <string name="addp_type">Type</string>
+    <string name="addp_type_sub">Decides which square the photo fills.</string>
+    <string name="addp_k_ekitag">Ekitag</string>
+    <string name="addp_k_stamp">Station stamp</string>
+    <string name="addp_k_goshuin">Goshuin</string>
+    <string name="addp_k_other">Other</string>
+    <string name="addp_collected">Collected</string>
+    <string name="collected_on">Collected on…</string>
+    <string name="addp_add_date">Add date</string>
+    <string name="addp_change">Change</string>
+    <string name="addp_from_tag">From the tag.</string>
+    <string name="addp_from_photo">From the photo.</string>
+    <string name="addp_by_you">Set by you.</string>
+    <string name="addp_no_date">No date on the tag.</string>
+    <string name="addp_skip">Skip</string>
+    <string name="addp_done">Done</string>
+    <string name="addp_custom_sub">It stays yours. If a later update adds it, it moves into the list.</string>
+    <string name="addp_name">Name</string>
+    <string name="addp_needs_name">Needs a name</string>
+    <string name="addp_place_kind">What is this place?</string>
+    <string name="addp_pk_station">Station</string>
+    <string name="addp_pk_city">City or town</string>
+    <string name="addp_pk_shrine">Shrine or temple</string>
+    <string name="addp_pk_roadside">Roadside station</string>
+    <string name="addp_pk_dam">Dam</string>
+    <string name="addp_pk_other">Spot</string>
+    <string name="addp_save">Save</string>
+    <string name="addp_open_book">Open My book</string>
+    <string name="addp_l_collected">%1$s, collected %2$s</string>
+    <string name="addp_l_both">%1$s, both %2$s</string>
+    <string name="addp_l_all">%1$s, all %2$s</string>
+    <string name="addp_l_two">%1$s, %2$s and %3$s</string>
+    <string name="addp_l_one_undated">%1$s, %2$s and one without a date</string>
+    <string name="addp_l_dates">%1$s, %2$d dates</string>
+    <string name="addp_l_undated">%1$s, date unavailable</string>
+    <plurals name="addp_title"><item quantity="one">Add %d photo</item><item quantity="other">Add %d photos</item></plurals>
+    <plurals name="addp_add"><item quantity="one">Add %d item</item><item quantity="other">Add %d items</item></plurals>
+    <plurals name="addp_added"><item quantity="one">Added %d item</item><item quantity="other">Added %d items</item></plurals>
+    <plurals name="addp_in_regions"><item quantity="one">%d in your regions</item><item quantity="other">%d in your regions</item></plurals>
+    <plurals name="addp_customs"><item quantity="one">%d custom spot</item><item quantity="other">%d custom spots</item></plurals>
+    <plurals name="addp_photos"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
+    <plurals name="addp_kn_ekitag"><item quantity="one">%d Ekitag</item><item quantity="other">%d Ekitags</item></plurals>
+    <plurals name="addp_kn_stamp"><item quantity="one">%d station stamp</item><item quantity="other">%d station stamps</item></plurals>
+    <plurals name="addp_kn_goshuin"><item quantity="one">%d goshuin</item><item quantity="other">%d goshuin</item></plurals>
+    <plurals name="addp_kn_other"><item quantity="one">%d photo</item><item quantity="other">%d photos</item></plurals>
 </resources>

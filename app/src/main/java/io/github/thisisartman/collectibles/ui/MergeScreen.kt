@@ -160,14 +160,19 @@ private fun ConflictCard(c: MergeConflict, pick: MergePick, backupPicture: (Stri
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                listOfNotNull(sub, stringResource(c.phone.type.label())).joinToString(" · "),
+                listOfNotNull(sub, stringResource(c.phone.type.label())).joinToString(", "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Side(
                 MergePick.PHONE, pick == MergePick.PHONE, c, c.phone, Modifier.weight(1f),
-                picture = { c.phoneCover?.let { p -> PhoneThumb(p) } },
+                // With no picture here and one in the backup, say so, as the backup's side does (#282 MG1: it was blank)
+                picture = {
+                    val p = c.phoneCover
+                    if (p != null) PhoneThumb(p)
+                    else if (c.backupCover != null) Text(stringResource(R.string.merge_no_picture), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                },
             ) { onPick(MergePick.PHONE) }
             Side(
                 MergePick.BACKUP, pick == MergePick.BACKUP, c, c.backup, Modifier.weight(1f),

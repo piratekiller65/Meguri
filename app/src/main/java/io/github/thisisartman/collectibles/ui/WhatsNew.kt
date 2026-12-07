@@ -38,6 +38,61 @@ object WhatsNew {
     /** Notes for this version; empty means nothing to show. */
     val current: List<Section> = listOf(
         Section(
+            "New in 0.8.2", "0.8.2の新機能",
+            listOf(
+                "New collectible, From your photos: pick many photos, check what Meguri read, then add them in one go" to "新しいコレクション「写真から」：何枚も選んで、読み取った内容を確認してからまとめて追加できます",
+                "Catalogue, now inside Data & backup: one list of regions, each with its cards and stamps, offline map and card pictures; downloads wait in a queue you can cancel" to "「データとバックアップ」の中の「カタログ」：地域を1つのリストに。カードとスタンプ、オフライン地図、カードの画像をまとめて扱えます。ダウンロードは順番待ちで、取り消しもできます",
+                "Your lists: import your own list of places from a template file, in Catalogue" to "自分のリスト：テンプレートのファイルから自分の場所のリストを読み込めます（カタログ内）",
+                "Spots: \"What is this place?\" sets a station, town, shrine, roadside station or dam, and its icon on the map" to "スポット：「どんな場所？」で駅・市町村・寺社・道の駅・ダムを選べます。地図のアイコンも変わります",
+                "Help and about: Check for updates, Last checked, a daily check and the update channel" to "ヘルプと情報：「アップデートを確認」、最終確認日時、毎日の自動確認、アップデートの種類",
+                "Photo or gallery: a photo from the gallery keeps the day it was taken, and its place if it has one" to "写真：ギャラリーの写真は撮った日と、あれば撮った場所で記録します",
+            ),
+        ),
+        Section(
+            "Fixed in 0.8.2", "0.8.2の修正",
+            listOf(
+                "A second photo no longer takes over the display picture" to "2枚目の写真で表示画像が変わらなくなりました",
+                "Backing out of the camera no longer collects the item" to "カメラを閉じただけでは取得済みになりません",
+                "Your Photos keeps its count up to date" to "「あなたの写真」の枚数がすぐ更新されます",
+                "Extra photos sit next to their own square" to "追加の写真は同じ種類の枠の隣に並びます",
+                "A station's first tip no longer talks about manhole cards" to "駅のページの最初のヒントに、マンホールカードの説明が出なくなりました",
+                "A photo with no date shows Date unavailable, with Add date" to "日付のない写真は「日付なし」と表示し、「日付を追加」できます",
+            ),
+        ),
+    )
+
+    /** 0.8.1's notes as it shipped, for the version chips and Changelog. */
+    private val v081: List<Section> = listOf(
+        Section(
+            "New in 0.8.1", "0.8.1の新機能",
+            listOf(
+                "Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands" to "タブレットと折りたたみ端末：地図が画面いっぱいに。どのページも角のボタンの横のシートに開きます",
+                "Tablets: One-handed mode in Settings, Appearance puts every button and the sheet on one side" to "タブレット：設定の「外観」の「片手モード」で、ボタンとシートを片側にまとめられます",
+                "Tablets: My book and Settings open full (half in one-handed mode sideways); stow them to see the map, and they come back" to "タブレット：コレクションと設定は全画面で開きます（横向きの片手モードでは半分）。しまうと地図が見え、また戻せます",
+                "New icon: a stamp with 駅 on it" to "新しいアイコン：「駅」のスタンプ",
+                "Photo editor: Circle and Square reach the photo's edge after straightening, and Auto-crop finds the card, stamp or cover again" to "写真の編集：まっすぐにした写真でも、円と四角が端まで届きます。「自動で切り抜く」でカード・スタンプ・マンホールを探し直せます",
+                "Edit the item's own picture from its full-screen view" to "アイテムの画像も、全画面表示から編集できます",
+                "The update notification opens Meguri, and Update downloads it there" to "アップデートの通知からMeguriが開き、「更新」でそのままダウンロードします",
+                "Help: Installing updates, for Play Protect warnings" to "ヘルプ：「アップデートのインストール」（Play プロテクトの警告について）",
+            ),
+        ),
+        Section(
+            "Fixed in 0.8.1", "0.8.1の修正",
+            listOf(
+                "Rapid check asks before downloading card pictures, and says how many are missing" to "クイックチェックで、カードの画像をダウンロードする前に確認し、足りない枚数を表示します",
+                "Prefectures in the usual order, Hokkaido to Okinawa" to "都道府県は北海道から沖縄の順に並びます",
+                "A failed weekly backup shows in red" to "毎週のバックアップに失敗したときは赤で表示します",
+                "Edit details no longer undoes a display picture set meanwhile" to "詳細の編集で、その間に設定した表示画像が元に戻らなくなりました",
+                "Search results show the category and prefecture in full" to "検索結果にカテゴリーと都道府県が最後まで表示されます",
+                "Rapid check counts the same as My book; your own places are called Spots" to "クイックチェックの数がコレクションと同じになりました",
+                "Trip: Paste a Google Maps link is under From and To" to "トリップ：「Googleマップのリンクを貼り付け」は出発・到着の下にあります",
+            ),
+        ),
+    )
+
+    /** 0.8.0's notes as it shipped, for the version chips and Changelog. */
+    private val v080: List<Section> = listOf(
+        Section(
             "New in 0.8.0", "0.8.0の新機能",
             listOf(
                 "Nearby: pull the list down to its handle and the map has the whole screen. Tap Nearby or the handle to bring it back" to "近く：リストを下に引くとハンドルだけ残り、地図が画面いっぱいに。「近く」かハンドルをタップで戻ります",
@@ -83,6 +138,7 @@ object WhatsNew {
 
     /** Release dates from GitHub; 0.4.0 and older were put on GitHub later, so their dates there are not theirs. */
     private val DATES = mapOf(
+        "0.8.1" to "2026-12-04", "0.8.0" to "2026-12-02",
         "0.7.4" to "2026-11-29", "0.7.3" to "2026-11-29", "0.7.2" to "2026-11-29", "0.7.1" to "2026-11-28",
         "0.7.0" to "2026-11-26", "0.6.0" to "2026-11-19", "0.5.0" to "2026-11-19",
     )
@@ -96,6 +152,8 @@ object WhatsNew {
      */
     val releases: List<Release> = listOf(
         Release(BuildConfig.VERSION_NAME.substringBefore('-'), current),
+        Release("0.8.1", v081),
+        Release("0.8.0", v080),
         Release("0.7.4", v074),
         Release(
             "0.7.3",

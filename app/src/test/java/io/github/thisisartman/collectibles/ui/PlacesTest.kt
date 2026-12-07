@@ -34,6 +34,19 @@ class PlacesTest {
 
     private fun ids(places: List<Place>) = places.map { p -> p.things.map { it.item.id } }.toSet()
 
+    // Trial 0.8.2 (S24, F25.6): a Spot found on OpenStreetMap near Urasa became a tile on the station
+    @Test fun aSpotOfYourOwnNeverJoinsAStation() {
+        val spot = row("spot-40", ItemType.PLACE, uLat + 40 * m, uLng)
+        assertEquals(setOf(listOf("urasa-stamp", "urasa-tag"), listOf("spot-40")), ids(Places.group(urasa.take(2) + spot)))
+    }
+
+    // Trial 0.8.2 (S23, F25): a Spot added at a dam relabelled the Dam place
+    @Test fun aSpotAtADamLeavesItADam() {
+        val dam = row("dam", ItemType.DAM_CARD, uLat + 5000 * m, uLng)
+        val spot = row("spot-dam", ItemType.PLACE, uLat + 5010 * m, uLng)
+        assertEquals(PlaceKind.DAM, Places.kindOfRows(listOf(dam, spot)))
+    }
+
     @Test fun aStationsStampAndEkitagAreOnePlace() {
         val p = Places.group(urasa.take(2))
         assertEquals(setOf(listOf("urasa-stamp", "urasa-tag")), ids(p))
@@ -125,8 +138,8 @@ class PlacesTest {
         assertEquals("浦佐駅", Places.name(station, japanese = true))
         val card = Place(listOf(row("tsubame", ItemType.MANHOLE_CARD, 37.6, 138.9, nameJa = "燕市 合併20周年", romaji = "Tsubame · 20 years as one city", placeName = "燕市役所 2階 下水道課 20番窓口（土日祝は夜間休日受付）")))
         assertEquals("燕市役所", Places.name(card, japanese = true))
-        // The place names are Japanese only: in English the card's own name
-        assertEquals("Tsubame · 20 years as one city", Places.name(card, japanese = false))
+        // The place names are Japanese only: in English the card's own name, its " · " shown as a comma (trial 0.8.2)
+        assertEquals("Tsubame, 20 years as one city", Places.name(card, japanese = false))
         val noPlace = Place(listOf(row("dam", ItemType.DAM_CARD, 37.0, 139.0, nameJa = "奥只見ダム")))
         assertEquals("奥只見ダム", Places.name(noPlace, japanese = true))
         assertEquals("新潟県下水道公社", Places.shortPlace("新潟県下水道公社（新潟浄化センター管理棟 2階事務室）"))
@@ -182,5 +195,14 @@ class PlacesTest {
         assertEquals("urasa-stamp", Places.toOpen(done))
         val none = Places.group(listOf(urasa[0], row("urasa-tag", ItemType.EKITAG, uLat, uLng, noneHere = true))).single()
         assertEquals("urasa-stamp", Places.toOpen(none))
+    }
+
+    // S24 run, finding 8: two of your own spots added at the same spot are one place that lists both, each reachable
+    @Test fun twoOfYourOwnSpotsAtOneSpotAreOnePlaceWithBoth() {
+        val a = row("spot-a", ItemType.PLACE, uLat, uLng, nameJa = "Cafe A")
+        val b = row("spot-b", ItemType.PLACE, uLat, uLng, nameJa = "Cafe B")
+        val place = Places.group(listOf(a, b)).single()
+        assertEquals(setOf("spot-a", "spot-b"), place.things.map { it.item.id }.toSet())
+        assertEquals(setOf("spot-a", "spot-b"), Places.placeOf(listOf(a, b), listOf("spot-b"))?.things?.map { it.item.id }?.toSet())
     }
 }

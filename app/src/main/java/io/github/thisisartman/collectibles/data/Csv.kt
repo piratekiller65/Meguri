@@ -2,7 +2,8 @@ package io.github.thisisartman.collectibles.data
 
 /** Minimal RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF, UTF-8 BOM stripped. */
 object Csv {
-    fun parse(text: String): List<List<String>> {
+    /** [keepBlank]: blank rows stay, so a row's index is its row in the spreadsheet (a list's mistakes are told by row, #326). */
+    fun parse(text: String, keepBlank: Boolean = false): List<List<String>> {
         val s = text.removePrefix("﻿")
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
@@ -25,7 +26,7 @@ object Csv {
             i++
         }
         if (field.isNotEmpty() || row.isNotEmpty()) { row.add(field.toString()); rows.add(row) }
-        return rows.filter { r -> r.any { it.isNotBlank() } }
+        return if (keepBlank) rows else rows.filter { r -> r.any { it.isNotBlank() } }
     }
 
     /** Rows as maps keyed by the header row (trimmed, lower-case). */
@@ -74,6 +75,11 @@ data class CatalogRow(
     /** Optional columns `cover_lat`, `cover_lng` (#203): where the card's cover is; older files have neither. */
     val coverLat: Double? = null,
     val coverLng: Double? = null,
+    /**
+     * Optional column `availability` (`confirmed` or `unconfirmed`, 2026-12): only region packs built without sources
+     * carry it. Such a row is the catalogue's whole say on its source and notes, so a reload clears what an older pack left.
+     */
+    val availability: String? = null,
 ) {
     companion object {
         /** Reads one CSV map; returns null with a reason when the row cannot be used. */
@@ -100,6 +106,7 @@ data class CatalogRow(
                 v("hours_text"), v("closed_days"), v("notes"), v("source_url"),
                 v("line_id"), v("line_name_ja"), v("line_name_romaji"), v("line_seq")?.toInt(),
                 coverLat = if (cover) coverLat else null, coverLng = if (cover) coverLng else null,
+                availability = v("availability"),
             )
         }
     }
@@ -123,8 +130,10 @@ data class CatalogRow(
         lng = lng ?: existing?.lng,
         hoursText = hoursText ?: existing?.hoursText,
         closedDays = closedDays ?: existing?.closedDays,
-        notes = notes ?: existing?.notes,
-        sourceUrl = sourceUrl ?: existing?.sourceUrl,
+        // A pack without sources (it has `availability`) replaces the old link and credit notes; places you
+        // edited never reach here (the import skips them)
+        notes = if (availability != null) notes else notes ?: existing?.notes,
+        sourceUrl = if (availability != null) sourceUrl else sourceUrl ?: existing?.sourceUrl,
         origin = existing?.origin ?: Origin.CSV_IMPORT,
         parentItemId = existing?.parentItemId,
         createdAt = existing?.createdAt ?: now,

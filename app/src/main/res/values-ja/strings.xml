@@ -66,6 +66,9 @@
     <string name="item_finding_position">位置を取得中…</string>
     <string name="item_position_saved">位置あり</string>
     <string name="item_find_map">地図</string>
+    <string name="find_date_unavailable">日付なし</string>
+    <string name="find_add_date">日付を追加</string>
+    <string name="item_remove_find_text_no_date">この記録（日付なし）を削除します。ほかになければ未取得に戻ります。写真はMeguriから消えます（カメラで撮った写真はギャラリーに残ります）。</string>
     <string name="nearby_next">次：%1$s・%2$s</string>
     <string name="item_directions">経路・%1$s</string>
     <string name="item_directions_plain">経路</string>
@@ -130,7 +133,6 @@
     <string name="more_auto_sub_failed">前回の毎週のバックアップに失敗しました。タップして保存先を選び直してください。</string>
     <string name="more_auto_now">毎週のバックアップを今すぐ実行</string>
     <string name="more_import">カタログを読み込む（CSV）</string>
-    <string name="more_import_sub">アイテムと路線を追加・更新します。記録は削除されません。</string>
     <string name="more_import_done">カタログを読み込みました：新規%1$d件、更新%2$d件、路線%3$d本</string>
     <string name="more_import_same">カタログは最新です：アイテム%1$d件、路線%2$d本</string>
     <string name="more_import_none">このファイルにカタログの行がありません。カタログのCSVですか？</string>
@@ -186,7 +188,6 @@
     <string name="map_title_stamps">スタンプの地図</string>
     <string name="map_title_cards">カードの地図</string>
     <string name="map_collected">取得済み</string>
-    <string name="map_not_collected">未取得</string>
     <string name="nearby_tab_stamps">スタンプ</string>
     <string name="nearby_tab_cards">カード</string>
     <string name="nearby_sort">並べ替え</string>
@@ -353,7 +354,8 @@
     <string name="onb_fresh_sub">集める地域を選んで始めます</string>
     <string name="onb_already">もう持っているものがある</string>
     <string name="onb_already_sub">地域を選んでから、持っているものにチェックします</string>
-    <string name="onb_file">カタログファイルがある</string>
+    <string name="onb_backup">Meguriのバックアップがある</string>
+    <string name="onb_backup_sub">バックアップファイルからコレクションを戻す</string>
     <string name="onb_perm_title">Meguriに必要な許可</string>
     <string name="onb_perm_sub">このあとAndroidが一つずつ確認します。設定からいつでも変更できます。</string>
     <string name="onb_perm_location">位置情報</string>
@@ -374,7 +376,7 @@
     <string name="onb_regions_all">日本全国を選ぶ</string>
     <string name="onb_regions_more">ほかの都道府県も順次追加します。</string>
     <string name="onb_loading">読み込み中…</string>
-    <string name="onb_load_partial">地域の一部がダウンロードできませんでした。設定 › カタログ › 地域 から残りを取得できます。</string>
+    <string name="onb_load_partial">地域の一部がダウンロードできませんでした。設定 › データとバックアップ › カタログ から残りを取得できます。</string>
     <plurals name="onb_load">
         <item quantity="other">%d地域を読み込む</item>
     </plurals>
@@ -437,7 +439,7 @@
     <string name="share_somewhere">撮った場所</string>
     <string name="share_choose">何の写真か選ぶ</string>
     <string name="share_change">変更</string>
-    <plurals name="share_add_all"><item quantity="other">まとめて追加 · %d 件</item></plurals>
+    <plurals name="share_add_all"><item quantity="other">まとめて追加 | %d 件</item></plurals>
     <plurals name="share_added"><item quantity="other">%1$d 枚を %2$s に追加しました</item></plurals>
     <plurals name="share_items"><item quantity="other">%d 件</item></plurals>
     <string name="share_search">駅、カード、場所を検索</string>
@@ -468,11 +470,13 @@
     <string name="photo_edit_rotate">回転</string>
     <string name="photo_edit_straighten">傾き補正</string>
     <string name="photo_edit_reset">リセット</string>
+    <string name="photo_edit_auto">自動で切り抜く</string>
+    <string name="photo_edit_auto_none">切り抜くカード・スタンプ・マンホールが見つかりませんでした。</string>
     <string name="photo_edit_circle">円形</string>
     <string name="photo_edit_square">正方形</string>
     <string name="photo_edit_free">自由</string>
     <string name="photo_edit_corner_handle">四隅：ドラッグして移動</string>
-    <string name="photo_edit_filter">フィルター</string>
+    <string name="photo_edit_filter">画像を補正</string>
     <string name="photo_edit_title">写真を編集</string>
     <string name="photo_edit_frame">切り抜き枠</string>
     <string name="photo_edit_move_left">左へ移動</string>
@@ -490,7 +494,6 @@
     <string name="edit_type">種類</string>
     <string name="type_place_plural">スポット</string>
     <string name="cards_download">カードの画像</string>
-    <string name="cards_none">カタログにマンホールカードがまだありません。先に「地域」からダウンロードしてください。</string>
     <string name="cards_download_sub">%2$d枚中%1$d枚がこの端末に</string>
     <string name="cards_progress">ダウンロード中 %1$d / %2$d…</string>
     <string name="cards_done_ok">カードの画像：%1$d枚ダウンロードしました。</string>
@@ -499,7 +502,6 @@
     </plurals>
     <string name="cards_done">カードの画像：%1$d枚ダウンロード。%2$d枚はダウンロードできませんでした。「カードの画像」をタップしてもう一度</string>
     <string name="cards_remove">カードの画像を削除</string>
-    <string name="cards_all">%1$d枚すべてこの端末に（自分用、バックアップには含めません）。画像の権利はGKPと各自治体、出典：駅からマンホール。</string>
     <string name="scan_or_maybe">%1$sですか？</string>
     <string name="nb_review_title">このページのスタンプ</string>
     <string name="nb_review_hint">枠をドラッグで移動、角で大きさを変更。枠をタップして×で削除。</string>
@@ -507,7 +509,7 @@
     <string name="nb_page_gone">このページはもう開いていません。もう一度スキャンしてください。</string>
     <string name="nb_photo_failed">写真を開けませんでした。</string>
     <string name="nb_scan_again">もう一度スキャン</string>
-    <string name="nb_match_title">どの駅？</string>
+    <string name="nb_match_title">どのスタンプ？</string>
     <string name="nb_reading">スタンプを読み取り中…</string>
     <string name="nb_stamp_n">スタンプ%1$d</string>
     <string name="nb_show_original">元の写真</string>
@@ -571,10 +573,6 @@
     <string name="look_colours_meguri">Meguri</string>
     <string name="look_colours_wallpaper">壁紙</string>
     <string name="look_language_old">このAndroidでは言語はスマホの設定で変えます。タップすると設定が開きます。</string>
-    <string name="settings_installed">入っているカタログ</string>
-    <plurals name="settings_installed_sub">
-        <item quantity="other">%1$d都県 · CSVで追加</item>
-    </plurals>
     <string name="help_whats_new">新機能</string>
     <string name="help_logs_sub">アプリの記録。不具合のときに送ってください</string>
     <string name="help_about_sub">バージョン、ライセンス、クレジット</string>
@@ -590,7 +588,7 @@
     <string name="alerts_station_short">今日降りる駅だけ</string>
     <string name="backup_section">バックアップ</string>
     <string name="photos_section">写真</string>
-    <string name="photos_kept">Meguriに保存した写真</string>
+    <string name="photos_kept">あなたの写真</string>
     <plurals name="photos_kept_sub"><item quantity="other">%1$d枚、%2$s</item></plurals>
     <string name="photos_kept_note">Meguriは追加した写真のコピーを持つので、ギャラリーから消しても残ります。写真付きバックアップで新しいスマホへ移せます。%1$d枚、%2$s。</string>
     <string name="photos_none">まだ写真がありません。記録に追加した写真がここに表示されます。</string>
@@ -616,17 +614,16 @@
         <item quantity="other">%1$d件のアイテムがあります。カテゴリーを削除するには、各アイテムを開き、その他のオプションから削除してください。</item>
     </plurals>
     <string name="cat_empty">まだ自分のカテゴリーがありません。</string>
-    <string name="alerts_target_own">カスタムの距離です。ほかのカテゴリーはデフォルトを使います。</string>
-    <string name="alerts_target_same">デフォルトを使っています。スライダーを動かすとカスタムの距離になります。</string>
-    <string name="alerts_use_main">デフォルトに戻す</string>
     <string name="cat_save">保存</string>
     <string name="about_dev_mode">開発者モード</string>
     <string name="about_dev_mode_sub">タップ、画面、読み込み、バックアップ、スキャンをすべて記録し、不具合を追えるようにします。「ヘルプと情報」の「ログ」で見られます。</string>
     <string name="about_dev_mode_dev">開発版では常にオン：タップ、画面、読み込み、バックアップ、スキャンをすべて記録します。</string>
-    <string name="alerts_distances">通知する距離</string>
+    <string name="alerts_distances">カテゴリーごとの距離を設定</string>
+    <string name="alerts_main_sub">下で設定したもの以外は、すべてのカテゴリーでこの距離を使います。</string>
+    <string name="alerts_same_as">%1$s（標準）</string>
+    <string name="alerts_distance_for">%1$sの距離</string>
     <string name="alerts_distances_hide">距離を隠す</string>
     <string name="alerts_distances_show">距離を表示</string>
-    <string name="alerts_default_mark">デフォルト</string>
     <string name="cat_yours">自分のカテゴリー</string>
     <string name="alerts_line_trip">移動中</string>
     <plurals name="alerts_line_categories">
@@ -694,7 +691,7 @@
     <string name="privacy_cards">「ダウンロード」を押したときのカード画像：カード番号</string>
     <string name="privacy_directions">経路はGoogleマップで場所を開きます。トリップに貼ったGoogleマップのリンクは、行き先を調べるために一度開きます</string>
     <string name="privacy_play">通知のための現在地とカードスキャンは、スマホのGoogle Playサービスを使います</string>
-    <string name="photo_cover_auto">選ぶまでは最新の写真を表示します。</string>
+    <string name="photo_cover_auto">選ぶまでは最初の写真を表示します。</string>
     <string name="photo_cover_keep">カバー写真のままにする</string>
     <string name="check_no_prefecture">都道府県なし</string>
     <plurals name="check_left">
@@ -718,11 +715,8 @@
     <string name="photo_remove_title">この写真を削除しますか？</string>
     <string name="photo_missing">見つかりません</string>
     <!-- Region packs (0.5) -->
-    <string name="regions_title">地域</string>
-    <string name="regions_sub">都道府県ごとのカード・スタンプとオフライン地図をダウンロード</string>
     <string name="regions_intro">この端末で使用中：%1$s。</string>
     <string name="regions_offline">ダウンロードサーバーに接続できません。接続を確認して、もう一度開いてください。</string>
-    <string name="regions_failed">ダウンロードが完了しませんでした。集めたものはそのままです。もう一度お試しください。</string>
     <string name="regions_update_all">すべて更新 (%1$s)</string>
     <string name="regions_with_map">オフライン地図 (%1$s)</string>
     <string name="regions_download">ダウンロード (%1$s)</string>
@@ -733,7 +727,6 @@
         <item quantity="other">一部のみこの端末にあり：%d件が未取得</item>
     </plurals>
     <string name="regions_download_rest">残りをダウンロード (%1$s)</string>
-    <string name="regions_add_map">地図を追加 (%1$s)</string>
     <string name="regions_remove">削除</string>
     <string name="regions_remove_title">%1$sを削除しますか？</string>
     <string name="regions_remove_text">地図と、まだ集めていない・編集していない・印をつけていないものが削除されます。記録・写真・編集はそのまま残ります。</string>
@@ -748,7 +741,7 @@
     <string name="feedback_with_log">アプリのログを添付（不具合の調査に役立ちます）</string>
     <string name="feedback_send">メールで送る</string>
     <string name="feedback_no_mail_app">メールアプリを開けませんでした。メールアプリを設定してからもう一度お試しください。</string>
-    <string name="regions_builtin">カード・スタンプは以前のバージョンからこの端末にあります。ダウンロードしても記録はそのままで、更新と地図が追加されます。</string>
+    <string name="regions_builtin">カードとスタンプはアプリに入っています。ダウンロードしても記録はそのままで、更新と地図が追加されます。</string>
     <string name="map_credits_title">地図データ</string>
     <string name="item_picture_open">カバー写真を開く</string>
     <plurals name="no_stamp_count"><item quantity="other">スタンプなし %d</item></plurals>
@@ -763,9 +756,9 @@
     <string name="nearby_help">ヘルプ</string>
     <string name="nearby_help_places">駅、市役所、寺社など、近くで何かを集められる場所。輪は、そこで集めたものを表します。</string>
     <string name="nearby_help_collectibles">スタンプとカードそのもの。「スタンプ」と「カード」に分かれています。</string>
-    <string name="nearby_help_again">？をタップすると、いつでもこの説明を表示できます。</string>
+    <string name="nearby_help_again">{help}をタップすると、いつでもこの説明を表示できます。</string>
     <string name="nearby_help_got_it">OK</string>
-    <string name="nearby_group_type">種類ごとに分ける</string>
+    <string name="nearby_group_type">カテゴリーごとに分ける</string>
     <string name="place_kind_stations">駅</string>
     <string name="place_kind_cities">市町村</string>
     <string name="place_kind_shrines">寺社</string>
@@ -776,6 +769,7 @@
     <string name="place_kind_shrine">寺社</string>
     <string name="place_kind_dam">ダム</string>
     <string name="place_kind_place">場所</string>
+    <string name="spot_kind_question">ここはどんな場所？</string>
     <string name="place_kind_heading">%1$s・%2$d</string>
     <string name="place_of">%2$d件中%1$d件</string>
     <string name="place_to_get">未取得</string>
@@ -799,7 +793,111 @@
     <string name="settings_sub_look_wide">テーマ、色、近く、配置、言語</string>
     <string name="settings_sub_alerts">通知モード、距離、更新頻度、カテゴリー、おやすみ時間モード</string>
     <string name="settings_sub_notify">近くの通知、提案、バックアップ、アップデート</string>
-    <string name="settings_sub_data">自分のカテゴリー、写真、バックアップ、復元</string>
-    <string name="settings_sub_catalogue">地域、カードの画像、入っているカタログ</string>
+    <string name="settings_sub_data">自分のカテゴリー、写真、カタログ、バックアップ、復元</string>
+    <string name="settings_sub_catalogue">地域、オフライン地図、カードの画像、自分のリスト</string>
     <string name="settings_sub_help">フィードバック、新機能、ヒント、アップデート、このアプリについて</string>
+    <string name="link_copied">リンクを開けるアプリがないため、コピーしました</string>
+    <plurals name="check_cards_some"><item quantity="one">カードの画像%d枚がこの端末にありません</item><item quantity="other">カードの画像%d枚がこの端末にありません</item></plurals>
+    <string name="trip_link_paste">Googleマップのリンクを貼り付け</string>
+    <!-- Add photos (owner, 2026-12-06) -->
+    <string name="addp_from_photos">写真から</string>
+    <string name="addp_from_photos_sub">1枚でも何枚でも。追加する前に、Meguriが読み取った内容を確認できます。</string>
+    <string name="addp_choose">写真を選ぶ</string>
+    <string name="addp_or_type">または入力する</string>
+    <string name="addp_reading">読み取り中 %1$d / %2$d</string>
+    <string name="addp_ticked">チェックしたものを追加します。</string>
+    <string name="addp_ticked_desc">チェック済み</string>
+    <string name="addp_n_ready">追加できる %d</string>
+    <string name="addp_n_check">確認 %d</string>
+    <string name="addp_check">確認が必要</string>
+    <string name="addp_check_sub">確かでないため、チェックしていません。</string>
+    <string name="addp_ready">追加できる</string>
+    <string name="addp_ready_sub">確かな一致。</string>
+    <string name="addp_own">追加できる（未分類）</string>
+    <string name="addp_own_sub">読み取れましたが、まだ地域のリストにありません。カスタムスポットとして追加します。今後の更新でリストに入ることがあります。</string>
+    <string name="addp_skipped">スキップ</string>
+    <string name="addp_skipped_sub">追加しません。</string>
+    <string name="addp_put_back">戻す</string>
+    <string name="addp_all_skipped">すべての写真をスキップしました。</string>
+    <string name="addp_all_skipped_sub">戻すか、閉じて終了します。</string>
+    <string name="addp_tip">写真をタップして直せます</string>
+    <string name="addp_got_it">OK</string>
+    <string name="addp_no_name">名前のない写真</string>
+    <string name="addp_custom_line">カスタム（地域のリストにない）</string>
+    <string name="addp_already">取得済みです。写真を追加します。</string>
+    <string name="addp_why_not_ekitag">エキタグのスクリーンショットではありません</string>
+    <string name="addp_why_no_match">読み取れましたが、一致するものがありません</string>
+    <string name="addp_why_no_text">文字が見つかりません</string>
+    <string name="addp_why_unsure">どれか確かではありません</string>
+    <string name="addp_nothing">チェックなし</string>
+    <string name="addp_stop_title">追加をやめますか？</string>
+    <string name="addp_stop_text">まだ何も追加していません。</string>
+    <string name="addp_stop">やめる</string>
+    <string name="addp_keep">続ける</string>
+    <string name="addp_close_desc">追加をやめる</string>
+    <string name="addp_moved_ready">%sを「追加できる」に移しました。</string>
+    <string name="addp_moved_own">%sを「追加できる（未分類）」に移しました。</string>
+    <string name="addp_skipped_one">1枚スキップしました。</string>
+    <string name="addp_custom_added">%sをカスタムスポットとして「追加できる（未分類）」に入れました。</string>
+    <string name="addp_this_photo">この写真</string>
+    <string name="addp_read_from">写真から読み取り</string>
+    <string name="addp_no_name_found">名前が見つかりません</string>
+    <string name="addp_date_none">日付なし</string>
+    <string name="addp_screenshot">エキタグのスクリーンショット</string>
+    <string name="addp_photo">写真</string>
+    <string name="addp_search">地域のリストを検索</string>
+    <string name="addp_what">これは何？</string>
+    <string name="addp_best">一番近いものが先頭です。</string>
+    <string name="addp_none">地域のリストに一致するものがありません。</string>
+    <string name="addp_add_custom">カスタムスポットとして追加</string>
+    <string name="addp_why_name">名前が一致</string>
+    <string name="addp_why_close">近い名前（確認を）</string>
+    <string name="addp_why_also">名前に「%s」を含みます</string>
+    <string name="addp_why_picked">あなたが選択</string>
+    <string name="addp_custom_suffix">%s。カスタム（地域のリストにない）</string>
+    <string name="addp_type">種類</string>
+    <string name="addp_type_sub">写真が入る枠を決めます。</string>
+    <string name="addp_k_ekitag">エキタグ</string>
+    <string name="addp_k_stamp">駅スタンプ</string>
+    <string name="addp_k_goshuin">御朱印</string>
+    <string name="addp_k_other">その他</string>
+    <string name="addp_collected">取得日</string>
+    <string name="collected_on">取得日を選ぶ…</string>
+    <string name="addp_add_date">日付を追加</string>
+    <string name="addp_change">変更</string>
+    <string name="addp_from_tag">タグの日付。</string>
+    <string name="addp_from_photo">写真の撮影日。</string>
+    <string name="addp_by_you">あなたが設定。</string>
+    <string name="addp_no_date">タグに日付がありません。</string>
+    <string name="addp_skip">スキップ</string>
+    <string name="addp_done">完了</string>
+    <string name="addp_custom_sub">あなたのものとして残ります。今後の更新で追加されたら、リストに移ります。</string>
+    <string name="addp_name">名前</string>
+    <string name="addp_needs_name">名前が必要です</string>
+    <string name="addp_place_kind">どんな場所？</string>
+    <string name="addp_pk_station">駅</string>
+    <string name="addp_pk_city">市町村</string>
+    <string name="addp_pk_shrine">寺社</string>
+    <string name="addp_pk_roadside">道の駅</string>
+    <string name="addp_pk_dam">ダム</string>
+    <string name="addp_pk_other">スポット</string>
+    <string name="addp_save">保存</string>
+    <string name="addp_open_book">コレクションを開く</string>
+    <string name="addp_l_collected">%1$s、%2$sに取得</string>
+    <string name="addp_l_both">%1$s、どちらも%2$s</string>
+    <string name="addp_l_all">%1$s、すべて%2$s</string>
+    <string name="addp_l_two">%1$s、%2$sと%3$s</string>
+    <string name="addp_l_one_undated">%1$s、%2$sと日付なし1枚</string>
+    <string name="addp_l_dates">%1$s、%2$d日分</string>
+    <string name="addp_l_undated">%1$s、日付なし</string>
+    <plurals name="addp_title"><item quantity="other">写真%d枚を追加</item></plurals>
+    <plurals name="addp_add"><item quantity="other">%d件を追加</item></plurals>
+    <plurals name="addp_added"><item quantity="other">%d件を追加しました</item></plurals>
+    <plurals name="addp_in_regions"><item quantity="other">地域のリストから%d件</item></plurals>
+    <plurals name="addp_customs"><item quantity="other">カスタムスポット%d件</item></plurals>
+    <plurals name="addp_photos"><item quantity="other">写真%d枚</item></plurals>
+    <plurals name="addp_kn_ekitag"><item quantity="other">エキタグ%d枚</item></plurals>
+    <plurals name="addp_kn_stamp"><item quantity="other">駅スタンプ%d個</item></plurals>
+    <plurals name="addp_kn_goshuin"><item quantity="other">御朱印%d枚</item></plurals>
+    <plurals name="addp_kn_other"><item quantity="other">写真%d枚</item></plurals>
 </resources>

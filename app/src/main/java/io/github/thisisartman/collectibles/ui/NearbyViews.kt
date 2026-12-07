@@ -24,6 +24,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.unit.em
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.GridView
@@ -205,16 +211,63 @@ internal fun HelpLine(icon: ImageVector, title: String?, text: String) {
     Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.Top) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).padding(top = 1.dp))
         Spacer(Modifier.width(10.dp))
+        val icons = tipIcons()
         Text(
             buildAnnotatedString {
                 if (title != null) { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(title) }; append(": ") }
-                append(text)
+                appendWithTipIcons(text, icons)
             },
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
+            inlineContent = icons.mapValues { (_, v) -> v.first },
         )
     }
 }
+
+/**
+ * Button icons inside tip and tour text (owner, 2026-12-07, trial board 5B: "implement the icon itself into the
+ * bubble"). A string writes {plus}, {help}, {edit} or {book} where it names the button; the bubble draws that button's
+ * icon there, kept on the line with its words, and TalkBack reads the button's name.
+ */
+internal val TIP_ICON_TOKENS = listOf("plus", "help", "edit", "book")
+
+@Composable
+internal fun tipIcons(): Map<String, Pair<androidx.compose.foundation.text.InlineTextContent, String>> {
+    val names = mapOf(
+        "plus" to stringResource(R.string.tour_plus_title), "help" to stringResource(R.string.nearby_help),
+        "edit" to stringResource(R.string.photo_edit), "book" to stringResource(R.string.nav_book),
+    )
+    val vectors = mapOf(
+        "plus" to Icons.Filled.Add, "help" to Icons.AutoMirrored.Outlined.HelpOutline,
+        "edit" to Icons.Outlined.Edit, "book" to Icons.AutoMirrored.Filled.List,
+    )
+    // The bubble is the inverse surface: its accent is inversePrimary, as on Got it
+    val tint = MaterialTheme.colorScheme.inversePrimary
+    return TIP_ICON_TOKENS.associateWith { k ->
+        androidx.compose.foundation.text.InlineTextContent(
+            androidx.compose.ui.text.Placeholder(1.25.em, 1.25.em, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter),
+        ) { Icon(vectors.getValue(k), contentDescription = null, tint = tint, modifier = Modifier.fillMaxSize()) } to names.getValue(k)
+    }
+}
+
+/** Appends [text], turning each {token} into its inline icon; the button's name is what TalkBack reads there. */
+internal fun androidx.compose.ui.text.AnnotatedString.Builder.appendWithTipIcons(
+    text: String, icons: Map<String, Pair<androidx.compose.foundation.text.InlineTextContent, String>>,
+) {
+    var i = 0
+    Regex("\\{(\\w+)\\}").findAll(text).forEach { m ->
+        val key = m.groupValues[1]
+        val icon = icons[key] ?: return@forEach
+        append(text.substring(i, m.range.first))
+        appendInlineContent(key, icon.second)
+        i = m.range.last + 1
+    }
+    append(text.substring(i))
+}
+
+/** [text] with each {token} replaced by its plain word, for places that cannot draw icons (notifications, a11y). */
+internal fun tipPlain(text: String, names: Map<String, String>): String =
+    Regex("\\{(\\w+)\\}").replace(text) { names[it.groupValues[1]] ?: it.value }
 
 /**
  * A heading under Group by type: the type's icon, its name and how many places (the full count, #225). A tap folds

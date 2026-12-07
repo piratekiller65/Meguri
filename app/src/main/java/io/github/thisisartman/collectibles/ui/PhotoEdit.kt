@@ -3,6 +3,7 @@ package io.github.thisisartman.collectibles.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CropFree
 import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Rotate90DegreesCw
 import androidx.compose.material.icons.outlined.Straighten
@@ -83,6 +85,7 @@ import io.github.thisisartman.collectibles.photo.CardTrim
 import io.github.thisisartman.collectibles.photo.CoverCrop
 import io.github.thisisartman.collectibles.photo.EditFilter
 import io.github.thisisartman.collectibles.photo.EditGeometry
+import io.github.thisisartman.collectibles.photo.EditMemory
 import io.github.thisisartman.collectibles.photo.EditOriginal
 import io.github.thisisartman.collectibles.photo.EditQuad
 import io.github.thisisartman.collectibles.photo.EditRect
@@ -93,6 +96,7 @@ import io.github.thisisartman.collectibles.photo.StampCrop
 import io.github.thisisartman.collectibles.photo.StampFind
 import io.github.thisisartman.collectibles.photo.StampShape
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
@@ -106,6 +110,39 @@ private const val PREVIEW_PX = 1600
  * with sides between them (#294; Corners merged into Free, owner 2026-12-01).
  */
 private enum class Frame { CIRCLE, SQUARE, FREE }
+
+/**
+ * Auto-crop in the editor (owner, 2026-12-04): the find the app runs when a photo comes in, run again on the photo
+ * being edited ([full], unturned, the kept original when there is one). A cover is found as a circle; a stamp the app
+ * cleans ([cleanable]) or a goshuin page as its circle or square, else as a card; anything else as a card's four
+ * corners in Free. Null when nothing is found.
+ */
+private class AutoCut(val frame: Frame, val crop: EditRect? = null, val quad: FloatArray? = null) {
+    companion object {
+        fun find(full: Bitmap, role: String, cleanable: Boolean): AutoCut? {
+            val w = full.width.toFloat(); val h = full.height.toFloat()
+            val whole = EditRect.of(w, h)
+            fun cover(): AutoCut? = runCatching { CoverCrop.find(full) }.getOrNull()?.let { c ->
+                val r = c.r * 1.03f
+                AutoCut(Frame.CIRCLE, EditGeometry.square(EditGeometry.clamp(EditRect(c.cx - r, c.cy - r, c.cx + r, c.cy + r), whole, 32f)))
+            }
+            fun stamp(): AutoCut? = runCatching { StampCrop.plan(full) ?: StampCrop.plan(full, page = true) }.getOrNull()?.let { p ->
+                val q = p.square
+                AutoCut(
+                    if (p.shape == StampShape.Shape.ROUND) Frame.CIRCLE else Frame.SQUARE,
+                    EditGeometry.toShape(EditRect(q.left * w, q.top * h, q.right * w, q.bottom * h), whole, 32f),
+                )
+            }
+            fun card(): AutoCut? = runCatching { CardTrim.corners(full).first }.getOrNull()
+                ?.let { EditQuad.clamp(it, w, h) }?.takeIf { EditQuad.isConvex(it) }?.let { AutoCut(Frame.FREE, quad = it) }
+            return when {
+                role == PhotoKind.MANHOLE -> cover() ?: card()
+                cleanable || role == PhotoKind.GOSHUIN -> stamp() ?: card()
+                else -> card()
+            }
+        }
+    }
+}
 
 /** A frame in saved state by name, so a name no longer known (the old CORNERS) comes back as Free. */
 private val FRAME_SAVER = androidx.compose.runtime.saveable.Saver<Frame, String>(
@@ -211,12 +248,16 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
     var startFrame by rememberSaveable(photo.id, stateSaver = FRAME_SAVER) { mutableStateOf(Frame.FREE) }
     var startQuad by rememberSaveable(photo.id, stateSaver = QUAD_SAVER) { mutableStateOf(FloatArray(0)) }
     var startFilter by rememberSaveable(photo.id) { mutableStateOf(false) }
+    var startTurns by rememberSaveable(photo.id) { mutableStateOf(0) }
+    var startDegrees by rememberSaveable(photo.id) { mutableStateOf(0f) }
     var started by rememberSaveable(photo.id) { mutableStateOf(false) }
     var loaded by remember(photo.id) { mutableStateOf(false) }
-    val changed = loaded && started && (turns != 0 || degrees != 0f || crop != startCrop || frame != startFrame ||
+    val changed = loaded && started && (turns != startTurns || degrees != startDegrees || crop != startCrop || frame != startFrame ||
         (frame == Frame.FREE && !quad.contentEquals(startQuad)) || filter != startFilter)
     var askDiscard by remember { mutableStateOf(false) }
-    val leave: () -> Unit = { if (changed) { askDiscard = true } else onCancel() }
+    // While Save runs, Back and Cancel wait: offering Discard then saved anyway and closed the view behind (#282 PE1)
+    var saving by remember(photo.id) { mutableStateOf(false) }
+    val leave: () -> Unit = { if (saving) Unit else if (changed) { askDiscard = true } else onCancel() }
     Dialog(onDismissRequest = leave, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (askDiscard) DiscardChangesDialog(onDiscard = { askDiscard = false; onCancel() }, onKeep = { askDiscard = false })
         val context = LocalContext.current
@@ -227,7 +268,6 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         // The preview cleaned, for Filter; made when first needed
         var cleanBmp by remember(photo.id) { mutableStateOf<Bitmap?>(null) }
         var fromOriginal by remember(photo.id) { mutableStateOf(false) }
-        var saving by remember(photo.id) { mutableStateOf(false) }
         var failed by remember(photo.id) { mutableStateOf(false) }
         val cover = photo.role == PhotoKind.MANHOLE
 
@@ -275,6 +315,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                 }
                 // Filter: as last saved, else on where the app cut (and so cleaned) the stamp (#295)
                 val filterOn = EditFilter.startsOn(cleanable, photo.cleaned, orig != null && (wasCircle || wasSquare))
+                // The last saved edit, made on this original: open there, so a second Save keeps the first (2026-12-02)
+                val memory = if (b != null && orig != null) EditMemory.decode(photo.lastEdit) else null
                 withContext(Dispatchers.Main) {
                     bmp = b
                     autoQuad = found
@@ -283,8 +325,16 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                         frame = openFrame
                         start?.let { crop = it }
                         found?.let { quad = it }
+                        if (memory != null && b != null) {
+                            val (tw, th) = EditGeometry.turnedSize(b.width.toFloat(), b.height.toFloat(), memory.turns)
+                            turns = memory.turns; degrees = memory.degrees
+                            frame = runCatching { Frame.valueOf(memory.frame) }.getOrDefault(Frame.FREE)
+                            crop = EditGeometry.fromShares(memory.crop, tw, th)
+                            quad = memory.quad?.let { EditQuad.fromShares(it, tw, th) } ?: EditQuad.fromRect(crop)
+                        }
                         filter = filterOn
-                        startCrop = crop; startFrame = frame; startQuad = quad; startFilter = filter; started = true
+                        startCrop = crop; startFrame = frame; startQuad = quad; startFilter = filter
+                        startTurns = turns; startDegrees = degrees; started = true
                     }
                     loaded = true
                 }
@@ -312,7 +362,31 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         val free = frame == Frame.FREE && quad.size == EditQuad.SIZE
         // Free with its corners moved off an upright rectangle: Save warps it, and the shape straightens the photo itself
         val warped = free && EditQuad.asRect(quad) == null
-        val enabled = b != null && !saving
+        // Auto-crop (owner, 2026-12-04): the app's own find, run again on the full photo
+        var autoBusy by remember(photo.id) { mutableStateOf(false) }
+        var autoNone by remember(photo.id) { mutableStateOf(false) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val enabled = b != null && !saving && !autoBusy
+
+        // Circle and Square stay on the turned photo and in the frame (owner, 2026-12-04: they stopped short of the
+        // photo's side), not in allowed()'s one centred box
+        fun fitShape(r: EditRect, w: Float, h: Float, round: Boolean) =
+            EditGeometry.panZoomTurned(EditGeometry.square(r), 0f, 0f, 1f, w, h, degrees, round, minSide)
+
+        fun auto() {
+            val s = b ?: return
+            autoBusy = true; autoNone = false
+            scope.launch {
+                val cut = withContext(Dispatchers.Default) { AutoCut.find(s, photo.role, cleanable) }
+                autoBusy = false
+                if (cut == null) { autoNone = true; return@launch }
+                // The find ran on the photo as it is, so the turn and the straightening start again
+                turns = 0; degrees = 0f
+                frame = cut.frame
+                cut.crop?.let { crop = it }
+                cut.quad?.let { quad = it }
+            }
+        }
 
         fun reset() {
             val s = b ?: return
@@ -321,6 +395,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             // Back to Free on the corners it opens on: the card the app found, or the whole photo
             quad = autoQuad ?: EditQuad.whole(s.width.toFloat(), s.height.toFloat())
             frame = Frame.FREE
+            // A "couldn't find" note from an earlier Auto-crop no longer applies (trial 0.8.2, Poco: it stayed)
+            autoNone = false
         }
 
         fun rotate() {
@@ -329,8 +405,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             if (quad.size == EditQuad.SIZE) quad = EditQuad.turn(quad, fw, fh)
             turns = (turns + 1) % 4
             val (nw, nh) = EditGeometry.turnedSize(s.width.toFloat(), s.height.toFloat(), turns)
-            crop = EditGeometry.fitAfterStraighten(turned, nw, nh, degrees, minSide)
-            if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(nw, nh, degrees), minSide)
+            crop = if (shaped) fitShape(turned, nw, nh, circle) else EditGeometry.fitAfterStraighten(turned, nw, nh, degrees, minSide)
             // A straightened rectangle stays inside the straightened picture (a warped shape has no straightening)
             if (frame == Frame.FREE && degrees != 0f) EditQuad.asRect(quad)?.let {
                 quad = EditQuad.fromRect(EditGeometry.fitAfterStraighten(it, nw, nh, degrees, minSide))
@@ -345,7 +420,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             } else {
                 // A circle or square takes the box around Free's corners
                 if (frame == Frame.FREE && quad.size == EditQuad.SIZE) crop = EditGeometry.clamp(EditQuad.bounds(quad), bounds, minSide)
-                crop = EditGeometry.toShape(crop, bounds, minSide)
+                crop = fitShape(crop, fw, fh, f == Frame.CIRCLE)
             }
             frame = f
         }
@@ -353,8 +428,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
         fun straighten(v: Float) {
             // Steps of a tenth of a degree; the box shrinks only as much as the turned picture needs
             degrees = (v * 10).roundToInt() / 10f
-            crop = EditGeometry.fitAfterStraighten(crop, fw, fh, degrees, minSide)
-            if (shaped) crop = EditGeometry.toShape(crop, EditGeometry.allowed(fw, fh, degrees), minSide)
+            crop = if (shaped) fitShape(crop, fw, fh, circle) else EditGeometry.fitAfterStraighten(crop, fw, fh, degrees, minSide)
             if (frame == Frame.FREE) EditQuad.asRect(quad)?.let {
                 quad = EditQuad.fromRect(EditGeometry.fitAfterStraighten(it, fw, fh, degrees, minSide))
             }
@@ -381,6 +455,10 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             val edit = PhotoEdit(
                 turns, if (q != null) 0f else degrees, EditGeometry.toShares(c, fw, fh), circle, fromOriginal,
                 quad = q, clean = if (cleanable || filter || photo.cleaned != null) filter else null,
+                memory = EditMemory(
+                    turns, if (q != null) 0f else degrees, frame.name, EditGeometry.toShares(crop, fw, fh),
+                    if (quad.size == EditQuad.SIZE) EditQuad.toShares(quad, fw, fh) else null,
+                ).encode(),
             )
             onSave(edit) { ok ->
                 saving = false
@@ -392,8 +470,8 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
             when {
                 shownBmp != null && shaped -> FixedFrameCanvas(
                     shownBmp, turns, degrees, crop, circle,
-                    onPanZoom = { dx, dy, zoom -> crop = EditGeometry.panZoom(crop, dx, dy, zoom, bounds, minSide) },
-                    onNudge = { n -> crop = EditGeometry.nudge(crop, n, bounds, minSide) },
+                    onPanZoom = { dx, dy, zoom -> crop = EditGeometry.panZoomTurned(crop, dx, dy, zoom, fw, fh, degrees, circle, minSide) },
+                    onNudge = { n -> crop = EditGeometry.nudgeTurned(crop, n, fw, fh, degrees, circle, minSide) },
                 )
                 shownBmp != null && free -> FreeCanvas(shownBmp, turns, degrees, quad) { handle, dx, dy -> dragFree(handle, dx, dy) }
                 loaded && b != null -> CircularProgressIndicator(color = Color.White)
@@ -442,6 +520,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                         Text(name, style = MaterialTheme.typography.labelMedium, modifier = Modifier.clearAndSetSemantics {})
                     }
                     IslandButton(Icons.Outlined.Rotate90DegreesCw, stringResource(R.string.photo_edit_rotate), enabled) { rotate() }
+                    IslandButton(Icons.Outlined.AutoFixHigh, stringResource(R.string.photo_edit_auto), enabled) { auto() }
                     IslandButton(Icons.Outlined.RestartAlt, stringResource(R.string.photo_edit_reset), enabled) { reset() }
                     Button(
                         onClick = { save() }, enabled = enabled,
@@ -487,10 +566,18 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                     enabled = enabled,
                     colors = frameColors,
                 ) { Icon(icon, contentDescription = stringResource(label)) }
+                IconButton(onClick = { auto() }, enabled = enabled, colors = toolColors) {
+                    if (autoBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+                    else Icon(Icons.Outlined.AutoFixHigh, contentDescription = stringResource(R.string.photo_edit_auto))
+                }
                 IconButton(onClick = { reset() }, enabled = enabled, colors = toolColors) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.photo_edit_reset))
                 }
             }
+            if (autoNone) Text(
+                stringResource(R.string.photo_edit_auto_none), color = Color.LightGray, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
             // Straighten, for every photo (owner, 2026-11-28: it was missing for photos with no original); off while Free's corners are off a rectangle, since that shape straightens itself
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Straighten, contentDescription = stringResource(R.string.photo_edit_straighten), tint = Color.White)
@@ -528,7 +615,7 @@ fun PhotoEditScreen(photo: Photo, cleanable: Boolean = false, onCancel: () -> Un
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = leave, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
+                TextButton(onClick = leave, enabled = !saving, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.cancel), color = Color.White) }
                 Button(
                     onClick = { save() },
                     enabled = enabled,
@@ -592,8 +679,21 @@ private fun FreeCanvas(bmp: Bitmap, turns: Int, degrees: Float, quad: FloatArray
     val move = androidx.compose.runtime.rememberUpdatedState(onDrag)
     val label = stringResource(R.string.photo_edit_corner_handle)
     val accent = MaterialTheme.colorScheme.primary
+    // The corners sit at the screen's sides when the photo fills the width, inside Android's back-swipe strip: a
+    // corner dragged inward also went Back and asked to discard (trial 0.8.2, Poco). Each corner's 48 dp target is
+    // kept out of the system gestures (Android allows 200 dp of each side; two corners use 96)
+    fun cornerBox(k: Int): (androidx.compose.ui.layout.LayoutCoordinates) -> Rect = { c ->
+        val q = latest.value
+        if (q.size < 8) Rect.Zero else {
+            val (s, ox, oy) = EditGeometry.fit(fw, fh, c.size.width.toFloat(), c.size.height.toFloat())
+            Rect(Offset(ox + q[2 * k] * s, oy + q[2 * k + 1] * s), slopPx)
+        }
+    }
     Canvas(
-        Modifier.fillMaxSize().semantics { contentDescription = label }.pointerInput(bmp, turns) {
+        Modifier.fillMaxSize()
+            .systemGestureExclusion(cornerBox(0)).systemGestureExclusion(cornerBox(1))
+            .systemGestureExclusion(cornerBox(2)).systemGestureExclusion(cornerBox(3))
+            .semantics { contentDescription = label }.pointerInput(bmp, turns) {
             detectDragGestures(
                 onDragStart = { at ->
                     val (s, ox, oy) = EditGeometry.fit(fw, fh, size.width.toFloat(), size.height.toFloat())

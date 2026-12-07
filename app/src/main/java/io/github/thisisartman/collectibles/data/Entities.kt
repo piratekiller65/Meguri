@@ -112,6 +112,9 @@ data class Item(
     // Schema v6: where a manhole or dam card's own cover is, as printed on the card; lat/lng is where it is handed out (#203)
     @ColumnInfo(name = "cover_lat") val coverLat: Double? = null,
     @ColumnInfo(name = "cover_lng") val coverLng: Double? = null,
+    // Schema v10: what one of your own places (a Spot) is, by the place kind's name (STATION, CITY, SHRINE, ROADSIDE,
+    // DAM); null = a plain Spot (owner, 2026-12-05: chips, option A)
+    @ColumnInfo(name = "place_kind") val placeKind: String? = null,
 )
 
 /**
@@ -172,6 +175,9 @@ data class Photo(
     @ColumnInfo(name = "original_uri") val originalUri: String? = null,
     // Schema v8 (#295): the edit screen's Filter, saved: true cleaned as a stamp, false kept as taken; null never chosen
     val cleaned: Boolean? = null,
+    // Schema v9 (2026-12-02): the last saved edit ([io.github.thisisartman.collectibles.photo.EditMemory]), so the edit
+    // screen opens where it was left; null for a photo never edited since
+    @ColumnInfo(name = "last_edit") val lastEdit: String? = null,
 )
 
 /** A railway line, for the eki-stamp book. */

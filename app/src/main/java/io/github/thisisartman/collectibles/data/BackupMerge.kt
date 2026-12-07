@@ -282,6 +282,8 @@ object BackupMerge {
                 if (p.coverLat == null || p.coverLng == null) fill = fill.copy(coverLat = b.coverLat, coverLng = b.coverLng)
                 else if (abs(p.coverLat - b.coverLat) > SAME_PLACE || abs(p.coverLng - b.coverLng) > SAME_PLACE) fields += MergeField.COVER_POSITION
             }
+            // A Spot's place kind (schema v10): taken from the backup when this phone has none
+            if (b.placeKind != null && p.placeKind == null) fill = fill.copy(placeKind = b.placeKind)
             // Notes and hours: only your own words
             if (text(b.notes) != null && text(b.notes) != text(p.notes)) {
                 if (text(p.notes) == null) { if (backupYours) fill = fill.copy(notes = b.notes, editedAt = latest(fill.editedAt, b.editedAt)) }

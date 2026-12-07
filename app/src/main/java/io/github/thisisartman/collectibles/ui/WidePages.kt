@@ -76,15 +76,24 @@ private fun SheetGrip() {
 }
 
 /**
- * A page's sheet stop on a tablet (#309): opens at [WideLayout.PAGE_OPEN_STOP], kept when the tablet turns. Back on a
- * stowed sheet brings it back first ([WideLayout.pageBackStep]); its handler is composed only while stowed, so it is
- * the newest and comes before the page's own (Back inside My book or Settings, "Discard changes?"). A tap on the
- * page's island while it is stowed brings it back too, as Nearby's does.
+ * A page's sheet stop on a tablet (#309): opens at [WideLayout.PAGE_OPEN_STOP] (full), kept when the tablet turns. Back on
+ * a stowed sheet brings it back to full first ([WideLayout.pageBackStep]); its handler is composed only while stowed, so
+ * it is the newest and comes before the page's own (Back inside My book or Settings, "Discard changes?"). A tap on the
+ * page's island while it is stowed brings it back to full too, and coming back to the page from another one finds it
+ * full ([WideLayout.pageReturnStop]; owner, 2026-12-01).
  */
 @Composable
 private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop> {
-    val stop = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(WideLayout.PAGE_OPEN_STOP) }
-    WideLayout.pageBackStep(stop.value)?.let { back -> BackHandler { stop.value = back } }
+    val w = rememberWideLayout()
+    val open = WideLayout.pageOpenStop(w?.oneHanded == true, w?.portrait ?: true)
+    val stop = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(open) }
+    // Where the page opened is saved with it: a page restored from the back stack after One-handed mode was switched (or
+    // the tablet turned) opens where it now should, not at the height it was left at (Tab S9, 2026-12-02: My book stayed
+    // half after One-handed mode was switched off). A key on rememberSaveable does not do this: a restored value wins.
+    val openedAt = androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(open) }
+    if (openedAt.value != open) { openedAt.value = open; stop.value = open }
+    val openNow = androidx.compose.runtime.rememberUpdatedState(open)
+    WideLayout.pageBackStep(stop.value, open)?.let { back -> BackHandler { stop.value = back } }
     val board = LocalWideSheet.current
     if (board != null) {
         val raise = board.raise.intValue
@@ -92,9 +101,20 @@ private fun rememberPageStop(): androidx.compose.runtime.MutableState<SheetStop>
         LaunchedEffect(raise) {
             if (raise > seen[0]) {
                 seen[0] = raise
-                if (stop.value == SheetStop.STOWED) stop.value = SheetStop.HALF
+                if (stop.value == SheetStop.STOWED) stop.value = openNow.value
             }
         }
+    }
+    // Back from a page opened on top of this one: the stowed sheet is full again (a page you return to is one you came for)
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        var left = false
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) left = true
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left) { left = false; stop.value = WideLayout.pageReturnStop(stop.value, openNow.value) }
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
     }
     return stop
 }

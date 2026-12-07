@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -78,7 +78,9 @@ private fun rememberPicture(uri: String, maxPx: Int): Pair<Bitmap?, Boolean> {
 @Composable
 fun LargePhoto(uri: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)? = null, onFullscreen: () -> Unit) {
     val (bmp, done) = rememberPicture(uri, 1200)
-    Box(modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+    // No black behind the picture: the titled Ekitag square has rounded, see-through corners, which showed black
+    // (owner, 2026-12-07, trial board 6B)
+    Box(modifier.fillMaxWidth().heightIn(min = 160.dp, max = 420.dp).clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
         when {
             bmp != null -> Image(
                 bmp.asImageBitmap(), contentDescription = stringResource(R.string.photo_view_fullscreen),
@@ -93,7 +95,7 @@ fun LargePhoto(uri: String, modifier: Modifier = Modifier, onEdit: (() -> Unit)?
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
         ) {
             if (onEdit != null) FilledTonalIconButton(onClick = onEdit) {
-                Icon(Icons.Outlined.Crop, contentDescription = stringResource(R.string.photo_edit))
+                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.photo_edit))
             }
             FilledTonalIconButton(onClick = onFullscreen) {
                 Icon(painterResource(R.drawable.ic_fullscreen), contentDescription = stringResource(R.string.photo_view_fullscreen))
@@ -134,9 +136,9 @@ fun FullscreenPhoto(uri: String, onClose: () -> Unit, onEdit: (() -> Unit)? = nu
             androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) {
                 val colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.5f), contentColor = Color.White)
                 // The first photo opened: what Edit does (#224)
-                if (onEdit != null && bmp != null) FirstTip(TipId.PHOTO, listOf(TipLine(Icons.Outlined.Crop, stringResource(R.string.photo_edit), stringResource(R.string.tip_photo_edit)))) {
+                if (onEdit != null && bmp != null) FirstTip(TipId.PHOTO, listOf(TipLine(Icons.Outlined.Edit, stringResource(R.string.photo_edit), stringResource(R.string.tip_photo_edit)))) {
                     IconButton(onClick = onEdit, modifier = Modifier.size(48.dp), colors = colors) {
-                        Icon(Icons.Outlined.Crop, contentDescription = stringResource(R.string.photo_edit))
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.photo_edit))
                     }
                 }
                 IconButton(onClick = onClose, modifier = Modifier.size(48.dp), colors = colors) {

@@ -343,7 +343,10 @@ fun TourOverlay(onScreen: (TourScreen) -> Unit) {
                 TipBody(
                     listOf(TipLine(step.icon(), title, text)), caret,
                     caretStart = with(density) { (caretX - 8.dp.toPx() - 4.dp.toPx()).coerceAtLeast(12.dp.toPx()).toDp() },
-                    modifier = Modifier.onSizeChanged { bubble = Size(it.width.toFloat(), it.height.toFloat()) }
+                    // A pane of its own that TalkBack announces when it opens or changes (owner, 2026-12-07, trial
+                    // board 12: "talkback needs to be able to read")
+                    modifier = Modifier.semantics { paneTitle = "$stepText, $title"; liveRegion = LiveRegionMode.Polite }
+                        .onSizeChanged { bubble = Size(it.width.toFloat(), it.height.toFloat()) }
                         .graphicsLayer {
                             val g = grow.value
                             alpha = g

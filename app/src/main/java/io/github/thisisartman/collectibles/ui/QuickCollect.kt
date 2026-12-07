@@ -316,16 +316,25 @@ fun Modifier.tileGestures(onTap: () -> Unit, items: List<QuickItem>, onCollect: 
                     else -> {
                         // Held: the fan opens, and this finger now drives it until it lifts
                         source.tryEmit(PressInteraction.Cancel(press))
-                        if (openFan()) while (true) {
-                            val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                            if (c == null) { closeFan(choose = false); break }
-                            c.consume()
-                            if (!c.pressed) { closeFan(choose = true); break }
-                            val f = fan ?: break
-                            val now = f.hit(tileOrigin[0] + c.position)
-                            if (now != f.hovered) {
-                                f.hovered = now
-                                if (now >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        // A hold cut off part-way (the tile left the list as it re-sorted on a new position) still
+                        // closes the fan, choosing nothing (#269 C12: the dim layer and buttons stayed on screen)
+                        if (openFan()) {
+                            var closed = false
+                            try {
+                                while (true) {
+                                    val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                                    if (c == null) { closeFan(choose = false); closed = true; break }
+                                    c.consume()
+                                    if (!c.pressed) { closeFan(choose = true); closed = true; break }
+                                    val f = fan ?: break
+                                    val now = f.hit(tileOrigin[0] + c.position)
+                                    if (now != f.hovered) {
+                                        f.hovered = now
+                                        if (now >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                }
+                            } finally {
+                                if (!closed) closeFan(choose = false)
                             }
                         }
                     }

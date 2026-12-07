@@ -131,6 +131,9 @@ private fun WideBook(wide: Wide, vm: MainViewModel, nav: NavHostController, snac
  * My book's own page: totals, categories, Rapid check, Timeline. [inSheet]: in a tablet's sheet, as tall as its content
  * (upright); [onOpen] there opens a category or the Timeline beside it or in the sheet, and [chosen] is highlighted.
  */
+/** Something to point out at the top of My book, above the summary; nothing when null (place names, owner 2026-12-02). */
+val LocalBookNotice = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
 @Composable
 private fun BookHome(
     vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHostState, onMarkingChange: (Boolean) -> Unit,
@@ -182,10 +185,12 @@ private fun BookHome(
         fun toggle(key: String) { folded = if (key in folded) folded - key else folded + key }
         val customTypes = LocalCustomTypes.current
         val customLabel = stringResource(R.string.type_custom)
+        val notice = LocalBookNotice.current
         // No floating button any more (Log is in the bottom bar), so the list only needs a little room at the end
         LazyColumn(Modifier.weight(1f, fill = !inSheet), contentPadding = PaddingValues(bottom = 16.dp)) {
             // What used to be the profile page (owner, 2026-11-08: one page, called My book)
             if (!marking) {
+                notice?.let { n -> item(key = "notice") { n() } }
                 item(key = "summary") { BookSummary(vm, nav) }
                 // Regions loaded, nothing collected yet: Nearby is the next step (ergonomics review, finding 10)
                 if (rows.isNotEmpty() && rows.none { it.collected }) item(key = "nothing-yet") {

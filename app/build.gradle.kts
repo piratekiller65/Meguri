@@ -19,7 +19,10 @@ val signingProps: Properties? = providers.gradleProperty("COLLECTIBLES_SIGNING")
     ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 // Owner, 2026-11-09: the stable release after the beta.9 testing
-val appVersionName = "0.8.0"
+val appVersionName = "0.8.2"
+// The release's stage, shown as a banner along the bottom of the icon (owner, 2026-12-02): "alpha" (green) or
+// "beta" (black); "" for a stable release, which keeps the plain icon. Dev builds always show DEV (blue).
+val appStage = "alpha"
 
 android {
     namespace = "io.github.thisisartman.collectibles"
@@ -30,10 +33,11 @@ android {
         applicationId = "io.github.thisisartman.collectibles"
         minSdk = 29
         targetSdk = 37
-        versionCode = 20
+        versionCode = 22
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         manifestPlaceholders["appLabel"] = "Meguri"
+        manifestPlaceholders["appIcon"] = if (appStage.isEmpty()) "@mipmap/ic_launcher" else "@mipmap/ic_launcher_$appStage"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -53,6 +57,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             manifestPlaceholders["appLabel"] = "Meguri (dev)"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_dev"
             // Also x86_64, so the map library runs natively on a laptop emulator instead of through ARM translation
             ndk { abiFilters += "x86_64" }
             // Region packs served from the laptop over USB (adb reverse tcp:8765 tcp:8765); see tools/packs/README.md
@@ -73,6 +78,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-devrelease"
             manifestPlaceholders["appLabel"] = "Meguri (dev)"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher_dev"
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }

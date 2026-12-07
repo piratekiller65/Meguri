@@ -80,7 +80,9 @@ object PlaceLookup {
             val type = o.optString("osm_type"); val id = o.optLong("osm_id")
             PlaceHit(
                 name = name,
-                address = display.takeIf { it != name },
+                // OSM's display name starts with the place's own name: kept, the page read "Okutadami Dam" then
+                // "Okutadami Dam, Uonuma…" (trial 0.8.2, F25.6)
+                address = display.removePrefix(name).trimStart(',', ' ', '、').ifBlank { null },
                 lat = o.getString("lat").toDouble(),
                 lng = o.getString("lon").toDouble(),
                 osmUrl = if (type.isNotBlank() && id != 0L) "https://www.openstreetmap.org/$type/$id" else null,

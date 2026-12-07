@@ -142,9 +142,19 @@ internal fun rememberOnline(): Boolean {
 private fun offlineMissing(context: android.content.Context, item: Item): Boolean =
     item.lat != null && item.lng != null && !OfflineMap.covers(context, item.lat, item.lng)
 
+/**
+ * The place and address lines of "Where to get it". A station's place is the station itself, so its Japanese name is
+ * left out; a place name the address already starts with is left out too (a Spot picked from OpenStreetMap before
+ * 0.8.2 kept OSM's whole display name: "Okutadami Dam" then "Okutadami Dam, Uonuma…", trial 0.8.2 F25.6).
+ */
+internal fun placeLines(item: Item): String {
+    val place = item.placeName?.takeIf { it.isNotBlank() && it != item.nameJa && item.address?.startsWith(it) != true }
+    return listOfNotNull(place, item.address?.takeIf { it.isNotBlank() }).joinToString("\n")
+}
+
 /** Whether "Where to get it" has anything to show; a goshuin added by hand often has nothing yet. */
-internal fun hasFacts(context: android.content.Context, item: Item): Boolean =
-    listOfNotNull(item.hoursText, item.closedDays, item.placeName?.takeIf { it != item.nameJa }, item.address, item.notes, item.placePhone).any { it.isNotBlank() } ||
+internal fun hasFacts(context: android.content.Context, item: Item, collected: Boolean = false): Boolean =
+    listOfNotNull(item.hoursText, item.closedDays, item.placeName?.takeIf { it != item.nameJa }, item.address, item.notes?.takeUnless { collected && isStationTip(it) }, item.placePhone).any { it.isNotBlank() } ||
         offlineMissing(context, item)
 
 /**
@@ -153,7 +163,7 @@ internal fun hasFacts(context: android.content.Context, item: Item): Boolean =
  * and a plain line when the map for this spot is not saved on the phone.
  */
 @Composable
-internal fun Facts(item: Item, modifier: Modifier = Modifier) {
+internal fun Facts(item: Item, modifier: Modifier = Modifier, collected: Boolean = false) {
     val context = LocalContext.current
     val placeLabel = placeLabel(item.type)
     val hoursLabel = when (item.type) {
@@ -170,14 +180,14 @@ internal fun Facts(item: Item, modifier: Modifier = Modifier) {
             // Hours first: on a trip day the question is whether it is open
             FactRow(painterResource(R.drawable.ic_schedule), stringResource(hoursLabel), listOfNotNull(item.hoursText, item.closedDays).joinToString("\n"), status = openLine(item))
             // A station's place is the station itself: repeating its Japanese name adds nothing (and breaks English mode)
-            FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Place), stringResource(placeLabel), listOfNotNull(item.placeName?.takeIf { it != item.nameJa }, item.address).joinToString("\n"))
+            FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Place), stringResource(placeLabel), placeLines(item))
             item.placePhone?.takeIf { it.isNotBlank() }?.let { phone ->
                 FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Call), stringResource(R.string.item_call), phone) {
                     // Opens the dialer with the number filled in; no call permission needed
                     runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))) }
                 }
             }
-            item.notes?.let { FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Info), "", localNote(it, isJapanese())) }
+            item.notes?.takeUnless { collected && isStationTip(it) }?.let { FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Info), "", localNote(it, isJapanese())) }
             if (offlineMissing(LocalContext.current, item)) {
                 FactRow(androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Info), "", stringResource(R.string.item_map_not_saved))
             }
@@ -223,9 +233,30 @@ private const val POSITION_WAIT_MS = 2 * 60 * 1000L
 @Composable
 internal fun CollectionRow(
     f: FindWithPhotos, ja: Boolean, name: String, onRemoveFind: () -> Unit,
-    hasCost: Boolean = false, onQuantity: (Int) -> Unit = {}, onCost: (Int?) -> Unit = {},
+    hasCost: Boolean = false, onQuantity: (Int) -> Unit = {}, onCost: (Int?) -> Unit = {}, onSetDate: (Long) -> Unit = {},
 ) {
     val a = f.find
+    // A find from a gallery photo that didn't say when it was taken has no date (S24 run, finding 2): "Add date" sets a day
+    val noDate = a.acquiredAt == null && !a.beforeApp
+    var pickingDate by remember { mutableStateOf(false) }
+    if (pickingDate) {
+        val state = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = Dates.pickerDay(System.currentTimeMillis()),
+            selectableDates = object : androidx.compose.material3.SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = Dates.notFuture(utcTimeMillis, System.currentTimeMillis())
+            },
+        )
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { pickingDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onSetDate(Dates.noonFromPicker(it)) }
+                    pickingDate = false
+                }) { Text(stringResource(android.R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { androidx.compose.material3.DatePicker(state) }
+    }
     // Tap the line to change how many (duplicates) and, for goshuin and your own collections that note it, what you paid
     var editing by remember { mutableStateOf(false) }
     if (editing) {
@@ -266,15 +297,16 @@ internal fun CollectionRow(
             dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    // Every find has a date (#194); one marked without a place (Already went, ticked off, a notebook page) is a day,
-    // with no time
-    val whenText = (a.acquiredAt ?: a.createdAt).let { if (a.via == io.github.thisisartman.collectibles.data.Via.BULK) dateText(it) else dateTimeText(it) }
+    // Every find has a date (#194), except one from a gallery photo with none; one marked without a place (Already
+    // went, ticked off, a notebook page) is a day, with no time
+    val whenText = if (noDate) stringResource(R.string.find_date_unavailable)
+        else (a.acquiredAt ?: a.createdAt).let { if (a.via == io.github.thisisartman.collectibles.data.Via.BULK) dateText(it) else dateTimeText(it) }
     var confirmRemove by remember { mutableStateOf(false) }
     if (confirmRemove) {
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(stringResource(R.string.item_remove_find_title)) },
-            text = { Text(stringResource(R.string.item_remove_find_text, whenText)) },
+            text = { Text(if (noDate) stringResource(R.string.item_remove_find_text_no_date) else stringResource(R.string.item_remove_find_text, whenText)) },
             confirmButton = {
                 TextButton(onClick = { confirmRemove = false; onRemoveFind() }) {
                     Text(stringResource(R.string.item_remove_find), color = MaterialTheme.colorScheme.error)
@@ -308,6 +340,9 @@ internal fun CollectionRow(
             whereText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             a.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
+        if (noDate) {
+            TextButton(onClick = { pickingDate = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.find_add_date)) }
+        }
         if (a.lat != null && a.lng != null) {
             val context = LocalContext.current
             TextButton(onClick = {
@@ -334,7 +369,7 @@ internal fun NoneHereRow(item: Item, marked: Boolean, onSet: (Boolean) -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                stringResource(R.string.none_here_marked, stringResource(noneHereLabel(item.type)), formatDate(item.noneHereAt ?: 0L, ja)),
+                stringResource(R.string.none_here_marked, stringResource(noneHereLabel(item.type)), dateText(item.noneHereAt ?: 0L)),
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

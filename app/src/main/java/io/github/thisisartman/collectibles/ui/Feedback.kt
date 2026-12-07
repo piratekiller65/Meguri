@@ -133,7 +133,7 @@ fun FeedbackSheet(logFiles: () -> List<File>, onDismiss: () -> Unit) {
                 label = { Text(stringResource(R.string.feedback_hint)) },
             )
             if (pictures.isNotEmpty()) LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(pictures.toList()) { uri ->
+                items(pictures.toList(), key = { it.toString() }) { uri ->
                     // Tap a picture to take it out again
                     Box(Modifier.tapShape { pictures.remove(uri) }) { PhotoThumb(uri.toString(), 72.dp) }
                 }

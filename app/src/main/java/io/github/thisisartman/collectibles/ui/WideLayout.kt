@@ -169,11 +169,20 @@ object WideLayout {
     val PAGE_OPEN_STOP = SheetStop.FULL
 
     /**
-     * What Back does to a page's sheet before the page gets it (#309): a sheet stowed to its handle comes back to half
-     * first, as on Nearby. A half or full sheet leaves Back to the page (it opens at full, so lowering it would cost a
-     * second Back everywhere).
+     * What Back does to a page's sheet before the page gets it (#309): a sheet stowed to its handle comes back first, to
+     * full, where a page lives (owner, 2026-12-01: My book and Settings snap back to full). A half or full sheet leaves
+     * Back to the page (it opens at full, so lowering it would cost a second Back everywhere).
      */
-    fun pageBackStep(stop: SheetStop): SheetStop? = if (stop == SheetStop.STOWED) SheetStop.HALF else null
+    fun pageBackStep(stop: SheetStop, open: SheetStop = PAGE_OPEN_STOP): SheetStop? = if (stop == SheetStop.STOWED) open else null
+
+    /** A page's stop when you come back to it from another page (owner, 2026-12-01): a stowed sheet is full again. */
+    fun pageReturnStop(stop: SheetStop, open: SheetStop = PAGE_OPEN_STOP): SheetStop = if (stop == SheetStop.STOWED) open else stop
+
+    /**
+     * Where a page opens: full, except in one-handed mode sideways, where full height works against reaching it, so half,
+     * as Nearby's panel does there (owner, 2026-12-02, #306 option B).
+     */
+    fun pageOpenStop(oneHanded: Boolean, portrait: Boolean): SheetStop = if (oneHanded && !portrait) SheetStop.HALF else PAGE_OPEN_STOP
 
     /**
      * What a page's sheet covers of the map behind it, once settled (#309), for framing pins clear of it. Upright: its
@@ -191,7 +200,7 @@ object WideLayout {
      * The large-screen layout (corner islands, sheets, one-handed mode). Off in 0.8.0, which finishes the phone app:
      * tablets and foldables get the phone layout. On again in 0.8.1, the large-screen release (owner, 2026-12-01).
      */
-    const val LARGE_SCREENS = false
+    const val LARGE_SCREENS = true
 
     const val CORNER_W_DP = 104
     const val PANEL_W_DP = 420
@@ -295,13 +304,14 @@ object WideRoutes {
     const val STAMPS_MATCH = "stamps-match"
     const val NEW = "new"
     const val NEW_FOR_NOTEBOOK = "new-for-notebook"
+    const val ADD_PHOTOS = "add-photos"
     const val TIMELINE = "timeline"
     const val TRIP_CHECK = "trip-check"
 
     /** The sheet a route takes on a tablet; null for the two tabs (Nearby and My book, under the islands anyway). */
     fun sheetOf(route: String?): RouteSheet? = when (route) {
         MORE, TRIP, CHECK, TRIP_REPORT -> RouteSheet.OWN
-        PLACE, NEW, NEW_FOR_NOTEBOOK, SHARE, STAMPS_MATCH, TIMELINE, TRIP_CHECK, LINE, CATEGORY, GROUP -> RouteSheet.SIDE
+        PLACE, NEW, NEW_FOR_NOTEBOOK, ADD_PHOTOS, SHARE, STAMPS_MATCH, TIMELINE, TRIP_CHECK, LINE, CATEGORY, GROUP -> RouteSheet.SIDE
         STAMPS, LOGS -> RouteSheet.WIDE
         MAP -> RouteSheet.MAP
         else -> null
@@ -464,6 +474,7 @@ private fun IslandItem(
     square: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
+    val tick = rememberTick()
     val pill by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f), label = "pill")
     val ink = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     val source = remember { MutableInteractionSource() }
@@ -473,7 +484,7 @@ private fun IslandItem(
             .then(if (square) Modifier.clip(RoundedCornerShape(16.dp)).indication(source, ripple()) else Modifier)
             .combinedClickable(
                 interactionSource = source, indication = null, role = Role.Tab,
-                onClick = onClick,
+                onClick = { tick(); onClick() },
                 onLongClick = onHold?.let { h -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); h() } },
             )
             .semantics {
@@ -499,11 +510,12 @@ private fun IslandItem(
 @Composable
 private fun IslandPlus(label: String, onClick: () -> Unit, onHold: () -> Unit, holdLabel: String) {
     val haptic = LocalHapticFeedback.current
+    val tick = rememberTick()
     Box(
         Modifier.tourTarget(TourStep.PLUS).size(56.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
             .combinedClickable(
                 role = Role.Button, onClickLabel = label,
-                onClick = onClick,
+                onClick = { tick(); onClick() },
                 onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onHold() },
                 onLongClickLabel = holdLabel,
             )

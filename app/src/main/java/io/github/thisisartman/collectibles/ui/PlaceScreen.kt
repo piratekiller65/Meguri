@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -109,12 +111,15 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
     Column(Modifier.fillMaxSize()) {
         // The first place page: the tiles, Collect and Cover directions (#224), pointing at the first tile (#315: it
         // pointed at the page's title)
+        // The Cover line only where there is a manhole card: a station page told you about Cover and manhole cards
+        // it doesn't have (S24 run, finding 1)
+        val hasCard = place?.things?.any { it.item.type == io.github.thisisartman.collectibles.data.ItemType.MANHOLE_CARD } == true
         TipHost(
             TipId.PLACE,
-            listOf(
+            listOfNotNull(
                 TipLine(androidx.compose.material.icons.Icons.Outlined.GridView, null, stringResource(R.string.tip_place_tiles)),
                 TipLine(androidx.compose.material.icons.Icons.Filled.Check, stringResource(R.string.got_it), stringResource(R.string.tip_place_collect)),
-                TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)),
+                if (hasCard) TipLine(androidx.compose.material.icons.Icons.Outlined.Directions, stringResource(R.string.item_cover_directions_plain), stringResource(R.string.tip_place_cover)) else null,
             ),
             enabled = place != null,
         )
@@ -142,7 +147,7 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
         val sections = remember(shown, rows) { photoSections(shown, rows) }
         val photo = LocalPhoto.current
         val context = LocalContext.current
-        val ekitagLabel = stringResource(R.string.type_ekitag)
+        val ekitagLabel = sep() + stringResource(R.string.type_ekitag)
         // The item page's photo actions (ItemScreen), per section: a photo goes on the latest find, and with none
         // yet, adding a photo collects the thing first. On a station an Ekitag screenshot goes on the Ekitag
         fun actionsFor(s: PhotoSection): FindPhotoActions {
@@ -150,17 +155,17 @@ fun PlaceScreen(vm: MainViewModel, id: String, openArg: String?, onBack: () -> U
             val tagTarget = s.ekitag?.let { findsById[it.item.id]?.firstOrNull()?.find?.id }
             fun owner(kind: String): Pair<ItemRow, String?> =
                 if (s.ekitag != null && kind == PhotoKind.EKITAG) s.ekitag to tagTarget else s.main to target
-            fun named(who: ItemRow) = who.item.displayName(ja).let { if (who.item.type == ItemType.EKITAG) "$it · $ekitagLabel" else it }
+            fun named(who: ItemRow) = who.item.displayName(ja).let { if (who.item.type == ItemType.EKITAG) it + ekitagLabel else it }
             return FindPhotoActions(
                 takePhoto = { kind ->
                     val (who, t) = owner(kind)
                     if (t != null) { vm.nextPhotoKind(t, kind); photo.capture(t) }
-                    else vm.gotIt(who, named(who)) { id -> vm.nextPhotoKind(id, kind); photo.capture(id) }
+                    else vm.gotIt(who, named(who)) { id -> vm.nextPhotoKind(id, kind); photo.capture(id, newFind = true) }
                 },
                 pickPhoto = { uri, kind ->
                     val (who, t) = owner(kind)
                     if (t != null) vm.addGalleryPhoto(context, t, uri, kind)
-                    else vm.gotIt(who, named(who)) { id -> vm.addGalleryPhoto(context, id, uri, kind) }
+                    else vm.collectFromGallery(who, named(who), context, uri, kind)
                 },
                 setKind = vm::setPhotoKind,
                 remove = vm::removePhoto,
@@ -285,7 +290,7 @@ private fun PlaceActions(
 ) {
     val ja = isJapanese()
     val confirm = rememberConfirm()
-    val ekitagLabel = stringResource(R.string.type_ekitag)
+    val ekitagLabel = sep() + stringResource(R.string.type_ekitag)
     val name = t.item.displayName(ja)
     FlowRow(
         Modifier.fillMaxWidth().padding(12.dp),
@@ -306,13 +311,23 @@ private fun PlaceActions(
                 onClick = {
                     confirm()
                     onCollect()
-                    vm.gotIt(t, if (t.item.type == ItemType.EKITAG) "$name · $ekitagLabel" else name)
+                    vm.gotIt(t, if (t.item.type == ItemType.EKITAG) name + ekitagLabel else name)
                 },
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).tourTarget(TourStep.PLACE),
             ) {
                 Icon(painterResource(R.drawable.ic_collect), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.got_it), maxLines = 1, softWrap = false)
+            }
+            // Collected before today: pick the day (owner, 2026-12-07, trial board 11)
+            var pickDay by remember { mutableStateOf(false) }
+            FilledTonalIconButton(onClick = { pickDay = true }, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.CalendarMonth, contentDescription = stringResource(R.string.collected_on))
+            }
+            if (pickDay) DateDialog(null, onClose = { pickDay = false }) { day ->
+                confirm()
+                onCollect()
+                vm.gotItOn(t, if (t.item.type == ItemType.EKITAG) name + ekitagLabel else name, day)
             }
         }
     }
@@ -329,9 +344,12 @@ private fun ThingsAndCard(
     // Press and hold a tile for Collect, as on Nearby (#227)
     val quickCollect = rememberQuickCollect(vm)
     val ja = isJapanese()
+    // Two things of one kind at a place (two of your own spots added at the same spot) are told apart by their names:
+    // with the kind alone they read as one thing shown twice (S24 run, finding 8)
+    val kinds = things.map { kindName(it.item) }
     Column {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            things.forEach { t ->
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            things.forEachIndexed { i, t ->
                 val selected = open == t.item.id
                 val ring = remember { RingBounds() }
                 val ctx = LocalContext.current
@@ -355,7 +373,10 @@ private fun ThingsAndCard(
                 ) {
                     Box(ring.modifier) { mark() }
                     Spacer(Modifier.height(4.dp))
-                    Text(kindName(t.item), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (kinds.count { it == kinds[i] } > 1) t.item.displayName(ja) else kinds[i],
+                        style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         when {
                             t.collected -> t.lastAt?.let { dateText(it) } ?: stringResource(R.string.state_collected)
@@ -370,7 +391,7 @@ private fun ThingsAndCard(
         val t = things.firstOrNull { it.item.id == open } ?: return@Column
         val caret = MaterialTheme.colorScheme.surfaceContainerHigh
         val density = LocalDensity.current
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).onGloballyPositioned { cardLeft = it.boundsInRoot().left }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).onGloballyPositioned { cardLeft = it.boundsInRoot().left }) {
             // The caret points up at the open tile
             val x = with(density) { ((centres[t.item.id] ?: cardLeft) - cardLeft).toDp() - 9.dp }
             Canvas(Modifier.padding(start = x.coerceAtLeast(12.dp)).size(18.dp, 9.dp)) {
@@ -430,7 +451,19 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                     if (picture != null) Modifier.tapShape(RoundedCornerShape(84.dp * 0.22f), onClickLabel = openPicture) { big = true }
                         .semantics { contentDescription = openPicture } else Modifier,
                 )
-                if (big && picture != null) FullscreenPhoto(picture, onClose = { big = false })
+                // Edit from here too (owner, 2026-12-04: no edit button on the item's picture), when it is one of your
+                // photos the app keeps a copy of; a downloaded card picture has nothing to edit
+                val ownPhoto = if (picture == null || !io.github.thisisartman.collectibles.photo.PhotoStore.isApp(picture)) null
+                else finds.firstNotNullOfOrNull { f -> f.photos.firstOrNull { it.contentUri == picture } }
+                var cropping by remember { mutableStateOf<io.github.thisisartman.collectibles.data.Photo?>(null) }
+                if (big && picture != null) FullscreenPhoto(picture, onClose = { big = false }, onEdit = ownPhoto?.let { p -> { cropping = p } })
+                cropping?.let { p ->
+                    PhotoEditScreen(
+                        p, cleanable = io.github.thisisartman.collectibles.data.PhotoBundle.cropsStamp(item.type, p.role),
+                        onCancel = { cropping = null },
+                        onSave = { e, done -> vm.editPhoto(p.id, e) { ok -> done(ok); if (ok) big = false } },
+                    )
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(item.cardTitle(ja).first, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -448,7 +481,7 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
             Column(Modifier.padding(end = 8.dp)) {
                 // Found nothing at the place (owner, 2026-11-07, at Minami-Yoshida): mark it, so it stops being "to get"
                 if (!t.collected) NoneHereRow(item, t.noneHere, onSet = { tick(); vm.setNoneHere(item.id, it) })
-                if (hasFacts(context, item)) Facts(item, Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (hasFacts(context, item, t.collected)) Facts(item, Modifier.fillMaxWidth().padding(top = 8.dp), collected = t.collected)
                 // Standing at the place (a goshuin added where it was logged, say), directions help nobody. Add photo
                 // and Collect are in the page's bottom bar, so they never scroll away (owner rule)
                 val meters = vm.distanceTo(t)
@@ -495,6 +528,7 @@ private fun ThingCard(t: ItemRow, vm: MainViewModel, finds: List<FindWithPhotos>
                         CollectionRow(
                             f, ja, name, onRemoveFind = { vm.removeFind(f.find.id) },
                             hasCost = hasCost, onQuantity = { vm.setQuantity(f.find.id, it) }, onCost = { vm.setCost(f.find.id, it) },
+                            onSetDate = { vm.setFindDate(f.find.id, it) },
                         )
                     }
                 }

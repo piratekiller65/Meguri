@@ -18,6 +18,8 @@ import io.github.thisisartman.collectibles.data.SavedTrip
 import io.github.thisisartman.collectibles.data.TripStore
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import io.github.thisisartman.collectibles.location.Fix
 import io.github.thisisartman.collectibles.location.LocationSource
 import io.github.thisisartman.collectibles.location.distanceM
@@ -62,7 +64,8 @@ sealed interface LinkRead {
 }
 
 /** A snackbar message with an optional undo. */
-data class Logged(val findId: String, val name: String, val atMs: Long, val shownAt: Long = System.nanoTime())
+/** [dayMs]: a find dated by hand (Collected on…); the snackbar names that day instead of the time now. */
+data class Logged(val findId: String, val name: String, val atMs: Long, val shownAt: Long = System.nanoTime(), val dayMs: Long? = null)
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -111,6 +114,12 @@ class MainViewModel @Inject constructor(
     fun itemRow(id: String) = repo.itemRow(id)
     fun finds(itemId: String) = repo.finds(itemId)
 
+    /**
+     * The phone's location switch went off: the last position is dropped, so Nearby says "Location is switched off"
+     * and lists A to Z instead of keeping distances from where you were (trial 0.8.2, Poco F4.16).
+     */
+    fun locationSwitchedOff() { _here.value = Here(null, false) }
+
     fun refreshPosition() {
         if (!location.hasPermission()) return
         location.lastKnown()?.let { _here.value = Here(it, false) }
@@ -145,6 +154,36 @@ class MainViewModel @Inject constructor(
             onLogged(id)
         }
     }
+
+    /**
+     * Collect by hand on a day picked ("Collected on…", owner, 2026-12-07, trial board 11): a find on that day with no
+     * time and no place, as for things you already had ([CollectionRepository.markOn]).
+     */
+    fun gotItOn(row: ItemRow, name: String, atMs: Long) {
+        log.d("Tap", "Collected on a picked day: ${row.item.id}")
+        viewModelScope.launch {
+            val id = repo.markOn(listOf(row.item.id), atMs).firstOrNull() ?: return@launch
+            emit(Logged(id, name, System.currentTimeMillis(), dayMs = atMs))
+        }
+    }
+
+    /**
+     * A gallery photo for something not yet collected (S24 run, finding 2): the find takes the photo's date and place
+     * ([CollectionRepository.logFindFromPhoto]), then the photo goes on it.
+     */
+    fun collectFromGallery(row: ItemRow, name: String, context: android.content.Context, uri: android.net.Uri, kind: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (isRepeatTap(lastGotIt, row.item.id, now)) { log.d("Tap", "Gallery collect on ${row.item.id} again within ${REPEAT_TAP_MS} ms: ignored"); return }
+        lastGotIt = row.item.id to now
+        log.d("Photo", "Gallery photo picked for ${row.item.id} (not collected yet), kind $kind")
+        viewModelScope.launch {
+            val id = repo.logFindFromPhoto(row.item.id, uri)
+            emit(Logged(id, name, System.currentTimeMillis()))
+            repo.attachFromGallery(context, id, uri, kind)
+        }
+    }
+
+    fun setFindDate(findId: String, atMs: Long) { viewModelScope.launch { repo.setFindDate(findId, atMs) } }
 
     /** The Photo action on an alert: log the find, then open the camera for it. */
     fun logFromAlert(itemId: String, japanese: Boolean, fix: io.github.thisisartman.collectibles.location.Fix?, onLogged: (String) -> Unit) {
@@ -182,12 +221,18 @@ class MainViewModel @Inject constructor(
     fun addNew(
         type: ItemType, nameJa: String, nameRomaji: String?,
         customTypeId: String? = null, place: io.github.thisisartman.collectibles.data.PlaceHit? = null, costYen: Int? = null,
+        // A Spot's place kind (schema v10), saved before onDone so the page it opens already shows it
+        placeKind: String? = null,
+        gallery: Pair<android.content.Context, android.net.Uri>? = null,
         onDone: (itemId: String, findId: String) -> Unit = { _, _ -> },
     ) {
         viewModelScope.launch {
-            val (itemId, findId) = repo.addItemWithFind(type, nameJa, nameRomaji, customTypeId, place, costYen)
+            val (itemId, findId) = repo.addItemWithFind(type, nameJa, nameRomaji, customTypeId, place, costYen, fromPhoto = gallery?.second)
+            if (placeKind != null) repo.setPlaceKind(itemId, placeKind)
             emit(Logged(findId, nameRomaji?.ifBlank { null } ?: nameJa, System.currentTimeMillis()))
             onDone(itemId, findId)
+            // A gallery photo chosen on New collectible (S24 run, finding 6) goes on the new find, sorted like any other
+            gallery?.let { (context, uri) -> repo.attachFromGallery(context, findId, uri, io.github.thisisartman.collectibles.data.PhotoKind.OTHER) }
         }
     }
 
@@ -195,9 +240,14 @@ class MainViewModel @Inject constructor(
     fun addItemOnly(
         type: ItemType, nameJa: String, nameRomaji: String?,
         customTypeId: String? = null, place: io.github.thisisartman.collectibles.data.PlaceHit? = null,
+        placeKind: String? = null,
         onDone: (itemId: String) -> Unit,
     ) {
-        viewModelScope.launch { onDone(repo.addItem(type, nameJa, nameRomaji, customTypeId, place)) }
+        viewModelScope.launch {
+            val id = repo.addItem(type, nameJa, nameRomaji, customTypeId, place)
+            if (placeKind != null) repo.setPlaceKind(id, placeKind)
+            onDone(id)
+        }
     }
 
     private var lastLogged: Logged? = null
@@ -220,6 +270,16 @@ class MainViewModel @Inject constructor(
         log.d("Tap", "Undo on the snackbar for find $findId")
         viewModelScope.launch { repo.undoFind(findId) }
         _logged.value = null
+    }
+
+    /**
+     * The camera came back without a photo for a find made only for that photo: the find goes, and so does its
+     * "Logged ... Undo" bar (S24 run, finding 7: cancelling collects nothing).
+     */
+    fun cancelCollect(findId: String) {
+        log.d("Photo", "Camera cancelled for new find $findId: not collected")
+        viewModelScope.launch { repo.undoFind(findId) }
+        if (_logged.value?.findId == findId) _logged.value = null
     }
 
     /** "Remove this find" on the item page, after its confirm: the same removal as Undo. */
@@ -428,6 +488,18 @@ class MainViewModel @Inject constructor(
      * Adds photos to where their text said, as confirmed (#206): a new item of your own is made once, or found again
      * by type and name; a card's printed cover position goes on the card unless it has one. Returns photos and items.
      */
+    /** Photos done so far while Add runs on the share page, for its "Adding 12 of 26" (S24 run, finding 10). */
+    val shareAdded = kotlinx.coroutines.flow.MutableStateFlow(0)
+    private var shareMates: Map<String, List<String>>? = null
+
+    /** Before an Add: the count starts again and the place mates are worked out once for the whole batch. */
+    suspend fun startShareAdd() {
+        shareAdded.value = 0
+        shareMates = repo.placeMates()
+    }
+
+    private fun photoAdded() { shareAdded.value += 1 }
+
     suspend fun addSuggested(groups: List<Pair<io.github.thisisartman.collectibles.data.PhotoSuggest.Suggestion, List<io.github.thisisartman.collectibles.data.SharedPhoto>>>): Pair<Int, Int> {
         var photos = 0
         val own = rows.value.filter { it.item.origin == io.github.thisisartman.collectibles.data.Origin.USER }
@@ -440,7 +512,7 @@ class MainViewModel @Inject constructor(
             }
             val placed = ps.filter { it.hasPlace }
             val centre = if (placed.isEmpty()) null else placed.map { it.lat!! }.average() to placed.map { it.lng!! }.average()
-            photos += repo.addShared(itemId, ps, centre, s.kind, shareOriginals)
+            photos += repo.addShared(itemId, ps, centre, s.kind, shareOriginals, shareMates, ::photoAdded)
             s.cover?.let { repo.setScannedCover(itemId, it.lat, it.lng) }
             items += itemId
         }
@@ -448,13 +520,85 @@ class MainViewModel @Inject constructor(
         return photos to items.size
     }
 
+    // ---- Add photos (owner, 2026-12-06): many photos read, checked in a review, then added ----
+    /** The review's photos: null [shots] while they are read, [read] of [total] done. */
+    data class AddPhotosState(val total: Int, val read: Int = 0, val shots: List<io.github.thisisartman.collectibles.data.AddPhotos.P>? = null)
+    data class AddPhotosResult(val inList: Int, val custom: Int, val photos: Int)
+    private val _addPhotos = MutableStateFlow<AddPhotosState?>(null)
+    val addPhotos: StateFlow<AddPhotosState?> = _addPhotos.asStateFlow()
+    private var addPhotosJob: kotlinx.coroutines.Job? = null
+
+    /** Reads the photos picked in New collectible, on the phone, and builds the review ([io.github.thisisartman.collectibles.data.AddPhotos.build]). */
+    fun startAddPhotos(uris: List<android.net.Uri>) {
+        val list = uris.distinct()
+        addPhotosJob?.cancel()
+        _addPhotos.value = AddPhotosState(list.size)
+        addPhotosJob = viewModelScope.launch {
+            // The items once the database has answered: a share that starts the app cold came here before they loaded,
+            // so every read name looked new and was offered as a custom spot (Poco, 2026-12-08: Yahiko's Ekitag)
+            val known = io.github.thisisartman.collectibles.data.PhotoSuggest.known(rowsOrNull.filterNotNull().first().map { it.item })
+            val t0 = System.currentTimeMillis()
+            var reads: List<io.github.thisisartman.collectibles.data.PhotoSuggest.Read> = emptyList()
+            val found = arrayOfNulls<io.github.thisisartman.collectibles.data.PhotoSuggest.Suggestion>(list.size)
+            runCatching {
+                repo.readAndSuggest(list, known, onRead = { n -> _addPhotos.value = _addPhotos.value?.copy(read = n) }, onReads = { reads = it }) { i, _, s -> found[i] = s }
+            }.onFailure { log.w("AddPhotos", "Could not read the photos: $it") }
+            val shots = list.mapIndexed { i, uri ->
+                val photo = runCatching { repo.readShared(uri) }.getOrNull()?.copy(uri = uri.toString())
+                    ?: io.github.thisisartman.collectibles.data.SharedPhoto(uri.toString())
+                val r = reads.getOrNull(i)
+                io.github.thisisartman.collectibles.data.AddPhotos.build(photo, r?.text.orEmpty(), r?.screenshot == true, found[i], known)
+            }
+            log.i("AddPhotos", "Read ${list.size} photos in ${System.currentTimeMillis() - t0} ms: " +
+                shots.groupingBy { it.section }.eachCount().entries.joinToString { "${it.key} ${it.value}" })
+            if (_addPhotos.value != null) _addPhotos.value = AddPhotosState(list.size, list.size, shots)
+        }
+    }
+
+    fun updateAddPhoto(uri: String, change: (io.github.thisisartman.collectibles.data.AddPhotos.P) -> io.github.thisisartman.collectibles.data.AddPhotos.P) {
+        val st = _addPhotos.value ?: return
+        _addPhotos.value = st.copy(shots = st.shots?.map { if (it.uri == uri) change(it) else it })
+    }
+
+    fun endAddPhotos() {
+        addPhotosJob?.cancel()
+        addPhotosJob = null
+        _addPhotos.value = null
+    }
+
+    /**
+     * Adds the ticked cards: each photo goes on its item's latest find, or a new find on the photo's day (the tag's
+     * date, else when it was taken), in the square for its type. A custom spot is made first, as a Spot of your own,
+     * placed by an OpenStreetMap lookup of its name when one is found (a request only now, on the person's Add).
+     */
+    suspend fun commitAddPhotos(groups: List<io.github.thisisartman.collectibles.data.AddPhotos.Group>): AddPhotosResult {
+        var inList = 0; var custom = 0; var photos = 0
+        for (g in groups) {
+            val first = g.shots.first()
+            val c = first.chosen ?: continue
+            val itemId = c.itemId ?: run {
+                val hit = runCatching {
+                    kotlinx.coroutines.withTimeoutOrNull(8000) { io.github.thisisartman.collectibles.data.PlaceLookup.search(c.nameJa, null, null, true).firstOrNull() }
+                }.getOrNull()
+                repo.addItem(io.github.thisisartman.collectibles.data.ItemType.PLACE, c.nameJa, null, place = hit)
+                    .also { id -> first.placeKind?.let { repo.setPlaceKind(id, it) } }
+            }
+            if (c.itemId == null) custom++ else inList++
+            for (s in g.shots) if (repo.addOldPhoto(itemId, android.net.Uri.parse(s.uri), s.date, s.kind, tag = "AddPhotos")) photos++
+        }
+        log.i("AddPhotos", "Added $inList items in the list and $custom custom spots, $photos photos")
+        _addPhotos.value = null
+        return AddPhotosResult(inList, custom, photos)
+    }
+
     /** Adds each group's photos to the item chosen for it. Returns photos copied and items they went to. */
     suspend fun addShared(choices: List<Pair<String, io.github.thisisartman.collectibles.data.PhotoGroup>>): Pair<Int, Int> {
         var photos = 0
         val types = rows.value.associate { it.item.id to it.item.type }
         for ((itemId, group) in choices) {
-            photos += repo.addShared(itemId, group.photos, group.centre, sharedKind(types[itemId], shareCardKind), shareOriginals)
+            photos += repo.addShared(itemId, group.photos, group.centre, sharedKind(types[itemId], shareCardKind), shareOriginals, shareMates, ::photoAdded)
         }
+        shareMates = null
         sharedUris.value = emptyList()
         _shared.value = null
         stopShareText()

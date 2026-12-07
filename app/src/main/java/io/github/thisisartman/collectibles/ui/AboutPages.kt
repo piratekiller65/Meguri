@@ -102,7 +102,14 @@ val INSPIRATION = listOf(
 )
 
 fun openLink(context: Context, url: String) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    // With nothing to open it (no browser, a work profile), copy the address and say so (#282 AB1: it did nothing)
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
+        runCatching {
+            context.getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("link", url))
+            android.widget.Toast.makeText(context, context.getString(io.github.thisisartman.collectibles.R.string.link_copied), android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
 }
 
 /** Icon, name and version at the top of About; tapping the version copies it (for bug reports). */
@@ -116,7 +123,7 @@ fun AboutHeader() {
             Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
+            Icon(painterResource(R.drawable.ic_launcher_monochrome), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(72.dp))
         }
         Text(stringResource(R.string.about_app_name), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Text(
@@ -181,7 +188,7 @@ fun PrivacyPage() {
     )
     listOf(
         Credit("OpenFreeMap", R.string.privacy_tiles, "Privacy", "https://openfreemap.org", "https://openfreemap.org/privacy/"),
-        Credit("Nominatim", R.string.privacy_places, "Policy", "https://nominatim.org", "https://osmfoundation.org/wiki/Privacy_Policy"),
+        Credit("Nominatim", R.string.privacy_places, "Privacy", "https://nominatim.org", "https://osmfoundation.org/wiki/Privacy_Policy"),
         // Region downloads come from the meguri-data releases (was missing from this list, found 2026-11-20)
         Credit("GitHub", R.string.privacy_regions, "Privacy", "https://github.com/thisisartman/meguri-data", "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"),
         Credit("GitHub", R.string.privacy_reports, "Privacy", "https://github.com/thisisartman/Meguri/issues", "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"),
@@ -204,7 +211,7 @@ fun PrivacyPage() {
  * release page instead. Nothing when there is no newer release.
  */
 @Composable
-fun UpdateNote() {
+fun UpdateNote(onHelp: (() -> Unit)? = null) {
     val release = io.github.thisisartman.collectibles.data.UpdateCheck.available.value ?: return
     val context = LocalContext.current
     val install = io.github.thisisartman.collectibles.data.UpdateInstall
@@ -248,6 +255,27 @@ fun UpdateNote() {
                 progress = { if (state.total > 0) (state.done.toFloat() / state.total).coerceIn(0f, 1f) else 0f },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 8.dp),
             )
+            // Just before Android's installer opens (owner, 2026-12-04): what to do when Play Protect warns
+            if (onHelp != null && release.apk != null) TextButton(onClick = onHelp, modifier = Modifier.padding(bottom = 2.dp)) {
+                Text(stringResource(R.string.install_help_link))
+            }
+        }
+    }
+}
+
+/**
+ * Installing updates: Play Protect warnings (owner, 2026-12-04). Meguri comes from GitHub, not the Play Store, so
+ * Android asks once to allow installs from Meguri, and Play Protect may warn about an app it has not scanned. Text
+ * only for now: the owner's S23 screenshots come later.
+ */
+@Composable
+fun InstallHelpPage() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        listOf(
+            R.string.install_help_intro, R.string.install_help_1, R.string.install_help_2,
+            R.string.install_help_3, R.string.install_help_4, R.string.install_help_safe,
+        ).forEach { s ->
+            Text(stringResource(s), Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

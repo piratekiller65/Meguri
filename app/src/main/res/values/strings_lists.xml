@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Your own place lists (#326) -->
+<resources>
+    <string name="lists_section">Your lists</string>
+    <string name="lists_import">Import a list</string>
+    <string name="lists_export_category">Save a category as a list</string>
+    <string name="lists_update">Update</string>
+    <string name="lists_export">Save as a list</string>
+    <string name="lists_remove">Remove</string>
+    <string name="lists_menu">More for %s</string>
+    <string name="lists_remove_title">Remove %s?</string>
+    <string name="lists_remove_text">Places you haven\'t collected, edited or marked go. Your finds, photos and edits stay.</string>
+    <string name="lists_result_title">List imported</string>
+    <string name="lists_result">Added %1$d, updated %2$d, unchanged %3$d.</string>
+    <string name="lists_row_problem">Row %1$d: %2$s</string>
+    <string name="lists_more_rows">…and %d more</string>
+    <string name="lists_problem_no_list">the list column is empty</string>
+    <string name="lists_problem_no_name">the name column is empty</string>
+    <string name="lists_problem_position">lat and lng must both be numbers on the map</string>
+    <string name="lists_problem_repeated">the same place is already in the file</string>
+    <string name="lists_missing_columns">This file has no %s column, so nothing was imported. Start from the list template in Help.</string>
+    <string name="lists_failed">Couldn\'t read the file</string>
+    <string name="lists_pick_category">Which category?</string>
+    <string name="lists_saved">Saved %s</string>
+    <string name="lists_save_failed">Couldn\'t save the file</string>
+    <string name="help_list_template">List template</string>
+    <string name="help_list_template_sub">Fill it in a spreadsheet, then import it in Catalogue</string>
+    <plurals name="lists_entries">
+        <item quantity="one">%d place</item>
+        <item quantity="other">%d places</item>
+    </plurals>
+    <plurals name="lists_skipped">
+        <item quantity="one">%d row left out</item>
+        <item quantity="other">%d rows left out</item>
+    </plurals>
+</resources>

@@ -5,7 +5,6 @@
     <string name="logs_saved">Logs saved</string>
     <string name="logs_save_failed">Couldn\'t save the logs</string>
     <string name="cards_all_here">All card pictures are already on this phone</string>
-    <string name="cards_remove_title">Remove card pictures?</string>
     <string name="cards_remove_text">The card pictures on this phone are removed. You can download them again later.</string>
     <string name="backup_now_sub">Saves a file with your finds, with or without photos</string>
     <string name="nb_date">Date</string>

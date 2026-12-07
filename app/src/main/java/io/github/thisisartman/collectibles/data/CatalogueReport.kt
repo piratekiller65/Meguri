@@ -19,7 +19,7 @@ object CatalogueReport {
     fun label(item: Item): String = buildString {
         append(item.nameJa)
         item.nameRomaji?.takeIf { it.isNotBlank() && it != item.nameJa }?.let { append(" (").append(it).append(')') }
-        item.code?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+        item.code?.takeIf { it.isNotBlank() }?.let { append(", ").append(it) }
     }
 
     fun url(kind: Kind, item: Item): String {

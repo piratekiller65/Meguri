@@ -1,6 +1,7 @@
 package io.github.thisisartman.collectibles.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -70,7 +71,7 @@ private val BUILT_IN = listOf(ItemType.MANHOLE_CARD, ItemType.DAM_CARD, ItemType
  * a new one and it becomes a kind of its own (a museum stamp, a kind of card Meguri doesn't know), with its own tile
  * in My book. Where and what you paid are optional.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun NewItemScreen(
     vm: MainViewModel, onBack: () -> Unit, onSaved: (itemId: String, findId: String, withPhoto: Boolean) -> Unit,
@@ -79,6 +80,8 @@ fun NewItemScreen(
     // From a notebook page (finding 33): only the item is made here; saving the page gives it its find, on the
     // page's date or today, so no photo, cost or position from the phone (the page is photographed at home)
     forNotebook: Boolean = false,
+    // Add photos (owner, 2026-12-06): the photos picked go to the review
+    onPhotos: ((List<android.net.Uri>) -> Unit)? = null,
 ) {
     val customTypes by vm.collectionTypes.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -89,6 +92,8 @@ fun NewItemScreen(
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var kindText by rememberSaveable { mutableStateOf("") }
     var cost by rememberSaveable { mutableStateOf("") }
+    // A Spot's place kind (owner, 2026-12-05), by name; null = a plain Spot
+    var spotKind by rememberSaveable { mutableStateOf<String?>(null) }
     var place by remember { mutableStateOf<PlaceHit?>(null) }
     var hits by remember { mutableStateOf<List<PlaceHit>?>(null) }
     var offline by remember { mutableStateOf(false) }
@@ -101,11 +106,20 @@ fun NewItemScreen(
     var placeQuery by rememberSaveable { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // Picking a place result keeps the form where it was, with the chosen place in view (trial 0.8.2, S23: the form
+    // jumped to its top when the focused search field left it)
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val placeAt = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var placePicked by remember { mutableStateOf(false) }
 
     val options = BUILT_IN.map { KindOption(stringResource(it.label()), it.category(), it) } +
         customTypes.map { KindOption(it.name, it.category(), ItemType.CUSTOM, it.id) }
     val typed = kindText.trim()
+    // A built-in type typed in the plural ("Manhole cards") is that type, not a new one (trial 0.8.2, F20.6)
+    val plurals = BUILT_IN.associateBy { stringResource(it.pluralLabel()) }
     val exact = options.firstOrNull { it.label.equals(typed, ignoreCase = true) }
+        ?: plurals.entries.firstOrNull { it.key.equals(typed, ignoreCase = true) }?.value?.let { t -> options.firstOrNull { it.type == t && it.customId == null } }
     // The shared forgiving search, best match first ("manhol" or "マンホール" finds Manhole card)
     val shown = options.filter { o -> category == null || o.category == category }.let { opts ->
         if (typed.isEmpty()) opts else rankSearch(opts, typed, { fuzzyScore(typed, listOf(it.label)) }, { null })
@@ -125,16 +139,18 @@ fun NewItemScreen(
         exact?.let { e -> sameNameItem(rows.map { it.item }, e.type, e.customId, listOf(name, otherName)) }
     }
 
-    fun save(withPhoto: Boolean) {
+    // [gallery]: the photo chosen on Photo's "Choose from the gallery" (S24 run, finding 6); the camera opens after a save only without one
+    fun save(withPhoto: Boolean, gallery: android.net.Uri? = null) {
         saving = true
         val latin = name.all { it.code < 0x3000 }
         val nameJa = if (latin) otherName.trim().ifBlank { name.trim() } else name.trim()
         val romaji = if (latin) name.trim() else otherName.trim().ifBlank { null }
         val yen = cost.toIntOrNull()?.takeIf { hasCost }
-        val done = { itemId: String, findId: String -> onSaved(itemId, findId, withPhoto) }
+        val done = { itemId: String, findId: String -> onSaved(itemId, findId, withPhoto && gallery == null) }
         fun add(type: ItemType, customId: String?) {
-            if (forNotebook) vm.addItemOnly(type, nameJa, romaji, customId, place) { itemId -> onSaved(itemId, "", false) }
-            else vm.addNew(type, nameJa, romaji, customId, place, yen, done)
+            val kind = spotKind.takeIf { type == ItemType.PLACE }
+            if (forNotebook) vm.addItemOnly(type, nameJa, romaji, customId, place, placeKind = kind) { itemId -> onSaved(itemId, "", false) }
+            else vm.addNew(type, nameJa, romaji, customId, place, yen, placeKind = kind, gallery = gallery?.let { appContext to it }, onDone = done)
         }
         if (exact != null) {
             add(exact.type, exact.customId)
@@ -145,6 +161,21 @@ fun NewItemScreen(
             vm.addCollectionType(typed, color, cat.icon(), hasCost = newKindCost) { id -> add(ItemType.CUSTOM, id) }
         }
     }
+
+    // Photo asks camera or gallery first (S24 run, finding 6: it opened the camera only)
+    var askSource by remember { mutableStateOf(false) }
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && ok) save(withPhoto = true, gallery = uri)
+    }
+    if (askSource) PhotoSourceDialog(
+        title = stringResource(R.string.add_save_photo),
+        onCamera = { askSource = false; save(true) },
+        onGallery = {
+            askSource = false
+            pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+        },
+        onDismiss = { askSource = false },
+    )
 
     // Back with something filled in asks first (ergonomics review, finding 5)
     val changed = !saving && (name.isNotBlank() || otherName.isNotBlank() || kindText.isNotBlank() || cost.isNotBlank() ||
@@ -167,10 +198,24 @@ fun NewItemScreen(
             title = { Text(stringResource(R.string.new_title)) },
             navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         )
+        // Place results arrive below the field, out of sight under the pinned buttons: scroll to them (trial 0.8.2, F25.5)
+        val formScroll = rememberScrollState()
+        LaunchedEffect(hits) {
+            if (hits != null) { delay(150); formScroll.animateScrollTo(formScroll.maxValue) }
+        }
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.weight(1f).verticalScroll(formScroll).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (onPhotos != null) {
+                val pickPhotos = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(),
+                ) { picked -> if (picked.isNotEmpty()) onPhotos(picked) }
+                FromYourPhotosCard {
+                    pickPhotos.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                Text(stringResource(R.string.addp_or_type), style = MaterialTheme.typography.titleSmall)
+            }
             OutlinedTextField(
                 value = name, onValueChange = { name = it.take(80) }, singleLine = true,
                 label = { Text(stringResource(R.string.add_name)) }, modifier = Modifier.fillMaxWidth(),
@@ -243,6 +288,12 @@ fun NewItemScreen(
                 }
             }
 
+            // Your own place: what it is, so it shows as a station, shrine... (owner, 2026-12-05)
+            if (exact?.type == ItemType.PLACE) SpotKindChips(
+                selected = spotKind?.let { k -> PlaceKind.entries.firstOrNull { it.name == k } },
+                onPick = { spotKind = it?.name },
+            )
+
             existing?.let { item ->
                 androidx.compose.material3.Surface(
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
@@ -273,7 +324,8 @@ fun NewItemScreen(
             )
             val p = place
             if (p != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (placePicked) LaunchedEffect(p) { placeAt.bringIntoView(); placePicked = false }
+                Row(Modifier.bringIntoViewRequester(placeAt), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(p.name, style = MaterialTheme.typography.bodyMedium)
                         p.address?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
@@ -309,6 +361,8 @@ fun NewItemScreen(
                     list.forEach { h ->
                         Column(
                             Modifier.fillMaxWidth().tapShape {
+                                focus.clearFocus()
+                                placePicked = true
                                 place = h; hits = null
                                 // Fill only an empty name, so nothing you typed is overwritten
                                 if (name.isBlank()) name = (if (ja) h.nameJa else h.nameEn) ?: h.name
@@ -330,9 +384,10 @@ fun NewItemScreen(
             }
             Spacer(Modifier.heightIn(min = 8.dp))
         }
-        // Collect saves it as collected today, here; Photo does the same and opens the camera straight after
+        // Collect saves it as collected today, here; Photo asks camera or gallery: the camera saves the same and opens
+        // straight after, a gallery photo saves it with the photo's date and place
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!forNotebook) InkOutlinedButton(onClick = { save(true) }, enabled = ok, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            if (!forNotebook) InkOutlinedButton(onClick = { askSource = true }, enabled = ok, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_add_photo), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.add_save_photo), maxLines = 1)

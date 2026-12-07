@@ -2,11 +2,114 @@
 
 All notable changes to Meguri are listed here, newest first. Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each big release opens with the story behind it, then its highlights, then everything in it.
 
+## [Unreleased]
+
+## [0.8.2] - 2026-12-08
+
+### Highlights
+- Add many photos at once: Meguri reads them on the phone and shows a review before anything is added
+- Catalogue, now inside Settings › Data & backup: one list of regions, Download all, and a queue you can cancel (#321)
+- Your lists: import your own list of places from a template file (#326)
+- Spots: say what one of your own places is, with its icon on the map
+- Check for updates in Help and about, with a daily check and an update channel
+
+### Everything in this release
+- New collectible: "From your photos" reads many photos at once on the phone and shows them in a review before anything is added: Ready (sure matches), Ready, uncategorised (a station read off an Ekitag screenshot that isn't in your regions, added as a Spot of your own) and Check these (not ticked). Each photo can be changed, dated or skipped; finds are dated from the tag, else from the photo
+- Spots: "What is this place?" chips (Station, City or town, Shrine or temple, Roadside station, Dam, Spot) set what one of your own places is, and its icon on the map and in lists (schema 10)
+- Help and about: Check for updates, Last checked, Automatically check for updates (once a day) and Update channel (Stable or Pre-release), with a new-version sheet
+- A photo picked from the gallery for something not yet collected makes the find on the day it was taken (from the photo, then the gallery's date taken) and at the place it was taken, never now or where you are; with no date it shows "Date unavailable" and an "Add date" button
+- Backing out of the camera without a photo no longer collects the item
+- Your Photos updates its count as photos are added, edited or removed
+- The display picture no longer changes to the newest photo: until you choose one, the first photo of the item's main kind is shown (stamp, goshuin, Ekitag or card), a find with no date last
+- A second photo of a kind sits right after that kind's square, not after the empty squares
+- The place page's first tip mentions Cover only where there is a manhole card
+- Settings › Catalogue is one list of regions: each region is a compact row with its counts, size and state (Downloaded, Downloaded, no map, Update available, Not downloaded, Waiting, Downloading), regions on this phone first. Tap one to see its parts, each with its own size and Download, Update or Remove: cards and stamps, the offline map and that prefecture's card pictures. It replaces the Regions, Installed catalogues and Card pictures rows; Load catalogue (CSV) is in the page's menu. Download all and Update all download one region at a time in a queue shown on the rows, and a waiting or downloading region can be cancelled. On mobile data the offline map still starts unticked (#321)
+- Catalogue moved inside Settings › Data & backup, after Your Photos; Back returns to Data & backup
+- Your lists: a place list you fill in from a template file is imported into Catalogue and its places appear like any other (#326)
+- English dates read day first everywhere ("3 Apr 2026"), and parts of a line are joined with commas
+- Settings pages on phones open at their top; Back after changing a photo's sheet asks before dropping the change
+- Titled Ekitag pictures have no black corners; the tour's step 4 reads "Add" with the + icon; tips show the real button icons
+- Goshuin and Museum stamps show a count in a filled circle, as they have no fixed total
+- "Collected on": a calendar button beside Collect logs a find on a day you pick
+- Fixes from the trial runs: a blank map at one place, a place's name shown twice, Nearby during a search, location switched off, the Get-off alert after a trip, and Rapid check counting "No stamp here" places
+- Sharing a photo into Meguri while it was closed no longer offers things you already have as new Spots
+
+## [0.8.1] - 2026-12-04
+
+I was using my phone to look things up, but then I thought I should open it up on my tablet. On my tablet, the application just stretched across the screen. It did not look good at all. That's when I realized that Meguri needs to be optimized for tablet layouts. Additionally, it's very tough to use tablets with either one hand or both hands. So there is a special one-handed mode for people who are so busy that they can't even use their tablet with both hands.
+
+If you are installing the application on a new device, whether or not you have a backup anywhere else, you can now import a backup on the onboarding screen to bring back all of your collection directly. The Nearby and My book navigation buttons, when you press and hold them, now give you the hold actions from any screen.
+
+Also, fun fact, we now have a new icon, because the previous one made no sense. What is this random Japanese flag with a circle around it? It made no sense. Now you see a stamp with the Eki kanji on it. Is it very cliché and generic? Yes. Do I still like it because it's the icon that I made myself? Also yes.
+
+Some improvements made in this version. The photo editing option is now a lot better. Places that you add are called Spots. You can add your own places if they're not available. The alert settings have been improved. The photo management system for all of the photos you have added has been streamlined. The trip mode now has a refined layout. Previously, when you edited a photo and went back into the photo editor, it reset to the original version. It did not remember the edits you had made. It was incredibly infuriating. Now it remembers them, like a normal application would.
+
+### Highlights
+- Tablets and foldables get their own layout: the map fills the screen and every page opens in a sheet beside the corner buttons
+- One-handed mode for tablets (Settings › Appearance)
+- A new icon: a stamp with 駅 on it
+- Photo editor: Circle and Square reach the edge of a straightened photo, a new Auto-crop button, and Edit from the item's own picture
+
+### Everything in this release
+- Tablets and foldables: the map fills the screen, with every page in a sheet beside the corner islands; My book and Settings open full height, and stow to show the map (#302, #300, #301, #304)
+- Tablets: One-handed mode puts the buttons and the sheet on one side (#306)
+- New icon: a stamp with the 駅 kanji; test versions keep their DEV, ALPHA or BETA band
+- Photo editor: Circle and Square now reach the photo's edge after straightening (they stopped short in a smaller centred box)
+- Photo editor: Auto-crop (the wand) finds the cover, stamp or card in the photo you're editing again
+- The item's own picture on a place page has Edit in its full-screen view, like the photo squares, when it is one of your photos (a downloaded card picture has nothing to edit)
+- The update notification opens Meguri on the update note instead of the release page in the browser, and its Update button starts the download
+- Help: "Installing updates" explains Android's and Play Protect's warnings for an app from GitHub, and the update note links to it
+- Region packs no longer carry source links, and loading a pack again clears the old ones
+
 ## [0.8.0] - 2026-12-02
 
 Phones. The lines marked Tablets describe the large-screen layout, which is built in but switched off until 0.8.1; in 0.8.0 tablets use the phone layout.
 
 ### Everything in this release
+- Fixed Undo and "Remove this find" leaving a display picture that points at a photo no longer there (#269)
+- Fixed Edit details' Save putting back a display picture or "No stamp here" as they were when the page opened: only what the page edits is saved now (#269)
+- Fixed the hold-to-collect fan staying on screen when the list re-sorted under your finger mid-hold (#269)
+- Faster with many photos: changing or removing one photo, or removing a collectible, reads only its own rows instead of every photo and find (#269)
+- Pages have the same 16 dp side margins everywhere: My book's tiles, Trip and the place page used 12 (#269)
+- Fixed Edit photo opening on the original after a saved edit: it now opens where you left it (straightening, turn, crop, corners), so switching on Boost image later no longer undoes the straightening
+- Edit photo: the Filter switch is now called Boost image, and the button that opens the editor shows a pencil instead of a crop mark, since it does more than crop
+- Fixed the Nearby list staying hidden after a search: closing the keyboard on an empty search brings it back, and tapping Nearby calls it back from any search, where before only a second Back did. The list slides away into the search bar and back out
+- Nearby tapped again on Nearby pulls the sheet up to full height (searching stays on + and in the search bar)
+- Holds work from any page: hold Nearby to open it at full height, hold My book to open Settings
+- Every tap on the bar and the islands gives a light tick; a hold keeps its stronger buzz
+- Settings › Data & backup: "Photos kept in Meguri" is now "Your Photos"
+- Parts of a line are separated by | in place of the dot ("Open now | until 17:00"); Japanese keeps its own ・
+- Alerts: the slider sets one distance for every category; "Set custom alert distance" gives a category its own from a menu on its row (the category menu above the slider is gone)
+- First start: "I have a Meguri backup" brings your collection back from a backup file straight away, in place of "I have a catalogue file" (a catalogue file still loads from Settings › Catalogue)
+- Test versions say so on their icon: a banner along the bottom reads DEV (blue), ALPHA (green) or BETA (black); stable releases keep the plain icon
+- Rapid check counts everything, as My book does, so the same category shows the same numbers on both (#324)
+- My book: a category with no total (Goshuin, Museum stamps, Spots) shows its count in a plain circle, not a full ring that looked complete (#324)
+- Your own places are called Spots in English (スポット in Japanese, as before); Nearby's Places view keeps its name (#324)
+- Trip: Paste a Google Maps link sits under From and To instead of a chain icon in the top bar (#324)
+- Alerts: with Alert type Off, the settings that only matter when alerts are on are hidden, instead of faded but still working (#324)
+- Tablets: switching One-handed mode off (or turning the tablet) no longer leaves My book and Settings at the half height they had in one-handed mode; they open where they now should
+- Tablets, one-handed mode sideways: My book and Settings open at half height, as Nearby does, so the top stays in reach (#306)
+- Tablets, Appearance: the Interface alignment explanation shows once, not again under One-handed mode
+- Trip report: the day's card sits right under the day chips, without a gap above it (#324)
+- Rapid check: Not yet, Undo and Collect sit on one line under their circles (#324)
+- Settings: Notifications has its own icon (sliders) instead of Meguri's logo (#324)
+- A station's "Not every station has a stamp" tip shows only until you have its stamp (#324)
+- Alerts lists Ekitags in the plural, like every other category (#324)
+- Restore backup's line says what it offers: replace everything, add what's missing, or add photos from a file (#324)
+- Search results say "Collected" only on what you have, so the category and prefecture no longer get cut off by "Not collected" on every other row (#324)
+- A station's Ekitag note reads plainly, "Ekitag since Jul 12, 2024 (JR East Niigata branch). The Ekitag app shows where to tap it.", instead of four lines of catalogue text with an ISO date and a map credit (#324)
+- A failed weekly backup reads in red in Settings and on Data & backup, instead of grey text that looked like any other line (#324)
+- Prefectures are listed in Japan's usual order (Hokkaido to Okinawa) in My book and Rapid check, instead of an order that looked random (#324)
+- A collection page's title reads category first, "Manhole cards · Niigata", as Rapid check does (#324)
+- Rapid check: the card pictures banner says how many are missing (not that none are here), and Download asks first with how many and about how big, as Settings does (#324)
+- Smoother first open: the prefectures and the downloaded maps' list are read in the background as Meguri starts, not while Nearby or a map first draws (#269)
+- Sharing photos: your ticks on the suggestions stay while Meguri fills in a find's position or other data in the background (#269)
+- The notebook closes its text reader after each page, instead of keeping its memory until Meguri closes (#269)
+- Add only what's missing: when this phone has no display picture and the backup has one, this phone's side says No picture instead of being blank (#282)
+- Photo editor: Back and Cancel wait while Save runs, so choosing Discard can't be followed by the photo changing anyway (#282)
+- A link Meguri can't open (no browser, a work profile) is copied, with a message saying so, instead of nothing happening (#282)
+- The notebook uses far less memory on a page with many stamps: each stamp keeps a small preview on screen and its full pictures in a file until Save (#282)
+- The notebook asks "Which stamp is this?" instead of "Which station?", since a stamp can be a roadside station, museum or goshuin (#282)
 - Fixed the map turning blank around a box when zoomed out (Where you collected, Catalogue): with a connection the map is now always the online one, which covers everywhere; the downloaded maps are used when there is no connection
 - Phones: with Nearby's list pulled down to its handle, the list fades away instead of its chips peeking out under the handle (#287)
 - A cleaner map: shops, restaurants and other points of interest, and house numbers, are no longer labelled; towns, roads and water keep their names, and Meguri's own pins mark what you collect

@@ -15,6 +15,8 @@ sealed interface AppRequest {
     data class Shortcut(val target: ShortcutTarget) : AppRequest
     /** Take photo on the suggestion after a collect (#228): the camera, for that find's place photo. */
     data class PlacePhoto(val findId: String) : AppRequest
+    /** The update notification: More with the update note; [start] also starts the download, as its Update button does. */
+    data class Update(val start: Boolean) : AppRequest
 
     companion object {
         /**
@@ -57,6 +59,10 @@ sealed interface AppRequest {
             }
             intent.getStringExtra(MainActivity.EXTRA_OPEN_ITEM)?.let { return OpenItem(it) }
             if (intent.getBooleanExtra(MainActivity.EXTRA_START_TRIP, false)) return StartTrip
+            when (intent.getStringExtra(MainActivity.EXTRA_UPDATE)) {
+                MainActivity.UPDATE_SHOW -> return Update(start = false)
+                MainActivity.UPDATE_START -> return Update(start = true)
+            }
             ShortcutTarget.from(intent.getStringExtra(MainActivity.EXTRA_SHORTCUT))?.let { return Shortcut(it) }
             return null
         }

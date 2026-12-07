@@ -4,7 +4,6 @@
     <string name="logs_saved">ログを保存しました</string>
     <string name="logs_save_failed">ログを保存できませんでした</string>
     <string name="cards_all_here">カードの画像はすべてこの端末にあります</string>
-    <string name="cards_remove_title">カードの画像を削除しますか？</string>
     <string name="cards_remove_text">この端末のカードの画像を削除します。あとでまたダウンロードできます。</string>
     <string name="backup_now_sub">記録をファイルに保存します（写真ありかなしを選べます）</string>
     <string name="nb_date">日付</string>

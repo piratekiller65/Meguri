@@ -38,6 +38,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.animation.AnimatedVisibility
@@ -235,33 +236,22 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-    // With alerts Off, what they would use is dimmed (#164); it can still be set up before switching them on
-    androidx.compose.foundation.layout.Column(Modifier.alpha(if (mode == 0) 0.45f else 1f)) {
+    // With alerts Off, the rest is hidden (owner, Al1 C, #324): faded at 45 % it looked disabled but still worked
+    if (mode != 0) androidx.compose.foundation.layout.Column {
     val main = remember(tick) { s.radiusM }
-    // A slider with three stops (owner, 2026-11-09: "maybe a slider would help")
-    // Owner, 2026-11-09: one slider, and a menu above it says what it sets: every category, or one of them
-    var target by remember { mutableStateOf<ItemType?>(null) }
-    val own = remember(tick, target) { target?.let { s.ownRadius(it) } }
-    val owns = remember(tick) { ALERT_TYPES.mapNotNull { (t, label) -> s.ownRadius(t)?.let { Triple(t, label, it) } } }
-    // Every category that alerts, with its distance and the default marked: one list instead of the default and the
-    // custom ones apart (#164). The same categories as Alert categories, less the ones switched off
+    // A slider with three stops (owner, 2026-11-09: "maybe a slider would help"). Owner, 2026-12-02: the slider is
+    // only the main distance; each category's own is set on its row under "Set custom alert distance", so the
+    // category menu above the slider (and a row tap that quietly retargeted it) are gone
     val present by androidx.compose.runtime.produceState<Set<ItemType>?>(null) { value = runCatching { vm.typesPresent() }.getOrNull() }
     val distances = remember(tick, present) {
         AlertSettings.categoryDistances(ALERT_TYPES.map { it.first }, s.types, present, s.radiusM) { s.ownRadius(it) }
     }
     DistanceSlider(
-        value = own ?: main,
-        target = target,
-        targetIsOwn = own != null,
-        owns = owns,
+        value = main,
         distances = distances,
-        onTarget = { target = it },
-        onReset = { target?.let { s.setRadiusFor(it, null) }; vm.geofences.refreshInBackground(); tick++ },
-    ) { r ->
-        val t = target
-        if (t == null) s.radiusM = r else s.setRadiusFor(t, r)
-        vm.geofences.refreshInBackground(); tick++
-    }
+        onPick = { r -> s.radiusM = r; vm.geofences.refreshInBackground(); tick++ },
+        onSet = { t, r -> s.setRadiusFor(t, r); vm.geofences.refreshInBackground(); tick++ },
+    )
 
     // How often Travelling reads the position (#218): Real time for driving, at a battery cost
     val locMode = remember(tick) { s.locationMode }
@@ -317,7 +307,7 @@ fun AlertsSection(onCategories: () -> Unit, vm: AlertsViewModel = hiltViewModel(
 
 /** The categories that can alert, in the order they show. */
 val ALERT_TYPES = listOf(
-    ItemType.EKI_STAMP to R.string.type_eki_plural, ItemType.EKITAG to R.string.type_ekitag, ItemType.MANHOLE_CARD to R.string.type_manhole_plural, ItemType.GOSHUIN to R.string.type_goshuin,
+    ItemType.EKI_STAMP to R.string.type_eki_plural, ItemType.EKITAG to R.string.type_ekitag_plural, ItemType.MANHOLE_CARD to R.string.type_manhole_plural, ItemType.GOSHUIN to R.string.type_goshuin,
     ItemType.DAM_CARD to R.string.type_dam_plural, ItemType.MUSEUM_STAMP to R.string.type_museum_plural, ItemType.ROADSIDE_STATION to R.string.type_roadside_plural,
 )
 
@@ -361,69 +351,33 @@ fun AlertCategoriesSection(vm: AlertsViewModel = hiltViewModel()) {
 fun radiusText(m: Int): String = if (m % 1000 == 0) "${m / 1000} km" else "$m m"
 
 /**
- * How close: three stops, the chosen one written on the right. The menu under the title picks what the slider sets:
- * every category (the main distance) or one category, which then has its own until "Use the main distance".
+ * How close: the main distance on a slider with three stops, for every category. Under it, "Set custom alert
+ * distance" (owner, 2026-12-02) lists each category with its own menu: "Same as above" or a distance of its own.
  */
 @Composable
 private fun DistanceSlider(
-    value: Int, target: ItemType?, targetIsOwn: Boolean, owns: List<Triple<ItemType, Int, Int>>,
+    value: Int,
     distances: List<io.github.thisisartman.collectibles.alerts.CategoryDistance>,
-    onTarget: (ItemType?) -> Unit, onReset: () -> Unit, onPick: (Int) -> Unit,
+    onPick: (Int) -> Unit,
+    onSet: (ItemType, Int?) -> Unit,
 ) {
     val choices = AlertSettings.RADIUS_CHOICES
-    var pos by remember(value, target) { mutableStateOf(choices.indexOf(value).coerceAtLeast(0).toFloat()) }
     // 16 dp on every side of the section; 8 dp between its parts
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.alerts_how_close), style = MaterialTheme.typography.bodyLarge)
-                // The category pill (shared with Nearby); a category with its own distance shows it in the menu
-                CategoryPill(
-                    selected = target, types = ALERT_TYPES.map { it.first },
-                    label = { t -> stringResource(ALERT_TYPES.first { it.first == t }.second) },
-                    onSelect = onTarget,
-                    modifier = Modifier.padding(top = 4.dp),
-                    trailing = { t -> owns.firstOrNull { it.first == t }?.third?.let { radiusText(it) } },
-                )
-            }
-            Text(radiusText(choices[pos.toInt()]), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-        }
-        Slider(
-            value = pos, onValueChange = { pos = Math.round(it).toFloat() },
-            onValueChangeFinished = { onPick(choices[pos.toInt()]) },
-            valueRange = 0f..(choices.size - 1).toFloat(), steps = choices.size - 2,
-            // The 1 km end sits in the phone's back-swipe edge: dragging it went Back on the Poco
-            modifier = Modifier.systemGestureExclusion(),
+        Text(stringResource(R.string.alerts_how_close), style = MaterialTheme.typography.bodyLarge)
+        // Three buttons, one tap each (owner, 2026-12-07, trial board 3B): the slider's labels could not be tapped
+        Choice3(choices.map { radiusText(it) }, choices.indexOf(value).coerceAtLeast(0)) { onPick(choices[it]) }
+        Text(
+            stringResource(R.string.alerts_main_sub), Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(Modifier.fillMaxWidth()) {
-            choices.forEachIndexed { i, r ->
-                Text(
-                    radiusText(r), Modifier.weight(1f),
-                    textAlign = when (i) { 0 -> TextAlign.Start; choices.lastIndex -> TextAlign.End; else -> TextAlign.Center },
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (target != null) {
-            Text(
-                stringResource(if (targetIsOwn) R.string.alerts_target_own else R.string.alerts_target_same),
-                Modifier.padding(top = 6.dp),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (targetIsOwn) TextButton(onClick = onReset, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.alerts_use_main)) }
-        }
-        // Each category's distance in one place, the default ones marked (#164); a tap picks it for the slider.
-        // Folding away as before (owner, 2026-11-09)
         if (distances.isNotEmpty()) {
-            var open by rememberSaveable { mutableStateOf(true) }
+            var open by rememberSaveable { mutableStateOf(false) }
             Row(
-                Modifier.fillMaxWidth().tapShape { open = !open }.heightIn(min = 48.dp),
+                Modifier.fillMaxWidth().padding(top = 8.dp).tapShape { open = !open }.heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.alerts_distances),
-                    Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text(stringResource(R.string.alerts_distances), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Icon(
                     if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                     contentDescription = stringResource(if (open) R.string.alerts_distances_hide else R.string.alerts_distances_show),
@@ -433,21 +387,38 @@ private fun DistanceSlider(
             AnimatedVisibility(open) {
                 Column {
                     distances.forEach { d ->
-                        Row(
-                            Modifier.fillMaxWidth().tapShape { onTarget(d.type) }.heightIn(min = 40.dp).padding(start = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        val name = stringResource(ALERT_TYPES.first { it.first == d.type }.second)
+                        var menu by remember { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             TypeDot(d.type)
                             Spacer(Modifier.width(10.dp))
-                            Text(stringResource(ALERT_TYPES.first { it.first == d.type }.second), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            if (d.isDefault) {
-                                Text(stringResource(R.string.alerts_default_mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.width(8.dp))
+                            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Box {
+                                // Following the main distance: greyed. Your own: gold and bold, no extra words
+                                // (owner, 2026-12-07, trial board 2B)
+                                TextButton(onClick = { menu = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(
+                                        radiusText(d.meters),
+                                        color = if (d.isDefault) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                        fontWeight = if (d.isDefault) null else androidx.compose.ui.text.font.FontWeight.Bold,
+                                    )
+                                    Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.alerts_distance_for, name))
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.alerts_same_as, radiusText(value))) },
+                                        onClick = { menu = false; onSet(d.type, null) },
+                                        trailingIcon = if (d.isDefault) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                                    )
+                                    choices.forEach { r ->
+                                        DropdownMenuItem(
+                                            text = { Text(radiusText(r)) },
+                                            onClick = { menu = false; onSet(d.type, r) },
+                                            trailingIcon = if (!d.isDefault && d.meters == r) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null,
+                                        )
+                                    }
+                                }
                             }
-                            Text(
-                                radiusText(d.meters), style = MaterialTheme.typography.bodyMedium,
-                                color = if (d.type == target) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            )
                         }
                     }
                 }

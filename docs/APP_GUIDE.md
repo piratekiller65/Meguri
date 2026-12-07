@@ -135,7 +135,7 @@ The sheet sits at the height of its content, capped per step (60% of the screen 
 - Text "Are you starting fresh, or do you already have cards, stamps or goshuin to put in?".
 - Choice card "I'm starting fresh", with "Pick where you collect and start". Tap: go to step 2; at the end you land on Nearby.
 - Choice card "I already have some", with "Pick where you collect, then tick off what you have". Tap: go to step 2; after loading you get the picker (step 5).
-- Text button "I have a catalogue file". Tap: opens the Settings page (top list) (`ui/NearbyScreen.kt:251`). From there the CSV loader is under "Catalogue", "Installed catalogues", "Load catalogue (CSV)".
+- Card "I have a Meguri backup" ("Bring your collection back from a backup file"). Tap: pick a backup file; the same question as Settings' Restore shows what the backup holds against what is here, photo access is asked if the backup has photos, then the collection comes back with a progress line in the sheet and the app restarts on it, with the onboarding over (`ui/OnboardingRestore.kt`). Offline maps are not in a backup: Regions offers them again. A catalogue file still loads from Settings, "Catalogue", "Installed catalogues", "Load catalogue (CSV)".
 
 **Step 2, permissions.**
 - Title "What Meguri needs", text "Android asks for each one next. You can change them any time in Settings."
@@ -568,10 +568,10 @@ Two views of one picture, used on the item page, in the photo dialog and in the 
 - **Crop frame.** Three frames, one always on. "Circle" and "Square" stay fixed in the middle while the photo moves under them: drag to move, pinch to zoom. "Free" has a round handle on each corner and a mark in the middle of each side. Drag a corner and it moves on its own, onto the card's or stamp's corner; drag a side and it moves with both its corners; drag inside to move the whole frame. While the corners still make an upright rectangle, Save cuts it as it is; once a corner is moved off it, Save straightens that shape into a rectangle, like a document scanner. Free starts on the card Meguri found when it cut the photo, or on the whole photo. While a corner is held, a magnifier above your finger shows it closer.
 - **"Rotate"** turns the photo a quarter turn. **"Straighten"** tilts it up to 15 degrees either way; it is off once Free's corners are moved off a rectangle, since Save straightens that shape itself (dragging a corner sets it back to 0).
 - **"Reset"** goes back to Free, unturned, on the corners it opened on: the card Meguri found, or the whole photo.
-- **"Filter"** shows for a stamp photo that Meguri cleans (station, museum, roadside station, place and your own categories; never a card or a goshuin page). On, the stamp is cleaned as when it came in: the paper white, the ink strong. Off, the photo is kept as taken, only cut. The picture shows the choice at once, and the photo remembers it for the next edit. A stamp Meguri cut and cleaned opens with Filter on.
+- **"Boost image"** shows for a stamp photo that Meguri cleans (station, museum, roadside station, place and your own categories; never a card or a goshuin page). On, the stamp is cleaned as when it came in: the paper white, the ink strong. Off, the photo is kept as taken, only cut. The picture shows the choice at once, and the photo remembers it for the next edit. A stamp Meguri cut and cleaned opens with Boost image on.
 - **"Cancel"** and **"Save"** at the bottom. With a change, Cancel or Back asks first.
 
-**On a tablet** the editor takes the controller layout of the corner islands: the frames ("Circle", "Square", "Free") on the bottom-left island; "Filter", "Rotate", "Reset" and "Save" on the bottom-right island; the "Straighten" slider along the bottom between them; "Close" (icon) and the title "Edit photo" at the top left. The photo fills the space between, held upright or sideways. Phones keep the layout above.
+**On a tablet** the editor takes the controller layout of the corner islands: the frames ("Circle", "Square", "Free") on the bottom-left island; "Boost image", "Rotate", "Reset" and "Save" on the bottom-right island; the "Straighten" slider along the bottom between them; "Close" (icon) and the title "Edit photo" at the top left. The photo fills the space between, held upright or sideways. Phones keep the layout above.
 
 ### 2.12 My book
 
@@ -823,7 +823,7 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 
 ### 2.21 Settings
 
-**How you get there.** "Settings" in the My book menu (route `more`, `ui/MoreScreen.kt`). Also "I have a catalogue file" in the onboarding.
+**How you get there.** "Settings" in the My book menu (route `more`, `ui/MoreScreen.kt`). A catalogue file loads from here ("Catalogue").
 
 **Work started here.** Backups, restores, catalogue loads and card picture downloads started from Settings run in the Settings page's own scope (`ui/MoreScreen.kt:87`). Not confirmed from code, but likely: leaving Settings while one runs stops it, and its result message is not shown. Weekly backups and "Back up now" on the Weekly backup page run as background jobs and are not affected.
 
@@ -833,13 +833,12 @@ The route also accepts `ALL`, `STAMPS`, `CARDS` and `MINE`, titled "Map", "Stamp
 |---|---|
 | "Appearance", "Alerts", "Notifications", "Data & backup", "Catalogue", "Help and about" | Settings list |
 | "Alert categories" | "Alerts" |
-| "Weekly backup", "Photos kept in Meguri", "Custom types" | "Data & backup" |
-| "Regions", "Installed catalogues" | "Catalogue" |
+| "Weekly backup", "Your Photos", "Custom types" | "Data & backup" |
 | "About", "Shortcuts", "What's new" (tablets only) | "Help and about" |
 | "Map and data sources", "Fonts and icons", "Third-party licences", "Privacy" | "About" |
 
 **On a tablet** (`ui/MoreScreen.kt`, `ui/WidePages.kt`). The corner islands stay on screen, with "Settings" lit, and Settings sits in a sheet over a map of where you collected. Under "Catalogue" and its pages the map shows all of Japan instead, with the prefectures on this phone shaded; a prefecture being downloaded fills in on the map as the download goes (`CatalogueMap`, `ui/RegionsPage.kt`).
-- Landscape: the Settings list on the left (titled "Settings", no "Back" arrow) and a page on the right, side by side, the same way round for either hand. At first the right side shows "Appearance"; tap a row to show its page instead. The row of the page shown is highlighted (for an inner page such as "Regions", its section, "Catalogue"). A section's page has its name at the top and no arrow; an inner page has a "Back" (icon) arrow up to its section.
+- Landscape: the Settings list on the left (titled "Settings", no "Back" arrow) and a page on the right, side by side, the same way round for either hand. At first the right side shows "Appearance"; tap a row to show its page instead. The row of the page shown is highlighted (for an inner page such as "Photos kept in Meguri", its section, "Data & backup"). A section's page has its name at the top and no arrow; an inner page has a "Back" (icon) arrow up to its section.
 - Portrait: the list in the sheet, only as tall as it needs. Tap a row: its page opens in the same sheet, with a "Back" (icon) arrow and its name at the top.
 - Back goes up one level as in the table above, but in landscape a section's page does not go back to the list (the list is already beside it): Back from "Appearance" or "Alerts" leaves Settings.
 - The page shown is kept when you turn the tablet.
@@ -858,7 +857,7 @@ Title "Settings". Six rows, each with a round icon badge, a bold name, a grey li
 | "Alerts" | "Alert type, distance, update frequency, categories, bedtime mode" |
 | "Notifications" | "Alerts, suggestions, backups, updates" |
 | "Data & backup" | "Custom types, photos, backup, restore"; when the weekly backup failed, the failure instead, as it needs doing something |
-| "Catalogue" | "Regions, card pictures, installed catalogues" |
+| "Catalogue" | "Regions, offline maps, card pictures" |
 | "Help and about" | "Feedback, what's new, tips, updates, about" |
 
 Tap a row to open its page.
@@ -952,7 +951,7 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
 
 **"Data"**
 - "Custom types", with their names, or "None yet". Tap: the Custom types page (section 2.21.8). Called "Categories" › "Your categories" before #300.
-- "Photos kept in Meguri", with "%1$d photos · %2$s" (count and size). Tap: the Photos kept page.
+- "Your Photos", with "%1$d photos · %2$s" (count and size). Tap: the Photos kept page.
 
 **"Backup"** (Figure 22)
 - "Back up now", with "Saves a file with your finds, with or without photos". Tap: a dialog, "Include your photos? The file is larger with them.", with "Cancel", "Without photos" and "With photos". Either choice opens Android's save dialog, named `meguri-backup-photos-YYYYMMDD-HHMM.zip` or `meguri-backup-YYYYMMDD-HHMM.zip`. Then a snackbar "Saved %1$s: %2$s" (file name and counts, such as "21 finds, 119 items"), "Backup saved: %1$s", or "Couldn't save the backup".
@@ -988,7 +987,7 @@ Ekitag and your own categories are not listed and never alert (`ui/AlertsSection
   - "Keep": "Last 2", "Last 4", "Last 8" ("Last 4" to start with). "Older backups are removed, unless the newest has fewer finds than the one before."
   - "Back up now", with the state line. Tap: starts a backup in the background, and the snackbar "Backing up…".
 
-#### 2.21.7 Photos kept in Meguri
+#### 2.21.7 Your Photos
 
 (`ui/MoreScreen.kt:526-547`)
 - "…" while counting.
@@ -1016,28 +1015,59 @@ Nothing on this page can be tapped.
 
 #### 2.21.9 Catalogue
 
-(`ui/MoreScreen.kt:548-575`)
+(`ui/RegionsPage.kt`, `CataloguePage`; queue in `ui/RegionDownloads.kt`, rules in `ui/CatalogueRegions.kt`)
 
 <p><img src="guide-media/shots/30-catalogue.png" width="300" alt="Catalogue"></p>
 
-*Figure 23. Catalogue: the installed prefectures, card pictures (all 222 on this phone) and "Remove card pictures".*
+*Figure 23. Catalogue before #321: the installed prefectures, card pictures (all 222 on this phone) and "Remove card pictures". The figure still shows the older page.*
 
-Three rows, each saying what it holds (#300). The figure still shows the older page.
-- "Regions", with "Download a prefecture's cards, stamps and offline map". Tap: the Regions page, where each prefecture says "Downloaded" (catalogue and map, or a prefecture without a map) or "Downloaded, no map".
-- "Installed catalogues", with "%1$d prefecture(s) · load a CSV for more". Tap: the Installed catalogues page. (Figure 23)
-- "Card pictures", with one of:
-  - "Downloading %1$d of %2$d…" while downloading;
-  - "All %1$d on this phone";
-  - "%1$d of %2$d on this phone";
-  - "No manhole cards in your catalogue yet. Download a region under Regions first."
+One list of regions (#321). It replaces the three rows "Regions", "Installed catalogues" and "Card pictures": a region's cards and stamps, its offline map and its card pictures are parts of the one region.
 
-  Tap (#300: it used to start the download straight away): a dialog that asks first, as Regions shows a size before downloading. "Download card pictures?", the number to fetch and "about" their size (worked out from the pictures already on the phone; the count only when there are none yet), then "From the card site, Eki kara Manhole, one at a time. They stay on this phone for your own use and never go into backups. Pictures © GKP and each city." Buttons: "Remove" (red, when any are on the phone), "Cancel" and "Download". "Download" fetches the missing pictures (section 3.14); the download itself is unchanged. With every picture already here the dialog is "Card pictures", "All %1$d on this phone, …", with "Remove" and "Close". "Remove" asks "Remove card pictures?" before deleting them. While a download runs, a tap does nothing.
+**Top of the page**
+- "On this phone: %1$s." The space the region downloads and the card pictures take.
+- "More options" (icon, three dots), with "Load catalogue (CSV)" (Android's file picker, then a snackbar, section 3.16; a prefecture the file brings gets its row straight away) and, when any card pictures are on the phone, "Remove all card pictures". That asks "Remove all card pictures?", "The card pictures on this phone are removed. You can download them again later." and removes every picture, also those of cards no longer in any region.
+- "Download all (%1$s)" (filled) when a region in the list is not fully downloaded, and "Update all (%1$s)" (outlined) when a downloaded region has a newer file on the server. Both add regions to the download queue (below). Download all covers the cards and stamps and, off mobile data, the offline map of each region not here yet; on a metered network the maps are left out (RG2). It never includes card pictures, which stay a download you ask for per region. A region that is already queued is not counted in the size or queued again.
+- "%1$s didn't finish downloading. Nothing you collected was touched; try again." (red) after a failed download.
+- "Can't reach the download server. Check your connection and open this page again." when the list of downloads has never been read. Prefectures already on the phone are still listed.
+
+**The list.** Regions with something on this phone first, then the rest; within each group the order of the download list (north to south). A region keeps its place while it downloads. Each region is a row:
+- Its name, its counts (such as "Manhole cards 48 · Dam cards 32"), and its state:
+  - "Downloaded": cards and stamps, and the map when the region has one.
+  - "Downloaded, no map".
+  - "Update available" (in the accent colour).
+  - "Part of it is on this phone: %d download(s) missing" (red), after a download that stopped part way (#134).
+  - "Not downloaded".
+  - "On this phone": its cards and stamps came with an earlier version of the app, or from a CSV file, without a region download.
+  - "Waiting": in the queue behind another region.
+  - "Downloading… %1$d%%", with a progress bar under the row.
+- On the right, its size: what it takes on the phone (its downloaded files and card pictures), or for a region not here yet, what it downloads (cards and stamps and the map).
+- While it is waiting or downloading, "Cancel" (icon, ×).
+- An arrow. Tap the row to show or hide its parts.
+
+**A region's parts** (in a rounded box under the row). Each says its state and size and has its own actions; they are disabled while the region is queued.
+- "Cards and stamps":
+  - Not here yet: "Not downloaded · %1$s" (or "On this phone · %1$s" for a prefecture from the earlier version, with "Its cards and stamps are already on this phone, from the earlier version. Downloading keeps your finds and adds updates and the map."). Button "Download (%1$s)", the size including the map when it is ticked.
+  - Part way: "Download the rest (%1$s)".
+  - A newer file: "Update available · %1$s", button "Update (%1$s)".
+  - Downloaded: "Downloaded · %1$s".
+  - "Remove" when downloaded. It asks "Remove %1$s?", "The map and anything you haven't collected, edited or marked go. Your finds, photos and edits stay." The card pictures of the cards that go are removed with them; those of cards you kept stay.
+- "Offline map", when the region has one:
+  - Before the region's first download: a tick box, the whole row tappable, ticked unless the phone is on mobile data (RG2). It decides whether "Download" in Cards and stamps brings the map too.
+  - After it: "Not downloaded · %1$s" with "Download (%1$s)", or "Downloaded · %1$s" with "Remove", or "Update available · %1$s" with "Update (%1$s)". Remove asks "Remove the offline map of %1$s?", "Its cards and stamps stay. Without the offline map, the map loads online for that area. You can download it again later." Only the map goes.
+- "Card pictures", when the region has manhole cards on the phone: "%1$d of %2$d on this phone" or "All %1$d on this phone", and their size; "Downloading %1$d of %2$d…" while this region's pictures download.
+  - "Download" asks first (#300): "Download card pictures?", the region, the number to fetch and "about" their size, then "From the card site, Eki kara Manhole, one at a time. They stay on this phone for your own use and never go into backups. Pictures © GKP and each city." Buttons "Cancel" and "Download". One picture download runs at a time, for whichever region, so the other regions' Download waits until it ends.
+  - "Remove" asks "Remove the card pictures of %1$s?", "The card pictures on this phone are removed. You can download them again later." Only that region's pictures go.
+- A prefecture loaded from a file with no download for it shows "Its collectibles are on this phone, loaded from a file or from an earlier version. There is nothing to download for it yet." and its card pictures part.
+
+Under the list: "Without the offline map, the map loads online for that area."
+
+**The download queue** (`ui/RegionDownloads.kt`). Every region download goes into one queue, whether from a region's own buttons, Download all or Update all. Regions download one at a time, in the order added, through the same download as before (`RegionPacks.install`). The rows show "Waiting" and "Downloading… %"; the queue lives as long as the app, so leaving Settings does not stop it or lose what the rows show. Adding a region that is already waiting does nothing, except that asking for its map adds the map to it. "Cancel" on a waiting region takes it out of the queue. On the region downloading it stops the download within the file it is reading; what it already installed stays, and the row then says what is missing. A failed region does not stop the queue: the next one starts, and the red line names the failed region.
+
+**Tablets.** The page shows in the Settings sheet as on a phone, over the map of Japan with the prefectures on the phone shaded (#300); a prefecture downloading fills in as it goes.
 
 #### 2.21.10 Installed catalogues
 
-(`ui/MoreScreen.kt:576-589`)
-- One line per loaded prefecture: its name, and each category's plural name and count, such as "Station stamps 86 · Ekitag 20". These lines cannot be tapped.
-- "Load catalogue (CSV)", with "Adds or updates items and railway lines. Your finds are never removed." Tap: Android's file picker, then a snackbar (section 3.16).
+Part of Catalogue since #321: each prefecture's counts are on its row, and "Load catalogue (CSV)" is in Catalogue's "More options" menu.
 
 #### 2.21.11 Help and about
 
@@ -1355,7 +1385,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 
 (`photo/CardPictures.kt`)
 - The manhole cards' official pictures belong to GKP and each city, so they never ship in the app or go into backups.
-- On request ("Card pictures" in Catalogue), the phone downloads each missing picture from Eki kara Manhole, one at a time, with a 0.4 s pause between them.
+- On request ("Card pictures" in a region on Catalogue, for that prefecture's cards; or Rapid check's offer, section 2.17, for every card), the phone downloads each missing picture from Eki kara Manhole, one at a time, with a 0.4 s pause between them.
 - Only cards with a well-formed code are asked for. Only a real JPEG picture is kept; anything else counts as "not found".
 - They are stored in the app's `files/cards/` folder as `<code>.jpg`.
 - They show as marks, map pins and on the item page (tap to see full screen), grey and faded until collected. Your own photo always comes first.
@@ -1366,7 +1396,7 @@ App settings (alerts, theme, language, weekly backup) are not in backups.
 - **Look.** Six colours (#7A5AA8, #2F6F8F, #A8611F, #4F7A2E, #A83A6E, #5A6470) and nine icons (`ui/CustomTypes.kt:53-57`).
 - **Card, stamp or other.** Taken from the icon: card, manhole and dam icons make a card category; stamp, museum, station, goshuin and Ekitag icons a stamp category; the general icon "other" (`ui/CustomTypes.kt:71-75`). Nearby lists card categories under "Cards", stamp categories under "Stamps", and others under "Other".
 - **"Note what I paid".** Adds "What you paid" to the Add form and to each find's dialog. On by default in the category dialog; off for a category made from the Add form.
-- **Where they show.** A tile on My book (always "your own", counted against the items in it), a page in Rapid check, a heading on Photos kept in Meguri, the share pick sheet, and notebook stamp matching for stamp categories.
+- **Where they show.** A tile on My book (always "your own", counted against the items in it), a page in Rapid check, a heading on Your Photos, the share pick sheet, and notebook stamp matching for stamp categories.
 - **Limits.** Your own categories never alert. A category can be removed only when it holds no items.
 
 ### 3.16 Loading a catalogue (CSV)
@@ -1627,7 +1657,7 @@ From `ui/App.kt:62-78` and `ui/App.kt:276-353`.
 |---|---|---|
 | `nearby` | Nearby (start page; onboarding inside) | Bottom bar; + then "Search" |
 | `book` | My book | Bottom bar; "Go to My book" |
-| `more` | Settings and all its sub-pages | My book menu "Settings"; "I have a catalogue file"; a refused tile start |
+| `more` | Settings and all its sub-pages | My book menu "Settings"; a refused tile start |
 | `item/{id}` | Item page | Tiles, lists, search, pins, alerts, scans, Add |
 | `line/{id}` (`_other` for stations on no line) | Line stamp book | Category page for station stamps |
 | `map/{section}` (`ALL`, `STAMPS`, `CARDS`, `MINE`, `COLLECTED`) | Map; only `COLLECTED` ("Where you collected") is opened | My book and category page maps |

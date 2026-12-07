@@ -484,7 +484,7 @@ private fun TypeCodeDialog(cards: List<Pair<ItemRow, Double?>>, onDismiss: () ->
                     rankSearch(cards, q, { fuzzyScore(q, listOf(it.first.item.code)) }, { it.second }).take(6).forEach { (r, d) ->
                         TextButton(onClick = { r.item.code?.let { onCode(it) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Text(
-                                listOfNotNull(r.item.code, r.item.cardTitle(ja).first, distanceText(d)).joinToString(" · "),
+                                listOfNotNull(r.item.code, r.item.cardTitle(ja).first, distanceText(d)).joinToString(", "),
                                 modifier = Modifier.fillMaxWidth(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         }

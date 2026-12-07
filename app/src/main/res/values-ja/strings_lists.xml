@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Your own place lists (#326) -->
+<resources>
+    <string name="lists_section">自分のリスト</string>
+    <string name="lists_import">リストを読み込む</string>
+    <string name="lists_export_category">カテゴリをリストとして保存</string>
+    <string name="lists_update">更新</string>
+    <string name="lists_export">リストとして保存</string>
+    <string name="lists_remove">削除</string>
+    <string name="lists_menu">%sのその他の操作</string>
+    <string name="lists_remove_title">%sを削除しますか？</string>
+    <string name="lists_remove_text">集めていない・編集していない・印を付けていない場所は消えます。記録・写真・編集は残ります。</string>
+    <string name="lists_result_title">リストを読み込みました</string>
+    <string name="lists_result">追加 %1$d件・更新 %2$d件・変更なし %3$d件</string>
+    <string name="lists_row_problem">%1$d行目：%2$s</string>
+    <string name="lists_more_rows">…ほか%d行</string>
+    <string name="lists_problem_no_list">list列が空です</string>
+    <string name="lists_problem_no_name">name列が空です</string>
+    <string name="lists_problem_position">latとlngは両方とも地図上の数値にしてください</string>
+    <string name="lists_problem_repeated">同じ場所がファイル内に既にあります</string>
+    <string name="lists_missing_columns">このファイルには%s列がないため、読み込めませんでした。ヘルプのリストのテンプレートから作ってください。</string>
+    <string name="lists_failed">ファイルを読み込めませんでした</string>
+    <string name="lists_pick_category">どのカテゴリ？</string>
+    <string name="lists_saved">%sを保存しました</string>
+    <string name="lists_save_failed">ファイルを保存できませんでした</string>
+    <string name="help_list_template">リストのテンプレート</string>
+    <string name="help_list_template_sub">表計算ソフトで記入して、カタログで読み込みます</string>
+    <plurals name="lists_entries">
+        <item quantity="other">%dか所</item>
+    </plurals>
+    <plurals name="lists_skipped">
+        <item quantity="other">読み込まなかった行：%d行</item>
+    </plurals>
+</resources>

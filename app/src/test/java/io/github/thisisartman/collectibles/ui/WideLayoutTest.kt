@@ -87,10 +87,25 @@ class WideLayoutTest {
     }
 
     @Test fun `back on a page's sheet brings a stowed sheet back first, and leaves the rest to the page`() {
-        assertEquals(SheetStop.HALF, WideLayout.pageBackStep(SheetStop.STOWED))
+        // Back to full, where a page lives (owner, 2026-12-01: My book and Settings snap back to full)
+        assertEquals(SheetStop.FULL, WideLayout.pageBackStep(SheetStop.STOWED))
         // Half and full: the page's own Back (inside My book or Settings, Discard changes?, leave)
         assertNull(WideLayout.pageBackStep(SheetStop.HALF))
         assertNull(WideLayout.pageBackStep(SheetStop.FULL))
+    }
+
+    @Test fun `one-handed sideways opens pages at half, everything else at full`() {
+        assertEquals(SheetStop.HALF, WideLayout.pageOpenStop(oneHanded = true, portrait = false))
+        assertEquals(SheetStop.FULL, WideLayout.pageOpenStop(oneHanded = true, portrait = true))
+        assertEquals(SheetStop.FULL, WideLayout.pageOpenStop(oneHanded = false, portrait = false))
+        assertEquals(SheetStop.HALF, WideLayout.pageBackStep(SheetStop.STOWED, SheetStop.HALF))
+        assertEquals(SheetStop.HALF, WideLayout.pageReturnStop(SheetStop.STOWED, SheetStop.HALF))
+    }
+
+    @Test fun `coming back to a page finds a stowed sheet full again, and keeps a half or full one`() {
+        assertEquals(SheetStop.FULL, WideLayout.pageReturnStop(SheetStop.STOWED))
+        assertEquals(SheetStop.HALF, WideLayout.pageReturnStop(SheetStop.HALF))
+        assertEquals(SheetStop.FULL, WideLayout.pageReturnStop(SheetStop.FULL))
     }
 
     @Test fun `a page's sheet covers the map below it upright and beside it sideways`() {

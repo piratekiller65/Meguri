@@ -28,7 +28,8 @@ object TileName {
         ItemType.ROADSIDE_STATION ->
             if (japanese) name.removePrefix("道の駅").trim() else name.removePrefix("Michi-no-Eki").removePrefix("Michi-no-eki").trim()
         // "Niigata-ken (Ryuiki Gesuido) A001" was cut before its code (#146): the part in brackets goes
-        ItemType.MANHOLE_CARD -> name.replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").trim()
+        // and the data's " · " shows as a comma (trial 0.8.2: no middle-dot joins on screen)
+        ItemType.MANHOLE_CARD -> name.replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").replace(" · ", ", ").trim()
         else -> name
     }.ifBlank { name }
 }
@@ -39,7 +40,7 @@ object TileName {
  */
 @androidx.compose.runtime.Composable
 fun Item.shortName(japanese: Boolean): String =
-    if (type == ItemType.MANHOLE_CARD) displayName(japanese).replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").trim()
+    if (type == ItemType.MANHOLE_CARD) displayName(japanese).replace(Regex("\\s*[(（][^)）]*[)）]\\s*"), " ").replace(" · ", ", ").trim()
     else tileLabel(japanese)
 
 /**
@@ -63,7 +64,7 @@ object CardName {
             if (short != null && place.endsWith(" $short")) return place.removeSuffix(" $short").trim() to code
             return place to code?.takeIf { it !in place }
         }
-        return design to listOfNotNull(place, code).joinToString(" · ")
+        return design to listOfNotNull(place, code).joinToString(", ")
     }
 }
 
@@ -144,10 +145,29 @@ private val GENERATED_STATION_NOTES = setOf(
 private const val STATION_NOTE_EN = "Not every station has a stamp. If you can't see one, ask at the ticket gate."
 private const val STATION_NOTE_JA = "スタンプがない駅もあります。見当たらないときは改札で聞いてみてください。"
 
-fun localNote(note: String, japanese: Boolean): String =
-    if (note.trim() in GENERATED_STATION_NOTES) (if (japanese) STATION_NOTE_JA else STATION_NOTE_EN) else note
+/** The generated "not every station has a stamp" note: a tip for finding one, useless once you have it (review St4, #324). */
+fun isStationTip(note: String?): Boolean = note?.trim() in GENERATED_STATION_NOTES
 
-/** The separator between parts of a line: " · " in English, "・" in Japanese. */
+fun localNote(note: String, japanese: Boolean): String =
+    if (note.trim() in GENERATED_STATION_NOTES) (if (japanese) STATION_NOTE_JA else STATION_NOTE_EN) else ekitagNote(note, japanese) ?: note
+
+// The catalogue's Ekitag notes: "Ekitag since 2024-07-12 (JR East Niigata branch). Where the tag is ... Map data ©
+// OpenStreetMap contributors." Four lines of raw text with an ISO date (review St5, #324); the map credit is in About
+private val EKITAG_NOTE = Regex("""^\s*Ekitag since (\d{4})-(\d{2})-(\d{2})(?:\s*\(([^)]*)\))?\..*""", RegexOption.DOT_MATCHES_ALL)
+private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+/** An Ekitag note in the app's own words, or null when [note] isn't one. Pure, for tests. */
+internal fun ekitagNote(note: String, japanese: Boolean): String? {
+    val m = EKITAG_NOTE.matchEntire(note) ?: return null
+    val (y, mo, d) = m.destructured
+    val month = mo.toInt(); val day = d.toInt()
+    if (month !in 1..12 || day !in 1..31) return null
+    val branch = m.groups[4]?.value?.takeIf { it.isNotBlank() }
+    return if (japanese) "${y}年${month}月${day}日からエキタグあり" + (branch?.let { "（$it）" } ?: "") + "。タッチする場所はエキタグアプリで確認できます。"
+    else "Ekitag since $day ${MONTHS[month - 1]} $y" + (branch?.let { " ($it)" } ?: "") + ". The Ekitag app shows where to tap it."
+}
+
+/** The separator between parts of a line: ", " in English (owner, 2026-12-07, trial board 1B; " | " from 2026-12-02, the dot before), "・" in Japanese. */
 @androidx.compose.runtime.Composable
 fun sep(): String = androidx.compose.ui.res.stringResource(R.string.sep)
 

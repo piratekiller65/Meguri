@@ -118,6 +118,7 @@ fun iconOf(item: Item): Int {
     return when {
         item.type == ItemType.CUSTOM && custom != null -> customIconRes(custom.icon)
         item.type == ItemType.GOSHUIN -> goshuinIcon(item.nameJa)
+        item.type == ItemType.PLACE -> spotIcon(item.spotKind())
         else -> typeIcon(item.type)
     }
 }
@@ -177,6 +178,13 @@ fun NewCollectionDialog(
     var color by rememberSaveable { mutableStateOf(initial?.color ?: CUSTOM_COLORS.first()) }
     var icon by rememberSaveable { mutableStateOf(initial?.icon ?: CUSTOM_ICONS.first()) }
     var hasCost by rememberSaveable { mutableStateOf(initial?.hasCost ?: true) }
+    // A built-in type's name is taken too, singular or plural (trial 0.8.2, F20.6: "Manhole cards" was allowed)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val builtIn = androidx.compose.runtime.remember(ctx) {
+        io.github.thisisartman.collectibles.data.ItemType.entries.filter { it != io.github.thisisartman.collectibles.data.ItemType.CUSTOM }
+            .flatMap { listOf(ctx.getString(it.label()), ctx.getString(it.pluralLabel())) }.toSet()
+    }
+    val existingNames = existingNames + builtIn
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (initial == null) R.string.collection_new_title else R.string.cat_edit_title)) },

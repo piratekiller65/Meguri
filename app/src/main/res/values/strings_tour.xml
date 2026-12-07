@@ -17,12 +17,12 @@
     <string name="tour_place">Tap a tile to open it. Collect and Directions are on its page.</string>
     <string name="tour_hold_title">Hold a tile (preview)</string>
     <string name="tour_hold">Hold a tile, then slide to Stamp, Ekitag or Card and let go. You can undo it.</string>
-    <string name="tour_plus_title">+</string>
-    <string name="tour_plus">Tap + to scan a card or stamp, or to add one. Hold + to scan right away.</string>
+    <string name="tour_plus_title">Add</string>
+    <string name="tour_plus">Tap {plus} to scan a card or stamp, or to add one. Hold {plus} to scan right away.</string>
     <string name="tour_photo_title">Photos</string>
     <string name="tour_photo">Add photo puts a picture on a find. Edit crops it to Circle, Square or Free.</string>
     <string name="tour_book_title">My book</string>
-    <string name="tour_book">Each category has its own ring. Hold My book to open Settings.</string>
+    <string name="tour_book">Each category has its own ring. Hold {book} to open Settings.</string>
     <string name="tour_trip_title">Trip</string>
     <string name="tour_trip">Plan a route to get alerts for stations on the way. Low power and High priority are in Settings, Alerts.</string>
     <string name="tour_backup_title">Backups</string>

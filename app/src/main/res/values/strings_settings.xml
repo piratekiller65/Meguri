@@ -3,7 +3,7 @@
 <resources>
     <string name="data_section">Data</string>
     <string name="restore_backup">Restore backup</string>
-    <string name="restore_backup_sub">Restores a backup file</string>
+    <string name="restore_backup_sub">Replace everything, add what\'s missing, or add photos from a file</string>
     <string name="restore_replace">Replace everything</string>
     <string name="restore_add_missing">Add only what\'s missing</string>
     <string name="restore_add_photos">Add photos from a photo file</string>

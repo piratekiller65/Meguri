@@ -85,9 +85,9 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
     val rows by vm.rows.collectAsStateWithLifecycle()
     val customTypes = LocalCustomTypes.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    // Only catalogue items (and your own categories) are checked, as before
+    // Everything, as My book counts it (owner, R1 A, #324: catalogue-only counts differed from My book's)
     val categories = remember(rows, customTypes, ja) {
-        val candidates = rows.filter { it.item.origin != Origin.USER || it.item.type == ItemType.CUSTOM }
+        val candidates = rows
         val builtIn = listOf(ItemType.MANHOLE_CARD, ItemType.EKI_STAMP, ItemType.EKITAG, ItemType.GOSHUIN, ItemType.DAM_CARD, ItemType.MUSEUM_STAMP, ItemType.ROADSIDE_STATION)
             .mapNotNull { t -> candidates.filter { it.item.type == t }.takeIf { it.isNotEmpty() }?.let { CheckCategory(t.name, context.getString(t.pluralLabel()), t, it) } }
         val custom = candidates.filter { it.item.type == ItemType.CUSTOM }.groupBy { it.item.customTypeId.orEmpty() }
@@ -108,7 +108,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
         }
     }
     val title = when {
-        category != null && prefecture != null -> category.name + " · " + prefectureLabel(prefecture!!, ja)
+        category != null && prefecture != null -> category.name + ", " + prefectureLabel(prefecture!!, ja)
         category != null -> category.name
         else -> stringResource(R.string.check_title)
     }
@@ -131,7 +131,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
             categories.isEmpty() -> Text(stringResource(R.string.check_nothing), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             category == null -> CategoryList()
             pref == null -> ChoiceList(
-                category.rows.groupBy { it.item.prefecture.orEmpty() }.toSortedMap().map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) },
+                category.rows.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER).map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) },
             ) { prefecture = it }
             else -> Deck(vm, category.rows.filter { it.item.prefecture.orEmpty() == pref }, category.key + "|" + pref, history, made) { prefecture = null }
         }
@@ -150,7 +150,7 @@ fun CollectionCheckFlow(vm: MainViewModel, onBack: () -> Unit, backdrop: @Compos
         androidx.activity.compose.BackHandler { wideBack() }
         // Sideways: the categories, then a category's prefectures, on the left; the deck of the chosen prefecture (the
         // first until you pick) on the right. Upright: the same steps as a phone, in a sheet between the islands
-        val prefs = category?.rows?.groupBy { it.item.prefecture.orEmpty() }?.toSortedMap()?.map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) }.orEmpty()
+        val prefs = category?.rows?.groupBy { it.item.prefecture.orEmpty() }?.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER)?.map { (p, l) -> Triple(p, prefectureLabel(p, ja), l) }.orEmpty()
         val shownPref = if (category == null) null else WideLayout.paneDetail(prefecture, prefs.map { it.first }, wide.singlePane)
         WidePanes(
             wide, pageOpen = false, backdrop = backdrop,
@@ -212,6 +212,30 @@ private fun CardPicturesOffer(cards: List<ItemRow>, more: MoreViewModel = androi
     val missing = remember(codes, have, none) { io.github.thisisartman.collectibles.photo.CardPictures.toFetch(codes).size }
     if (codes.isEmpty() || missing == 0) return
     val context = androidx.compose.ui.platform.LocalContext.current
+    val haveHere = remember(codes, have) { codes.count { it in have } }
+    var ask by remember { mutableStateOf(false) }
+    // Asks first, with how many and about how much, as Settings does (#300); it used to start at once (review R2, #324)
+    if (ask) {
+        val estimate = remember(haveHere, missing) {
+            SettingsWork.cardsEstimateBytes(haveHere, io.github.thisisartman.collectibles.photo.CardPictures.sizeBytes(context), missing)
+        }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { ask = false },
+            title = { Text(stringResource(R.string.cards_ask_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.cards_ask_count, missing, missing) +
+                            (estimate?.let { ", " + stringResource(R.string.cards_ask_size, android.text.format.Formatter.formatShortFileSize(context, it)) } ?: ""),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(stringResource(R.string.cards_ask_body))
+                }
+            },
+            confirmButton = { TextButton(onClick = { ask = false; more.downloadCards(context) }) { Text(stringResource(R.string.cards_ask_download)) } },
+            dismissButton = { TextButton(onClick = { ask = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     Surface(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
@@ -220,10 +244,12 @@ private fun CardPicturesOffer(cards: List<ItemRow>, more: MoreViewModel = androi
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 // "0 of 0" until the list of codes is in: say nothing new until there is a total (S23 run, 2026-11-10)
-                progress?.takeIf { it.second > 0 }?.let { (d, t) -> stringResource(R.string.cards_progress, d, t) } ?: stringResource(R.string.check_cards_missing),
+                // With some already here, how many are missing, not "aren't on this phone yet" (review R2, #324)
+                progress?.takeIf { it.second > 0 }?.let { (d, t) -> stringResource(R.string.cards_progress, d, t) }
+                    ?: if (haveHere > 0) androidx.compose.ui.res.pluralStringResource(R.plurals.check_cards_some, missing, missing) else stringResource(R.string.check_cards_missing),
                 Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-            if (progress == null) TextButton(onClick = { more.downloadCards(context) }, modifier = Modifier.heightIn(min = 48.dp)) {
+            if (progress == null) TextButton(onClick = { ask = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.check_cards_download, missing))
             }
         }
@@ -252,7 +278,8 @@ private fun ChoiceList(
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        stringResource(R.string.count, have, list.size),
+                        // A place marked "No stamp here" is out of the total, as on My book (trial 0.8.2, Poco: 26 / 390 here, 26/389 there)
+                        stringResource(R.string.count, have, list.count { !it.noneHere }),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -367,10 +394,19 @@ private fun DeckButton(label: String, enabled: Boolean, filled: Boolean, small: 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val size = if (small) 48.dp else 68.dp
-        if (filled) FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }) { icon() }
-        else OutlinedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }, colors = IconButtonDefaults.outlinedIconButtonColors()) { icon() }
+        // A small circle sits in the same 68 dp space as the others, so the three words share one line (review R4, #324:
+        // "Undo" sat 10 dp above "Not yet" and "Collect")
+        androidx.compose.foundation.layout.Box(Modifier.size(68.dp), contentAlignment = Alignment.Center) {
+            if (filled) FilledIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }) { icon() }
+            else OutlinedIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size).clearAndSetSemantics { }, colors = IconButtonDefaults.outlinedIconButtonColors()) { icon() }
+        }
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Dimmed with its circle when off, at Material's 38% for disabled content (trial 0.8.2, S23: after "All checked"
+        // the words stayed full strength and read as live)
+        Text(
+            label, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.let { if (enabled) it else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) },
+        )
     }
 }
 

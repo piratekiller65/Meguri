@@ -10,9 +10,15 @@ import java.io.File
 /** #208: a cut photo's original, in the database (schema v7), in the photos folder and in backups. */
 class PhotoOriginalsTest {
     @Test fun theMigrationChainRunsToTheCurrentVersionWithNoGaps() {
-        assertEquals(8, CollectiblesDb.VERSION)
+        assertEquals(10, CollectiblesDb.VERSION)
         val steps = CollectiblesDb.MIGRATIONS.map { it.startVersion to it.endVersion }
         assertEquals((1 until CollectiblesDb.VERSION).map { it to it + 1 }, steps)
+    }
+
+    @Test fun v10AddsOneNullableColumnToItems() {
+        // A Spot's place kind (owner, 2026-12-05): every older item is a plain Spot or not a Spot at all
+        assertEquals("ALTER TABLE `item` ADD COLUMN `place_kind` TEXT", CollectiblesDb.SQL_9_10)
+        assertTrue("NOT NULL" !in CollectiblesDb.SQL_9_10 && "DEFAULT" !in CollectiblesDb.SQL_9_10)
     }
 
     @Test fun v7AddsOneNullableColumnToPhotos() {

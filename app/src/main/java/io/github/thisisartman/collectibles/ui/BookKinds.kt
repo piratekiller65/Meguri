@@ -117,7 +117,7 @@ object BookKinds {
                 Group("l:$line", line.ifEmpty { null }, null, list, list.count { it.collected }, list.size)
             }
         }
-        return of.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(compareBy<String> { it.isEmpty() }.thenBy { it })
+        return of.groupBy { it.item.prefecture.orEmpty() }.toSortedMap(io.github.thisisartman.collectibles.data.Prefectures.ORDER)
             .map { (pref, list) -> Group("p:$pref", null, pref.ifEmpty { null }, list, list.count { it.collected }, if (openEnded(type)) null else list.size) }
             // Started ones first, like stamp lines (Saitama's 0/73 sat ahead of Niigata's 15/48, 2026-11-13)
             .sortedBy { it.collected == 0 }
@@ -148,13 +148,18 @@ private fun kindPlural(type: ItemType): Int = when (type) {
 @Composable
 fun ProgressRing(collected: Int, total: Int?, color: Color, size: Dp, modifier: Modifier = Modifier) {
     val track = LocalTypeColors.current.dash.copy(alpha = 0.35f)
-    val sweep = if (total == null) (if (collected > 0) 360f else 0f) else if (total == 0) 0f else 360f * collected / total
+    // A kind with no total (Goshuin, Museum stamps, Spots): the circle filled in its colour with just the count once
+    // you have one (owner, 2026-12-07, trial board 8), no arc that reads as part of a whole
+    val sweep = if (total == null) 0f else if (total == 0) 0f else 360f * collected / total
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 6.dp.toPx()
             val arc = Size(this.size.width - w, this.size.height - w)
             val at = Offset(w / 2, w / 2)
-            drawArc(track, 0f, 360f, false, at, arc, style = Stroke(w))
+            if (total == null && collected > 0) {
+                drawCircle(color.copy(alpha = 0.30f), radius = this.size.minDimension / 2 - w / 2)
+                drawArc(color, 0f, 360f, false, at, arc, style = Stroke(w))
+            } else drawArc(track, 0f, 360f, false, at, arc, style = Stroke(w))
             if (sweep > 0f) drawArc(color, -90f, sweep, false, at, arc, style = Stroke(w, cap = StrokeCap.Round))
         }
         Text(
@@ -284,7 +289,7 @@ fun KindScreen(
             }
             if (recent.isNotEmpty()) item(key = "recent") {
                 SectionTitle(stringResource(R.string.profile_recent))
-                LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp)) {
                     items(recent, key = { it.item.id }) { r ->
                         Column(Modifier.width(80.dp).tapShape { open(BookPage.Item(r.item.id)) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Mark(r, 52.dp)
@@ -327,7 +332,8 @@ fun GroupScreen(
     val lineOf = remember(lineStations) { val m = lineStations.groupBy({ it.itemId }, { it.lineId }); { id: String -> m[id].orEmpty().toSet() } }
     val kind = remember(rows, lineStations) { BookKinds.kinds(rows, lineOf).firstOrNull { it.key == kindKey } }
     val group = remember(rows, lineStations) { BookKinds.groups(kindKey, rows, lineOf).firstOrNull { it.key == groupKey } }
-    val title = group?.let { groupTitle(it, kind, lines, ja, customTypes) + (kind?.takeIf { it.type != ItemType.CUSTOM }?.let { sep() + kindTitle(it) } ?: "") } ?: ""
+    // Category first, then the group, as Rapid check's deck says it ("Manhole cards · Niigata"; review Co1, #324)
+    val title = group?.let { (kind?.takeIf { it.type != ItemType.CUSTOM }?.let { kindTitle(it) + sep() } ?: "") + groupTitle(it, kind, lines, ja, customTypes) } ?: ""
     Column(if (inSheet) Modifier else Modifier.fillMaxSize()) {
         // In My book's tablet sheet (#301): the sheet's compact title row
         if (inSheet) WideSheetTitle(title, onBack)
@@ -339,7 +345,7 @@ fun GroupScreen(
         // One choice of two, Collected or All, Collected first (owner, #301): this is My book, so what you have shows
         // first and All adds what is still to get. Two filters that could both be on (2026-11-08) defeated the point
         var collectedOnly by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-        CollectedFilter(collectedOnly, { collectedOnly = it }, Modifier.padding(horizontal = 12.dp))
+        CollectedFilter(collectedOnly, { collectedOnly = it }, Modifier.padding(horizontal = 16.dp))
         val quickCollect = rememberQuickCollect(vm)
         val pictures = remember(rows) { Places.pictures(rows) }
         val list = group?.rows.orEmpty()

@@ -60,6 +60,25 @@ class CollectionRepository @Inject constructor(
     }
 
     /**
+     * A find made by picking a gallery photo for something not yet collected (S24 run, finding 2): dated when the photo
+     * was taken (its EXIF, else the gallery's date taken) and placed where it was taken (its EXIF GPS). The time now and
+     * the phone's position are never used. With no date at all the date stays empty, for "Add date"; such a find is a
+     * day without a time (BULK), so the day added later shows as a day.
+     */
+    suspend fun logFindFromPhoto(itemId: String, picked: android.net.Uri): String {
+        val p = kotlinx.coroutines.withContext(Dispatchers.IO) { SharedPhotoReader.read(context, picked) }
+        val id = newId()
+        dao.insertFind(
+            Acquisition(
+                id = id, itemId = itemId, acquiredAt = p.takenAt, lat = p.lat, lng = p.lng,
+                via = if (p.takenAt == null) Via.BULK else Via.MANUAL, createdAt = now(),
+            ),
+        )
+        log.i("Log", "Find $id for item $itemId from a gallery photo (date: ${p.takenAt != null}, place: ${p.hasPlace})")
+        return id
+    }
+
+    /**
      * Logs a find from an alert (Done on the notification). Uses [fix], the position that set off the alert, when it
      * is under 10 minutes old; otherwise looks for a position the usual way.
      */
@@ -99,7 +118,8 @@ class CollectionRepository @Inject constructor(
 
     /** Undo: removes the find (and its photo links; the photos stay in the gallery). */
     suspend fun undoFind(findId: String) {
-        dao.deleteFind(findId)
+        // Its photos go with it; a display picture that was one of them is cleared too (#269 D4), as removeFinds does
+        db.withTransaction { dao.deleteFind(findId); dao.clearMissingCovers() }
         log.i("Log", "Undo find $findId")
         nudge.undone(findId)
     }
@@ -108,27 +128,37 @@ class CollectionRepository @Inject constructor(
      * "Not in the list?": a new item and its find together. Returns the item id.
      * [customTypeId] puts it in one of your own collections (type CUSTOM); [place] is a place looked up on
      * OpenStreetMap (else your position is used); [costYen] is what you paid, where the kind has a cost.
+     * [fromPhoto]: a gallery photo chosen for it (S24 run, finding 6): the find takes the photo's date and place, as
+     * [logFindFromPhoto], and the item the place looked up, else the photo's; the phone's position is never used.
      */
     suspend fun addItemWithFind(
         type: ItemType, nameJa: String, nameRomaji: String?,
-        customTypeId: String? = null, place: PlaceHit? = null, costYen: Int? = null,
+        customTypeId: String? = null, place: PlaceHit? = null, costYen: Int? = null, fromPhoto: android.net.Uri? = null,
     ): Pair<String, String> {
         val itemId = newId()
         val findId = newId()
-        val fix = location.lastKnown()?.takeIf { it.freshAt(now()) }
+        val shot = fromPhoto?.let { kotlinx.coroutines.withContext(Dispatchers.IO) { SharedPhotoReader.read(context, it) } }
+        val fix = if (shot != null) null else location.lastKnown()?.takeIf { it.freshAt(now()) }
         db.withTransaction {
             dao.insertItem(
                 Item(
                     id = itemId, type = type, nameJa = nameJa.trim(), nameRomaji = nameRomaji?.trim()?.ifEmpty { null },
-                    lat = place?.lat ?: fix?.lat, lng = place?.lng ?: fix?.lng,
+                    lat = place?.lat ?: shot?.lat ?: fix?.lat, lng = place?.lng ?: shot?.lng ?: fix?.lng,
                     placeName = place?.name, address = place?.address,
                     sourceUrl = place?.osmUrl,
                     origin = Origin.USER, createdAt = now(), updatedAt = now(), customTypeId = customTypeId,
                 ),
             )
-            dao.insertFind(Acquisition(id = findId, itemId = itemId, acquiredAt = now(), via = Via.MANUAL, createdAt = now(), costYen = costYen))
+            dao.insertFind(
+                if (shot == null) Acquisition(id = findId, itemId = itemId, acquiredAt = now(), via = Via.MANUAL, createdAt = now(), costYen = costYen)
+                else Acquisition(
+                    id = findId, itemId = itemId, acquiredAt = shot.takenAt, lat = shot.lat, lng = shot.lng,
+                    via = if (shot.takenAt == null) Via.BULK else Via.MANUAL, createdAt = now(), costYen = costYen,
+                ),
+            )
         }
-        log.i("Log", "New item $itemId ($type) with find $findId")
+        log.i("Log", "New item $itemId ($type) with find $findId" + if (shot != null) " from a gallery photo (date: ${shot.takenAt != null}, place: ${shot.hasPlace})" else "")
+        if (shot != null) return itemId to findId
         scope.launch { nudge.collected(itemId, findId) }
         scope.launch {
             val f = location.currentOrRecent() ?: return@launch
@@ -200,6 +230,12 @@ class CollectionRepository @Inject constructor(
         log.d("Log", "Find $findId: quantity ${quantity.coerceIn(1, 99)}")
     }
 
+    /** "Add date" on a find with none (a gallery photo that didn't say when it was taken): [atMs] is a day at noon. */
+    suspend fun setFindDate(findId: String, atMs: Long) {
+        dao.setFindDate(findId, atMs)
+        log.d("Log", "Find $findId: date added")
+    }
+
     suspend fun setCost(findId: String, yen: Int?) {
         dao.setFindCost(findId, yen?.coerceAtLeast(0))
         log.d("Log", "Find $findId: cost ${yen?.coerceAtLeast(0) ?: "none"}")
@@ -229,8 +265,8 @@ class CollectionRepository @Inject constructor(
      * you added yourself goes too; a catalogue item stays, back to not collected (owner, 2026-11-09: "yes. or remove").
      */
     suspend fun removeItem(itemId: String, alsoItem: Boolean) {
-        val findIds = dao.allFinds().filter { it.itemId == itemId }.map { it.id }.toSet()
-        val photos = dao.allPhotos().filter { it.acquisitionId in findIds }
+        val findIds = dao.findIdsOfItem(itemId).toSet()
+        val photos = dao.photosOfItem(itemId)
         db.withTransaction {
             // Cleared whether the item goes or stays: its photos are all gone either way (#168)
             dao.setCover(itemId, null, now())
@@ -379,6 +415,8 @@ class CollectionRepository @Inject constructor(
     /** [suggestFromText] photo by photo, with the text read: also what the dev build's bulk-suggest page shows. */
     suspend fun readAndSuggest(
         uris: List<android.net.Uri>, known: List<PhotoSuggest.Known>, onRead: (done: Int) -> Unit = {},
+        // Every photo as read, before the suggestions: Add photos needs whether each is a screenshot
+        onReads: (List<PhotoSuggest.Read>) -> Unit = {},
         each: (index: Int, text: String, suggestion: PhotoSuggest.Suggestion?) -> Unit,
     ) {
         val t0 = now()
@@ -391,6 +429,7 @@ class CollectionRepository @Inject constructor(
             }
         }
         // All together: a station one letter off is only guessed among the prefectures the other photos are in
+        onReads(reads)
         val found = PhotoSuggest.suggestAll(reads, known)
         found.forEachIndexed { i, s -> each(i, reads[i].text, s) }
         val rules = found.filterNotNull().map { it.rule }
@@ -418,7 +457,10 @@ class CollectionRepository @Inject constructor(
     suspend fun addShared(
         itemId: String, photos: List<SharedPhoto>, centre: Pair<Double, Double>?, kind: String = PhotoKind.OTHER,
         originals: Map<String, android.net.Uri> = emptyMap(),
-    ): Int {
+        // Many photos at once (S24 run, finding 10): the place mates worked out once for the whole batch, and each photo
+        // done reported, added or already there; all of it off the main thread
+        mates: Map<String, List<String>>? = null, onPhoto: () -> Unit = {},
+    ): Int = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val findId = dao.latestFindId(itemId) ?: newId().also { f ->
             dao.insertFind(
                 Acquisition(
@@ -428,22 +470,24 @@ class CollectionRepository @Inject constructor(
             )
         }
         // A picture already at the place, on this thing or another one there, is not added again (#296)
-        val here = photosAtPlace(itemId, placeMates())
+        val here = photosAtPlace(itemId, mates ?: placeMates())
         var copied = 0
         var already = 0
         for (p in photos) {
             val uri = android.net.Uri.parse(p.uri)
-            val info = kotlinx.coroutines.withContext(Dispatchers.IO) { pickedInfo(uri) }
-            if (SamePhoto.isIn(info.displayName, info.sizeBytes, here)) { already++; continue }
+            val info = pickedInfo(uri)
+            if (SamePhoto.isIn(info.displayName, info.sizeBytes, here)) { already++; onPhoto(); continue }
             if (attachFromGallery(context, findId, uri, kind, original = originals[p.uri])) copied++
+            onPhoto()
         }
         log.i("Share", "Added $copied of ${photos.size} shared photos to item $itemId ($already already at the place)")
-        return copied
+        copied
     }
 
     /** Each thing's place mates by id, as Nearby groups them ([io.github.thisisartman.collectibles.ui.Places.mates]). */
-    suspend fun placeMates(): Map<String, List<String>> =
+    suspend fun placeMates(): Map<String, List<String>> = kotlinx.coroutines.withContext(Dispatchers.Default) {
         io.github.thisisartman.collectibles.ui.Places.mates(dao.observeItemRows().first())
+    }
 
     /** Every photo on the things at [itemId]'s place ([mates]), its own included. */
     suspend fun photosAtPlace(itemId: String, mates: Map<String, List<String>>): List<Photo> =
@@ -477,9 +521,17 @@ class CollectionRepository @Inject constructor(
         dao.insertFind(Acquisition(id = f, itemId = itemId, acquiredAt = acquiredAt ?: now(), via = Via.BULK, createdAt = now()))
     }
 
+    /**
+     * Edit details' Save: only the fields that page edits ([EditedFields]) go onto the item as it is now, so a display
+     * picture or "No stamp here" set while the page was open is kept (#269 D5: the whole item as it was when the page
+     * opened used to be written back).
+     */
     suspend fun editItem(item: Item) {
         val now = now()
-        dao.upsertItem(item.copy(editedAt = now, updatedAt = now))
+        db.withTransaction {
+            val current = dao.item(item.id) ?: item
+            dao.upsertItem(EditedFields.onto(current, item).copy(editedAt = now, updatedAt = now))
+        }
         log.i("Item", "Edited ${item.id}: name, place or position")
     }
 
@@ -487,6 +539,11 @@ class CollectionRepository @Inject constructor(
      * The cover position read off a scanned card (#203). Only fills an empty one, so a position you set in Edit details
      * (or one the catalogue gave) stays; and it is not an edit, so catalogue updates still reach the card.
      */
+    /** What your new Spot is (owner, 2026-12-05): a station, shrine, roadside station, dam, city or town. */
+    suspend fun setPlaceKind(itemId: String, kind: String?) {
+        if (dao.setPlaceKind(itemId, kind, now()) > 0) log.i("Add", "Spot $itemId is a ${kind ?: "plain Spot"}")
+    }
+
     suspend fun setScannedCover(itemId: String, lat: Double, lng: Double): Boolean {
         val n = dao.setCoverIfEmpty(itemId, lat, lng, now())
         if (n > 0) log.i("Scan", "Cover position for $itemId read off the card")
@@ -497,11 +554,11 @@ class CollectionRepository @Inject constructor(
         dao.setPhotoRole(photoId, kind)
         log.i("Photo", "Kind of $photoId is now $kind")
         // Marking a photo as the item's main kind can make it the display picture too
-        dao.allPhotos().firstOrNull { it.id == photoId }?.let { autoCover(photoId, it.acquisitionId) }
+        dao.photo(photoId)?.let { autoCover(photoId, it.acquisitionId) }
     }
 
     suspend fun removePhoto(photoId: String) {
-        val p = dao.allPhotos().firstOrNull { it.id == photoId }
+        val p = dao.photo(photoId)
         db.withTransaction { dao.deletePhoto(photoId); dao.clearMissingCovers() }
         p?.let { io.github.thisisartman.collectibles.photo.PhotoStore.delete(context, it.contentUri, it.originalUri) }
         log.i("Photo", "Removed photo $photoId from its find, with Meguri's copy (a camera original stays in the gallery)")
@@ -517,7 +574,7 @@ class CollectionRepository @Inject constructor(
         val store = io.github.thisisartman.collectibles.photo.PhotoStore
         // The backup lock, so a backup never zips a photo halfway through being replaced
         backup.lock.withLock {
-            val p = dao.allPhotos().firstOrNull { it.id == photoId } ?: return@withLock false
+            val p = dao.photo(photoId) ?: return@withLock false
             val plan = io.github.thisisartman.collectibles.photo.EditOriginal.plan(
                 p.contentUri, p.originalUri, p.originalUri?.let { store.exists(context, it) } == true, store.isApp(p.contentUri),
             )
@@ -535,6 +592,8 @@ class CollectionRepository @Inject constructor(
             }
             dao.setPhotoUri(photoId, uri)
             edit.clean?.let { dao.setPhotoCleaned(photoId, it) }
+            // Where the edit screen opens next time: this edit, made on the original kept above
+            edit.memory?.let { dao.setPhotoLastEdit(photoId, it) }
             if (p.contentUri != uri && p.contentUri != original) store.delete(context, p.contentUri)
             log.i("Photo", "Edited $photoId: ${edit.quarterTurns} turns, ${edit.degrees} degrees, circle ${edit.circle}, corners ${edit.quad != null}, filter ${edit.clean}, original stored now ${plan.storeOriginal != null}")
             true
@@ -591,7 +650,7 @@ class CollectionRepository @Inject constructor(
     private suspend fun autoCover(photoId: String, findId: String) {
         val item = dao.itemOfFind(findId) ?: return
         if (item.coverPhotoId != null) return
-        val role = dao.allPhotos().firstOrNull { it.id == photoId }?.role ?: return
+        val role = dao.photo(photoId)?.role ?: return
         if (AutoCover.makesCover(item.type, role)) {
             dao.setCover(item.id, photoId, now())
             log.i("Photo", "Photo $photoId is now the display picture of ${item.id}")
@@ -608,3 +667,12 @@ data class PhotoInfo(
     val sizeBytes: Long?,
     val takenAt: Long?,
 )
+
+/** What Edit details changes on an item (#269 D5); everything else stays as the database has it. Pure, for tests. */
+internal object EditedFields {
+    fun onto(current: Item, edited: Item): Item = current.copy(
+        type = edited.type, nameJa = edited.nameJa, nameRomaji = edited.nameRomaji, placeName = edited.placeName,
+        address = edited.address, hoursText = edited.hoursText, notes = edited.notes, lat = edited.lat, lng = edited.lng,
+        coverLat = edited.coverLat, coverLng = edited.coverLng, placeKind = edited.placeKind,
+    )
+}
