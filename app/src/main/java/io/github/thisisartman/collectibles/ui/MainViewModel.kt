@@ -18,6 +18,8 @@ import io.github.thisisartman.collectibles.data.SavedTrip
 import io.github.thisisartman.collectibles.data.TripStore
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import io.github.thisisartman.collectibles.location.Fix
 import io.github.thisisartman.collectibles.location.LocationSource
 import io.github.thisisartman.collectibles.location.distanceM
@@ -531,8 +533,10 @@ class MainViewModel @Inject constructor(
         val list = uris.distinct()
         addPhotosJob?.cancel()
         _addPhotos.value = AddPhotosState(list.size)
-        val known = io.github.thisisartman.collectibles.data.PhotoSuggest.known(rows.value.map { it.item })
         addPhotosJob = viewModelScope.launch {
+            // The items once the database has answered: a share that starts the app cold came here before they loaded,
+            // so every read name looked new and was offered as a custom spot (Poco, 2026-12-08: Yahiko's Ekitag)
+            val known = io.github.thisisartman.collectibles.data.PhotoSuggest.known(rowsOrNull.filterNotNull().first().map { it.item })
             val t0 = System.currentTimeMillis()
             var reads: List<io.github.thisisartman.collectibles.data.PhotoSuggest.Read> = emptyList()
             val found = arrayOfNulls<io.github.thisisartman.collectibles.data.PhotoSuggest.Suggestion>(list.size)
