@@ -102,6 +102,15 @@ class PlacePictureTest {
         assertEquals("tag.jpg", Places.picture(things))
     }
 
+    @Test fun anEkitagKeptAsTheStampsCoverCounts() {
+        // Urasa (Poco, 2026-12-08): the plain cut sits on the stamp as its cover, an older titled one on the Ekitag
+        val things = listOf(
+            row("stamp", ItemType.EKI_STAMP, firstAt = 100, first = "stamp.jpg", cover = "plain.jpg", coverRole = PhotoKind.EKITAG),
+            row("tag", ItemType.EKITAG, firstAt = 200, first = "titled.jpg"),
+        )
+        assertEquals("plain.jpg", Places.picture(things))
+    }
+
     @Test fun aCoverYouChoseStillBeatsTheEkitag() {
         val things = listOf(
             row("stamp", ItemType.EKI_STAMP, firstAt = 100, first = "stamp.jpg", cover = "platform.jpg", coverRole = PhotoKind.PLACE),
