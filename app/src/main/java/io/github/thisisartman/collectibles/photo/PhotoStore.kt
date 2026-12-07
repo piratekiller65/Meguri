@@ -144,6 +144,17 @@ object PhotoStore {
     }
 
     /**
+     * An Ekitag picture made again the current way ([EkitagArt.crop]) from [sourceUri] (its kept screenshot, or the
+     * picture as it is), under a new file name; its content_uri, or null when no stamp is found or it can't be written.
+     */
+    fun recutEkitag(context: Context, sourceUri: String, photoId: String, now: Long = System.currentTimeMillis()): String? {
+        val src = load(context, sourceUri, LONG_SIDE) ?: return null
+        val out = runCatching { EkitagArt.crop(src) }.getOrNull()
+        src.recycle()
+        return out?.let { write(context, PhotoNames.edited(photoId, now), it) }
+    }
+
+    /**
      * [src] turned, straightened and cut by [edit]; with a [PhotoEdit.quad], turned and its four corners warped to a
      * rectangle (#294). Cleaned when [PhotoEdit.clean] says so (#295), before a circle is cut, since cleaning paints
      * every pixel solid.
