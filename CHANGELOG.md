@@ -4,7 +4,16 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 
 ## [Unreleased]
 
-### Everything so far
+## [0.8.2] - 2026-12-08
+
+### Highlights
+- Add many photos at once: Meguri reads them on the phone and shows a review before anything is added
+- Catalogue, now inside Settings › Data & backup: one list of regions, Download all, and a queue you can cancel (#321)
+- Your lists: import your own list of places from a template file (#326)
+- Spots: say what one of your own places is, with its icon on the map
+- Check for updates in Help and about, with a daily check and an update channel
+
+### Everything in this release
 - New collectible: "From your photos" reads many photos at once on the phone and shows them in a review before anything is added: Ready (sure matches), Ready, uncategorised (a station read off an Ekitag screenshot that isn't in your regions, added as a Spot of your own) and Check these (not ticked). Each photo can be changed, dated or skipped; finds are dated from the tag, else from the photo
 - Spots: "What is this place?" chips (Station, City or town, Shrine or temple, Roadside station, Dam, Spot) set what one of your own places is, and its icon on the map and in lists (schema 10)
 - Help and about: Check for updates, Last checked, Automatically check for updates (once a day) and Update channel (Stable or Pre-release), with a new-version sheet
@@ -15,6 +24,15 @@ All notable changes to Meguri are listed here, newest first. Versions follow [Se
 - A second photo of a kind sits right after that kind's square, not after the empty squares
 - The place page's first tip mentions Cover only where there is a manhole card
 - Settings › Catalogue is one list of regions: each region is a compact row with its counts, size and state (Downloaded, Downloaded, no map, Update available, Not downloaded, Waiting, Downloading), regions on this phone first. Tap one to see its parts, each with its own size and Download, Update or Remove: cards and stamps, the offline map and that prefecture's card pictures. It replaces the Regions, Installed catalogues and Card pictures rows; Load catalogue (CSV) is in the page's menu. Download all and Update all download one region at a time in a queue shown on the rows, and a waiting or downloading region can be cancelled. On mobile data the offline map still starts unticked (#321)
+- Catalogue moved inside Settings › Data & backup, after Your Photos; Back returns to Data & backup
+- Your lists: a place list you fill in from a template file is imported into Catalogue and its places appear like any other (#326)
+- English dates read day first everywhere ("3 Apr 2026"), and parts of a line are joined with commas
+- Settings pages on phones open at their top; Back after changing a photo's sheet asks before dropping the change
+- Titled Ekitag pictures have no black corners; the tour's step 4 reads "Add" with the + icon; tips show the real button icons
+- Goshuin and Museum stamps show a count in a filled circle, as they have no fixed total
+- "Collected on": a calendar button beside Collect logs a find on a day you pick
+- Fixes from the trial runs: a blank map at one place, a place's name shown twice, Nearby during a search, location switched off, the Get-off alert after a trip, and Rapid check counting "No stamp here" places
+- Sharing a photo into Meguri while it was closed no longer offers things you already have as new Spots
 
 ## [0.8.1] - 2026-12-04
 

@@ -1,0 +1,1 @@
+New: add many photos at once and check what Meguri read before adding. Catalogue is inside Data & backup, with Download all. Import your own place lists. Spots know what kind of place they are. Check for updates in Help and about. Day-first dates and many fixes from the trial runs.
