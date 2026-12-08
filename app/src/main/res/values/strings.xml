@@ -711,11 +711,11 @@
     <string name="privacy_online">Online services</string>
     <string name="privacy_online_sub">Meguri connects to these services only when you use the feature listed. Tap a name to open the service, or the button for its privacy policy.</string>
     <string name="privacy_tiles">Map tiles outside the offline pack: the area you look at</string>
-    <string name="privacy_places">Place search, when adding or editing a collectible and for places in a pasted Google Maps link: the name, and the area around your position (about 50 km, from a position rounded to about 1 km) so nearby places come first</string>
+    <string name="privacy_places">Place search, when adding or editing a collectible and for places in a Google Maps link and stops for a car trip: the name, and the area around your position (about 50 km, from a position rounded to about 1 km) so nearby places come first</string>
     <string name="privacy_feedback">Send feedback, when you use it: your note, screenshots you add, the app version and phone model, and the app log if you tick it, mailed to the developer from your mail app</string>
     <string name="privacy_exact">Backups, the safety copies Meguri keeps before a restore or import, and the Trip Report CSV hold exact positions and times. Share them with care.</string>
     <string name="privacy_cards">Card Pictures, when you tap Download: the card codes</string>
-    <string name="privacy_directions">Directions open Google Maps with the place. A Google Maps link pasted into Trip is opened once to see where it leads</string>
+    <string name="privacy_directions">Directions open Google Maps with the place. A Google Maps link pasted or shared into Trip is opened once to see where it leads</string>
     <string name="privacy_play">Position for alerts and the card scanner run through Google Play services on this phone</string>
     <string name="photo_cover_auto">The first photo is shown until you choose one.</string>
     <string name="photo_cover_keep">Keep as cover photo</string>
@@ -979,4 +979,5 @@
     <string name="privacy_route">Road routes for car trips, when you plan one: the positions of the stops</string>
     <string name="trip_stop_chip">Stop</string>
     <string name="trip_if_stop">if you stop</string>
+    <string name="trip_link_replaced">The link replaced the trip</string>
 </resources>

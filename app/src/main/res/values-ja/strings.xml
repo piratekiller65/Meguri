@@ -692,11 +692,11 @@
     <string name="privacy_online">オンラインサービス</string>
     <string name="privacy_online_sub">Meguriがこれらのサービスに接続するのは、書かれている機能を使ったときだけです。名前をタップするとサービスが、ボタンでプライバシーポリシーが開きます。</string>
     <string name="privacy_tiles">オフライン地図の外の地図タイル：見ている範囲</string>
-    <string name="privacy_places">場所検索（アイテムの追加・編集時と、貼ったGoogleマップのリンクの場所）：名前と、近くの場所を先に出すための現在地周辺の範囲（約50 km。現在地は約1 km単位に丸めて送ります）</string>
+    <string name="privacy_places">場所検索（アイテムの追加・編集時と、Googleマップのリンクの場所、車の旅の立ち寄り先）：名前と、近くの場所を先に出すための現在地周辺の範囲（約50 km。現在地は約1 km単位に丸めて送ります）</string>
     <string name="privacy_feedback">フィードバックを送る（使ったとき）：メモ、追加したスクリーンショット、アプリのバージョンと端末名、選んだ場合はアプリのログを、メールアプリから開発者へ送ります</string>
     <string name="privacy_exact">バックアップ、復元や読み込みの前にMeguriが残す控え、トリップレポートのCSVには、正確な位置と日時が入っています。共有するときはご注意ください。</string>
     <string name="privacy_cards">「ダウンロード」を押したときのカード画像：カード番号</string>
-    <string name="privacy_directions">経路はGoogleマップで場所を開きます。トリップに貼ったGoogleマップのリンクは、行き先を調べるために一度開きます</string>
+    <string name="privacy_directions">経路はGoogleマップで場所を開きます。トリップに貼った・共有したGoogleマップのリンクは、行き先を調べるために一度開きます</string>
     <string name="privacy_play">通知のための現在地とカードスキャンは、スマホのGoogle Playサービスを使います</string>
     <string name="photo_cover_auto">選ぶまでは最初の写真を表示します。</string>
     <string name="photo_cover_keep">カバー写真のままにする</string>
@@ -956,4 +956,5 @@
     <string name="privacy_route">車の旅の道路ルート（計画したとき）: 立ち寄り先の位置</string>
     <string name="trip_stop_chip">寄る</string>
     <string name="trip_if_stop">寄れば</string>
+    <string name="trip_link_replaced">リンクでトリップを置き換えました</string>
 </resources>

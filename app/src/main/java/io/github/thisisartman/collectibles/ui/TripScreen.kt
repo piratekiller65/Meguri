@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -279,7 +280,9 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             },
         )
         // Each part: From and To by train, with a swap; the places by car. The tour's Trip step points at the first
-        // (#236), and the first Trip's tip (#315)
+        // (#236), and the first Trip's tip (#315). It scrolls with the stops, so a trip in several parts leaves room
+        @Composable
+        fun Editor() = Column(Modifier.fillMaxWidth()) {
         parts.forEachIndexed { i, part ->
             Row(
                 Modifier.fillMaxWidth().then(if (i == 0) Modifier.tourTarget(TourStep.TRIP).tipAnchor(TipId.TRIP) else Modifier)
@@ -350,24 +353,37 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         // How far from a stop counts as near, for the list, the counts and the map (owner, 2026-12-09)
         if (parts.all { it.complete }) RadiusRow(radiusM) { radiusM = it }
         if (routing) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
+        }
         val railMissing = parts.any { it is TripPart.Rail && !it.complete }
         when {
             // Lines come with a region download; with none on the phone the picker would be empty (#275)
-            noLines && railMissing -> { NoLines(openRegions); Spacer(Modifier.weight(1f, fill = fillList)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
-            parts.any { !it.complete } -> { Hint(stringResource(if (railMissing) R.string.trip_empty else R.string.trip_road_more)); Spacer(Modifier.weight(1f, fill = fillList)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
-            plan == null -> { Hint(stringResource(R.string.trip_no_route)); Spacer(Modifier.weight(1f, fill = fillList)); StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ } }
+            noLines && railMissing -> {
+                Column(Modifier.weight(1f, fill = fillList).verticalScroll(androidx.compose.foundation.rememberScrollState())) { Editor(); NoLines(openRegions) }
+                StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ }
+            }
+            parts.any { !it.complete } || plan == null -> {
+                Column(Modifier.weight(1f, fill = fillList).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    Editor()
+                    Hint(stringResource(if (plan == null && parts.all { it.complete }) R.string.trip_no_route else if (railMissing) R.string.trip_empty else R.string.trip_road_more))
+                }
+                StopWhileOn(tripOn, until) { TripModeService.stop(context); tick++ }
+            }
             else -> {
                 val p = plan
-                if (showMap) RouteMap(Modifier.fillMaxWidth().height(200.dp).padding(top = 4.dp), inCard = false, bottomInset = 0.dp)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(if (hasRoad) R.string.trip_summary_stops else R.string.trip_summary, p.stops.size, p.toCollect), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    OutlinedButton(onClick = onAlready, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(painterResource(R.drawable.ic_history), contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.trip_already))
-                    }
-                }
+                // The map under the top bar on a phone; the parts and stops scroll below it
+                if (showMap) RouteMap(Modifier.fillMaxWidth().height(180.dp), inCard = false, bottomInset = 0.dp)
                 LazyColumn(Modifier.weight(1f, fill = fillList).fillMaxWidth()) {
+                    item(key = "editor") { Editor() }
+                    item(key = "summary") {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(if (hasRoad) R.string.trip_summary_stops else R.string.trip_summary, p.stops.size, p.toCollect), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                            OutlinedButton(onClick = onAlready, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                                Icon(painterResource(R.drawable.ic_history), contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.trip_already))
+                            }
+                        }
+                    }
                     // By place in the trip: a station can come twice (there by train, back by car)
                     itemsIndexed(p.stops, key = { n, s -> "$n:${s.stationId}" }) { n, s ->
                         StopRow(
@@ -469,7 +485,24 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         val missedText = stringResource(R.string.trip_link_missed)
         // The link plans the part still open, or else replaces the trip
         val target = parts.indexOfLast { !it.complete }.takeIf { it >= 0 }
-        fun put(p: TripPart) = if (target != null) setPart(target, p) else setParts(listOf(p))
+        val replacedText = stringResource(R.string.trip_link_replaced)
+        // The part still open takes the link; a drive goes on after a planned trip (train, then the car); otherwise
+        // the link is a new trip, and the old one comes back with Undo
+        fun put(p: TripPart) {
+            when {
+                target != null -> setPart(target, p)
+                p is TripPart.Road && plan != null -> setParts(parts + p)
+                else -> {
+                    val was = TripUndo(partsText, getOff)
+                    val had = plan != null
+                    setParts(listOf(p))
+                    if (had) scope.launch {
+                        val r = snackbar.showSnackbar(replacedText, context.getString(R.string.undo), duration = SnackbarDuration.Short)
+                        if (r == SnackbarResult.ActionPerformed) { partsText = was.parts; resetOff = false; getOff = was.getOff }
+                    }
+                }
+            }
+        }
         LinkDialog(
             initial = sharedLink,
             read = { vm.readLink(it, ja) },

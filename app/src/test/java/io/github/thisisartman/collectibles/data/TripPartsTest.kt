@@ -122,6 +122,20 @@ class TripPartsTest {
         assertEquals(listOf(TripPart.Rail("a", "b", true)), t.allParts)
     }
 
+    @Test fun aLongDriveWithManyThingsIsQuickAndStillFindsWhatIsAlongIt() {
+        // About 150 km due north, its shape a point every 100 m, and 5000 things spread over a wide area
+        val shape = (0..1500).map { 36.0 + it * 0.0009 to 139.0 }
+        val road = TripPart.Road(listOf(RoadPoint("S", 36.0, 139.0), RoadPoint("E", 36.0 + 1500 * 0.0009, 139.0)), shape)
+        val rnd = java.util.Random(7)
+        val many = (0 until 5000).map { row("x$it", ItemType.PLACE, 35.0 + rnd.nextDouble() * 3, 137.5 + rnd.nextDouble() * 3) }
+        val beside = row("beside", ItemType.ROADSIDE_STATION, 36.6, 139.01) // ~900 m east of the road, ~66 km from either end
+        val t0 = System.nanoTime()
+        val plan = TripRules.planTrip(listOf(road), ::legs, many + beside, emptySet())!!
+        val ms = (System.nanoTime() - t0) / 1e6
+        assertTrue("beside" in plan.stops.first().along.map { it.row.item.id })
+        assertTrue("took $ms ms", ms < 1_500)
+    }
+
     @Test fun aDrivingLinkKeepsItsStopsInOrder() {
         val t = MapsLink.parse("https://www.google.com/maps/dir/?api=1&origin=37.0,139.0&destination=37.0,139.1&waypoints=37.0,139.03%7C37.0,139.06&travelmode=driving")!!
         assertEquals("driving", t.mode)

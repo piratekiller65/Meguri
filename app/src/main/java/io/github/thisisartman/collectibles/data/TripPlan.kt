@@ -95,8 +95,8 @@ object TripRules {
         val byId = rows.associateBy { it.item.id }
         val specs = mutableListOf<Spec>()
         val path = mutableListOf<Pair<Double, Double>>()
-        // A road part's shape, thinned, with the range of its stops in [specs]
-        val roads = mutableListOf<Triple<List<Pair<Double, Double>>, Int, Int>>()
+        // A road part's shape, thinned, with the range of its stops in [specs] and the box it lies in
+        val roads = mutableListOf<Road>()
         fun add(s: Spec) {
             val prev = specs.lastOrNull()
             // The next part starts where the last ended: one stop, the change
@@ -123,7 +123,7 @@ object TripRules {
                 part.points.forEach { p -> add(Spec(p.id, null, null, p.lat, p.lng, p.name, true, pi)) }
                 val shape = part.shape.ifEmpty { part.points.map { it.lat to it.lng } }
                 path += shape
-                roads += Triple(thin(shape), maxOf(0, first - 1), specs.size)
+                roads += Road(thin(shape), maxOf(0, first - 1), specs.size, radiusM)
             }
         }
         if (specs.isEmpty()) return null
@@ -140,7 +140,10 @@ object TripRules {
             val bestM = best?.let { distanceM(it.lat!!, it.lng!!, lat, lng) }
             if (best != null && bestM!! <= radiusM) { near.getOrPut(best.id) { mutableListOf() } += r to bestM; continue }
             // Near the road between stops: listed after the stop before it, to stop at if you like
-            for ((shape, from, until) in roads) {
+            for (road in roads) {
+                // Most things are nowhere near a given road: a box check first (a 150 km drive is ~1000 stretches)
+                if (!road.covers(lat, lng)) continue
+                val (shape, from, until) = Triple(road.shape, road.from, road.until)
                 val (m, at) = toPath(shape, lat, lng, radiusM) ?: continue
                 val stopsHere = specs.subList(from, until).filter { it.lat != null }
                 val before = stopsHere.lastOrNull { s -> nearestIndex(shape, s.lat!!, s.lng!!) <= at } ?: stopsHere.firstOrNull() ?: continue
@@ -161,6 +164,17 @@ object TripRules {
             )
         }
         return TripPlan(stops, path)
+    }
+
+    /** A road part for [planTrip]: its thinned shape, its stops' range, and its box widened by the radius. */
+    private class Road(val shape: List<Pair<Double, Double>>, val from: Int, val until: Int, radiusM: Double) {
+        private val dLat = radiusM / 111_320.0
+        private val minLat = shape.minOf { it.first } - dLat
+        private val maxLat = shape.maxOf { it.first } + dLat
+        private val dLng = dLat / Math.cos(Math.toRadians(maxOf(kotlin.math.abs(minLat), kotlin.math.abs(maxLat)).coerceAtMost(85.0)))
+        private val minLng = shape.minOf { it.second } - dLng
+        private val maxLng = shape.maxOf { it.second } + dLng
+        fun covers(lat: Double, lng: Double) = lat in minLat..maxLat && lng in minLng..maxLng
     }
 
     /** Points of a road shape about 150 m apart or more: enough to tell what is near the road, far fewer to check. */

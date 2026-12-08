@@ -40,7 +40,11 @@ sealed interface AppRequest {
                     androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
                         ?.let { return Share(listOf(it)) }
                     // Text with a web address in it: only read as a link, never run
-                    intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.contains("http") }?.let { return TripLink(it.take(4_000)) }
+                    intent.getStringExtra(Intent.EXTRA_TEXT)?.take(4_000)?.takeIf { t ->
+                        io.github.thisisartman.collectibles.data.MapsLink.findUrl(t)?.let { u ->
+                            io.github.thisisartman.collectibles.data.MapsLink.isShort(u) || io.github.thisisartman.collectibles.data.MapsLink.parse(u) != null
+                        } == true
+                    }?.let { return TripLink(it) }
                 }
                 Intent.ACTION_SEND_MULTIPLE -> androidx.core.content.IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
                     ?.takeIf { it.isNotEmpty() }?.let { return Share(it.toList()) }
