@@ -475,10 +475,7 @@ fun NearbyScreen(
     val tripPlan by vm.tripPlan.collectAsStateWithLifecycle()
     val onTrip = tripPlan != null && tripUntil > System.currentTimeMillis()
     var tripAll by rememberSaveable { mutableStateOf(false) }
-    val tripRoute = remember(tripPlan, rows) {
-        val byId = rows.associateBy { it.item.id }
-        tripPlan?.stops.orEmpty().mapNotNull { st -> byId[st.stationId]?.item?.let { i -> i.lat?.let { la -> i.lng?.let { la to it } } } }
-    }
+    val tripRoute = remember(tripPlan) { tripPlan?.path.orEmpty() }
     val tripPins = remember(tripPlan, rows) {
         val ids = tripPlan?.atStopIds.orEmpty()
         rows.filter { it.item.id in ids && !it.noneHere }.mapNotNull { it.toPin() }

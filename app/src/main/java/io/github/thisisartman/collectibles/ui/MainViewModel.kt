@@ -15,6 +15,7 @@ import io.github.thisisartman.collectibles.data.MapsLink
 import io.github.thisisartman.collectibles.data.PlaceLookup
 import io.github.thisisartman.collectibles.data.RailGraph
 import io.github.thisisartman.collectibles.data.SavedTrip
+import io.github.thisisartman.collectibles.data.legsFor
 import io.github.thisisartman.collectibles.data.TripStore
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -59,6 +60,8 @@ data class AroundHere(val near: List<Around>, val elsewhere: List<CollectionSumm
 sealed interface LinkRead {
     data class Ends(val from: Pair<String, Double>?, val to: Pair<String, Double>?, val mode: String?) : LinkRead
     data object NotALink : LinkRead
+    /** A driving link (owner, 2026-12-09): its places in order, as a road part; [missed] places could not be found. */
+    data class Road(val points: List<io.github.thisisartman.collectibles.data.RoadPoint>, val missed: Int) : LinkRead
     /** A short link that could not be opened: it needs the network once. */
     data object Offline : LinkRead
 }
@@ -354,10 +357,10 @@ class MainViewModel @Inject constructor(
     val tripPlan: StateFlow<io.github.thisisartman.collectibles.data.TripPlan?> =
         kotlinx.coroutines.flow.combine(trips.trip, rows, railGraph) { t, r, g ->
             t?.let { trip ->
-                val avoid = if (trip.localOnly) setOf(RailGraph.SHINKANSEN) else emptySet()
-                g.route(trip.from, trip.to, avoid = avoid)?.let {
-                    io.github.thisisartman.collectibles.data.TripRules.plan(it, r, trip.getOff, trip.radiusM, boarding = trip.from)
-                }
+                io.github.thisisartman.collectibles.data.TripRules.planTrip(
+                    trip.allParts, { p -> g.legsFor(p) },
+                    r, trip.getOff, trip.radiusM,
+                )
             }
         }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -374,6 +377,24 @@ class MainViewModel @Inject constructor(
         trips.clear()
     }
     fun currentTrip() = trips.current()
+
+    /**
+     * A name for a place in a link that has only a position: the station, else the collectible, within 300 m of it,
+     * else the position itself (Poco, 2026-12-09: stops read "37.1681, 138.9219").
+     */
+    private fun nameNear(lat: Double, lng: Double, japanese: Boolean): String {
+        val near = rows.value.mapNotNull { r ->
+            val la = r.item.lat ?: return@mapNotNull null
+            val ln = r.item.lng ?: return@mapNotNull null
+            (r to io.github.thisisartman.collectibles.location.distanceM(lat, lng, la, ln)).takeIf { it.second <= 300.0 }
+        }
+        val pick = near.filter { io.github.thisisartman.collectibles.data.TripRules.isStationStamp(it.first.item.type) }.minByOrNull { it.second }
+            ?: near.minByOrNull { it.second }
+        return pick?.first?.item?.displayName(japanese) ?: String.format(java.util.Locale.US, "%.4f, %.4f", lat, lng)
+    }
+
+    /** A Google Maps link shared to the app, for the Trip page to read (2026-12-09). */
+    val tripLink = MutableStateFlow<String?>(null)
     /** The route Trip mode ran with on a day, for the report (#276). */
     fun tripRanOn(dayStart: Long) = trips.ranOn(dayStart)
 
@@ -650,6 +671,19 @@ class MainViewModel @Inject constructor(
         val raw = MapsLink.findUrl(text) ?: return LinkRead.NotALink
         val url = if (MapsLink.isShort(raw)) MapsLink.resolve(raw) ?: return LinkRead.Offline else raw
         val t = MapsLink.parse(url) ?: return LinkRead.NotALink
+        // By car: every place in the link becomes a road stop, found by its position or, failing that, its name
+        if (t.mode == "driving") {
+            var missed = 0
+            val points = t.stops.mapNotNull { e ->
+                val name = e.name?.substringBefore(',')?.trim()?.ifEmpty { null }
+                val pos = if (e.hasPosition) e.lat!! to e.lng!! else e.name?.let { n ->
+                    PlaceLookup.search(n, here.value.fix?.lat, here.value.fix?.lng, japanese).firstOrNull()?.let { it.lat to it.lng }
+                }
+                if (pos == null) { missed++; null }
+                else io.github.thisisartman.collectibles.data.RoadPoint(name ?: nameNear(pos.first, pos.second, japanese), pos.first, pos.second)
+            }
+            return LinkRead.Road(points, missed)
+        }
         val graph = railGraph.value
         val stations = rows.value.filter { graph.has(it.item.id) && it.item.lat != null && it.item.lng != null }
         suspend fun snap(e: LinkEnd?): Pair<String, Double>? {
