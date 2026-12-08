@@ -696,10 +696,14 @@ private fun ThingSheet(
             else photos.firstOrNull { it.contentUri == picture }
             if (big && picture != null) FullscreenPhoto(picture, onClose = { big = false }, onEdit = ownPhoto?.let { p -> { big = false; onTidy(p, EditStart.NONE) } })
             Spacer(Modifier.width(12.dp))
+            // A station's stamp or Ekitag is named after the station, which the page already says: its sheet leads with
+            // what it is, "Station stamp", and the station under it (owner, 2026-12-09)
+            val stampOfStation = item.type == io.github.thisisartman.collectibles.data.ItemType.EKI_STAMP ||
+                item.type == io.github.thisisartman.collectibles.data.ItemType.EKITAG
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        item.cardTitle(ja).first, Modifier.weight(1f, fill = false),
+                        if (stampOfStation) kindName(item) else item.cardTitle(ja).first, Modifier.weight(1f, fill = false),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (t.collected) {
@@ -707,7 +711,7 @@ private fun ThingSheet(
                         Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.state_collected), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                     }
                 }
-                Text(kindName(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (stampOfStation) item.cardTitle(ja).first else kindName(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             ThingMenu(t, onEdit = { suggest = null; editing = true }, onRemove = { confirmRemove = true }, vm)
             IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.place_close)) }
