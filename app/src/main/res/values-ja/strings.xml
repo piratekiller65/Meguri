@@ -734,6 +734,10 @@
     <string name="regions_remove">削除</string>
     <string name="regions_remove_title">%1$sを削除しますか？</string>
     <string name="regions_remove_text">地図と、まだ集めていない・編集していない・印をつけていないものが削除されます。記録・写真・編集はそのまま残ります。</string>
+    <plurals name="regions_remove_count">
+        <item quantity="other">まだ集めていない%d件が合計から消えます。</item>
+    </plurals>
+    <string name="regions_remove_builtin">この地域はアプリに入っていたものです。もう一度ダウンロードすればいつでも戻せます。</string>
     <string name="regions_note">オフライン地図がない地域は、オンラインで地図を読み込みます。</string>
     <!-- Send feedback (2026-11-15) -->
     <string name="feedback_title">フィードバックを送る</string>

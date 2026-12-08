@@ -755,6 +755,11 @@
     <string name="regions_remove">Remove</string>
     <string name="regions_remove_title">Remove %1$s?</string>
     <string name="regions_remove_text">The map and anything you haven\'t collected, edited or marked go. Your finds, photos and edits stay.</string>
+    <plurals name="regions_remove_count">
+        <item quantity="one">%d place you haven\'t collected goes from your totals.</item>
+        <item quantity="other">%d places you haven\'t collected go from your totals.</item>
+    </plurals>
+    <string name="regions_remove_builtin">This region came with the app. Download it again any time to bring them back.</string>
     <string name="regions_note">Without the offline map, the map loads online for that area.</string>
     <!-- Send feedback (2026-11-15) -->
     <string name="feedback_title">Send feedback</string>
