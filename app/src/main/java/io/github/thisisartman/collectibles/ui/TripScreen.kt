@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -113,6 +114,8 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
     var to by rememberSaveable { mutableStateOf(saved?.to) }
     var localOnly by rememberSaveable { mutableStateOf(saved?.localOnly ?: false) }
     var getOff by rememberSaveable { mutableStateOf(saved?.getOff?.toList() ?: emptyList()) }
+    // How far from a stop counts as near (owner, 2026-12-09): one value for the whole trip, 2 km to start with
+    var radiusM by rememberSaveable { mutableStateOf(saved?.radiusM ?: TripRules.RADIUS_M) }
     var picking by remember { mutableStateOf<Boolean?>(null) } // true: choosing From, false: To
     var linkOpen by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
@@ -131,19 +134,20 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
     val local = remember(graph, from, to) { from?.let { f -> to?.let { t -> graph.route(f, t, avoid = setOf(RailGraph.SHINKANSEN)) } } }
     val both = fast != null && local != null && fast != local
     val legs: List<Leg>? = if (localOnly && local != null) local else fast ?: local
-    val plan: TripPlan? = remember(legs, rows, getOff) { legs?.let { TripRules.plan(it, rows, getOff.toSet()) } }
+    val plan: TripPlan? = remember(legs, rows, getOff, radiusM, from) { legs?.let { TripRules.plan(it, rows, getOff.toSet(), radiusM, boarding = from) } }
 
-    // A new pair of ends: get off at both, by default
+    // A new pair of ends: you get off at the last station; the first is where you get on, and counts as a stop too
+    // (owner, 2026-12-08)
     fun setEnds(f: String?, t: String?) {
         from = f; to = t
-        getOff = listOfNotNull(f, t)
+        getOff = listOfNotNull(t)
     }
 
     // Today's plan is kept for Trip mode and "Already went", and forgets itself at midnight
-    LaunchedEffect(from, to, localOnly, getOff, legs) {
+    LaunchedEffect(from, to, localOnly, getOff, legs, radiusM) {
         val f = from; val t = to; val l = legs
         if (f != null && t != null && l != null) {
-            vm.saveTrip(SavedTrip(f, t, localOnly && local != null, getOff.toSet(), l.passed().map { it.first }, AlertSettings.endOfDay())); alerts.geofences.refreshInBackground()
+            vm.saveTrip(SavedTrip(f, t, localOnly && local != null, getOff.toSet(), l.passed().map { it.first }, AlertSettings.endOfDay(), radiusM)); alerts.geofences.refreshInBackground()
         }
     }
 
@@ -215,6 +219,8 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.trip_link_paste))
         }
+        // How far from a stop counts as near, for the list, the counts and the map (owner, 2026-12-09)
+        if (from != null && to != null) RadiusRow(radiusM) { radiusM = it }
         if (both) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !localOnly, onClick = { localOnly = false }, label = { Text(stringResource(R.string.trip_shinkansen)) },
@@ -336,6 +342,25 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         )
     }
 }
+
+/** The trip's radius as chips: 500 m, 1 km, 2 km, 3 km, 5 km. */
+@Composable
+private fun RadiusRow(radiusM: Double, onPick: (Double) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(R.string.trip_radius), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TripRules.RADII.forEach { m ->
+            FilterChip(selected = m == radiusM, onClick = { onPick(m) }, label = { Text(radiusLabel(m)) })
+        }
+    }
+}
+
+/** "500 m", "2 km": whole numbers, as on the chips. */
+@Composable
+fun radiusLabel(m: Double): String =
+    if (m < 1000) stringResource(R.string.m, m.toInt().toString()) else stringResource(R.string.km, (m / 1000).toInt().toString())
 
 /** A link end further than this from its station is "off the bundled lines". */
 private const val FAR_M = 3_000.0

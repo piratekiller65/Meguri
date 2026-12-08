@@ -288,7 +288,10 @@
     <string name="trip_link_missing">リンクの出発地か到着地に、アプリの路線の駅が見つかりません。</string>
     <string name="trip_link_far">アプリの路線で一番近い駅は%1$sです（リンクの場所から%2$s）。</string>
     <string name="trip_link_mode">リンクは%1$sの経路です。アプリは2つの駅の間の電車を計画します。</string>
-    <string name="trip_empty">路線から2 km以内の集められるものを表示します。</string>
+    <string name="trip_empty">路線の駅の近くで集められるものを表示します。</string>
+    <string name="trip_radius">範囲</string>
+    <string name="nearby_trip_only">降りる駅の近く</string>
+    <string name="nearby_trip_all">すべて表示</string>
     <string name="trip_no_lines">この端末にはまだ路線がありません。路線は地域と一緒にダウンロードされます。</string>
     <string name="trip_no_route">アプリの路線では、この2駅はつながっていません。</string>
     <string name="trip_shinkansen">新幹線</string>

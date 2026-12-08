@@ -289,7 +289,10 @@
     <string name="trip_link_missing">The link has no start or end that matches a station on the lines in the app.</string>
     <string name="trip_link_far">%1$s is the nearest station on the lines in the app, %2$s from the place in the link.</string>
     <string name="trip_link_mode">The link is for %1$s; the app plans the train between the two stations.</string>
-    <string name="trip_empty">Shows what to collect within 2 km of the line.</string>
+    <string name="trip_empty">Shows what to collect near the stations on the line.</string>
+    <string name="trip_radius">Within</string>
+    <string name="nearby_trip_only">Near your stops</string>
+    <string name="nearby_trip_all">Show everything</string>
     <string name="trip_no_lines">No railway lines on this phone yet. They come with a region.</string>
     <string name="trip_no_route">These two stations are not joined by the lines in the app.</string>
     <string name="trip_shinkansen">Shinkansen</string>

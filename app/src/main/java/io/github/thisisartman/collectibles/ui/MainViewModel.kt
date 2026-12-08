@@ -347,6 +347,20 @@ class MainViewModel @Inject constructor(
     val railGraph: StateFlow<RailGraph> = lineStations.map { RailGraph.from(it) }
         .flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, RailGraph(emptyMap()))
 
+    /**
+     * Today's planned trip worked out with its radius and the station you get on at (owner, 2026-12-09), or null: the
+     * same plan the Trip page shows, for Already went and for the Nearby map while Trip mode runs.
+     */
+    val tripPlan: StateFlow<io.github.thisisartman.collectibles.data.TripPlan?> =
+        kotlinx.coroutines.flow.combine(trips.trip, rows, railGraph) { t, r, g ->
+            t?.let { trip ->
+                val avoid = if (trip.localOnly) setOf(RailGraph.SHINKANSEN) else emptySet()
+                g.route(trip.from, trip.to, avoid = avoid)?.let {
+                    io.github.thisisartman.collectibles.data.TripRules.plan(it, r, trip.getOff, trip.radiusM, boarding = trip.from)
+                }
+            }
+        }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     // Trip report (#61): the days with dated finds, and one day's finds
     val findTimes: StateFlow<List<Long>> = repo.findTimes().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     fun findsBetween(from: Long, to: Long) = repo.findsBetween(from, to)

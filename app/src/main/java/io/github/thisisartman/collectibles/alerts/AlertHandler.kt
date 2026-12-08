@@ -38,7 +38,8 @@ class AlertHandler @Inject constructor(
      * trip planned no station alerts at all. Places marked "No stamp here" never alert.
      */
     suspend fun candidates(): List<Item> {
-        val getOff = trips.current()?.getOff.orEmpty()
+        // The station you get on at counts as a stop too (owner, 2026-12-09): it is no longer ticked by default
+        val getOff = trips.current()?.let { it.getOff + it.from }.orEmpty()
         val places = dao.uncollectedPlaces().filter { it.type != ItemType.EKI_STAMP || it.id in getOff }
         // Ekitag follow the station rule too (#138): only those at a station you get off at today, found by place
         // (within 300 m), since an Ekitag and that station's stamp are separate items

@@ -567,9 +567,12 @@ fun MeguriMap(
             m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, leftPx + 40, 140, rightPx + 40, insetPx + 40), 600)
         }
     }
-    LaunchedEffect(fitTick) {
-        if (fitTick == 0) return@LaunchedEffect
+    // A fit asked for before the map is ready runs once it is (Nearby opening on a trip, Poco 2026-12-09)
+    var fitDone by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(fitTick, map) {
+        if (fitTick == 0 || fitTick == fitDone) return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
+        fitDone = fitTick
         // Pins at one place fit as one point, not a box of no size (trial 0.8.2, S24 F6.1)
         val pts = framing(pins, null, all = true)
         when {

@@ -20,6 +20,8 @@ data class SavedTrip(
     val getOff: Set<String>,
     val stations: List<String>,
     val untilMs: Long,
+    /** How far from a stop counts as near, from the Trip page (owner, 2026-12-09). */
+    val radiusM: Double = TripRules.RADIUS_M,
 )
 
 @Singleton
@@ -41,7 +43,7 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
         prefs.edit()
             .putString(K_FROM, t.from).putString(K_TO, t.to).putBoolean(K_LOCAL, t.localOnly)
             .putString(K_OFF, t.getOff.joinToString(SEP)).putString(K_STATIONS, t.stations.joinToString(SEP))
-            .putLong(K_UNTIL, t.untilMs)
+            .putLong(K_UNTIL, t.untilMs).putFloat(K_RADIUS, t.radiusM.toFloat())
             .apply()
         _trip.value = t
     }
@@ -72,13 +74,14 @@ class TripStore @Inject constructor(@ApplicationContext context: Context) {
         val until = prefs.getLong(K_UNTIL, 0L)
         if (System.currentTimeMillis() > until) return null
         fun list(k: String) = prefs.getString(k, "").orEmpty().split(SEP).filter { it.isNotEmpty() }
-        return SavedTrip(from, to, prefs.getBoolean(K_LOCAL, false), list(K_OFF).toSet(), list(K_STATIONS), until)
+        val radius = TripRules.snapRadius(prefs.getFloat(K_RADIUS, TripRules.RADIUS_M.toFloat()).toDouble())
+        return SavedTrip(from, to, prefs.getBoolean(K_LOCAL, false), list(K_OFF).toSet(), list(K_STATIONS), until, radius)
     }
 
     private companion object {
         const val SEP = "\u001f"
         const val K_FROM = "from"; const val K_TO = "to"; const val K_LOCAL = "local_only"
-        const val K_OFF = "get_off"; const val K_STATIONS = "stations"; const val K_UNTIL = "until"
+        const val K_OFF = "get_off"; const val K_STATIONS = "stations"; const val K_UNTIL = "until"; const val K_RADIUS = "radius_m"
     }
 }
 
