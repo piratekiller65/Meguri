@@ -405,7 +405,10 @@ fun NearbyScreen(
     // Back steps through the onboarding (seen on the emulator: it left the app mid-picker and the picks were lost)
     androidx.activity.compose.BackHandler(enabled = inOnboarding && onboarding.step != OnboardingStep.START) {
         when (onboarding.step) {
-            OnboardingStep.PERMISSIONS, OnboardingStep.REGIONS -> onboarding.step = OnboardingStep.START
+            OnboardingStep.ALREADY -> onboarding.step = OnboardingStep.START
+            // After "Add manually", Back returns to "How do you want to bring it in?"
+            OnboardingStep.PERMISSIONS, OnboardingStep.REGIONS ->
+                onboarding.step = if (onboarding.already) OnboardingStep.ALREADY else OnboardingStep.START
             // "N added to My book": Back does what its Done does (review B3, 2026-11-29)
             OnboardingStep.FINISHED -> { onboarding.step = OnboardingStep.START; onboarding.already = false }
             else -> {} // picker, loading, finish: stay

@@ -349,13 +349,17 @@
         <item quantity="other">取得</item>
     </plurals>
     <string name="onb_welcome">Meguriへようこそ</string>
-    <string name="onb_question">はじめから始めますか？それとも、持っているカード・スタンプ・御朱印を登録しますか？</string>
+    <string name="onb_question">はじめから始めますか？それとも、カード・スタンプ・御朱印をもう持っていますか？</string>
     <string name="onb_fresh">はじめから始める</string>
-    <string name="onb_fresh_sub">集める地域を選んで始めます</string>
-    <string name="onb_already">もう持っているものがある</string>
-    <string name="onb_already_sub">地域を選んでから、持っているものにチェックします</string>
-    <string name="onb_backup">Meguriのバックアップがある</string>
-    <string name="onb_backup_sub">バックアップファイルからコレクションを戻す</string>
+    <string name="onb_fresh_sub">ゼロから始めて、全部集めましょう</string>
+    <string name="onb_already">もうコレクションがある</string>
+    <string name="onb_already_sub">今のコレクションを、手で追加するか、Meguriのバックアップから取り込みます</string>
+    <string name="onb_backup">Meguriのバックアップを取り込む</string>
+    <string name="onb_backup_sub">Meguriのバックアップファイルからコレクションを戻します</string>
+    <string name="onb_backup_link">Meguriのバックアップがありますか？取り込む</string>
+    <string name="onb_already_how">どうやって取り込みますか？</string>
+    <string name="onb_manual">手で追加する</string>
+    <string name="onb_manual_sub">場所ごとに、持っているものをすばやく選べます。写真はあとで追加できます。</string>
     <string name="onb_perm_title">Meguriに必要な許可</string>
     <string name="onb_perm_sub">このあとAndroidが一つずつ確認します。設定からいつでも変更できます。</string>
     <string name="onb_perm_location">位置情報</string>

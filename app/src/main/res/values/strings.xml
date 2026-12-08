@@ -351,13 +351,17 @@
         <item quantity="other">finds</item>
     </plurals>
     <string name="onb_welcome">Welcome to Meguri</string>
-    <string name="onb_question">Are you starting fresh, or do you already have cards, stamps or goshuin to put in?</string>
+    <string name="onb_question">Are you starting fresh, or do you already have cards, stamps or goshuin?</string>
     <string name="onb_fresh">I\'m starting fresh</string>
-    <string name="onb_fresh_sub">Pick where you collect and start</string>
-    <string name="onb_already">I already have some</string>
-    <string name="onb_already_sub">Pick where you collect, then tick off what you have</string>
-    <string name="onb_backup">I have a Meguri backup</string>
-    <string name="onb_backup_sub">Bring your collection back from a backup file</string>
+    <string name="onb_fresh_sub">Start from zero, and collect it all</string>
+    <string name="onb_already">I already have a collection</string>
+    <string name="onb_already_sub">Import your existing collection, either manually or via an existing Meguri backup</string>
+    <string name="onb_backup">Import a Meguri backup</string>
+    <string name="onb_backup_sub">Bring your collection back from a Meguri backup file</string>
+    <string name="onb_backup_link">Have a Meguri backup? Import it</string>
+    <string name="onb_already_how">How do you want to bring it in?</string>
+    <string name="onb_manual">Add manually</string>
+    <string name="onb_manual_sub">Location by location, quickly select what you already have. You can add photos later.</string>
     <string name="onb_perm_title">What Meguri needs</string>
     <string name="onb_perm_sub">Android asks for each one next. You can change them any time in Settings.</string>
     <string name="onb_perm_location">Location</string>
