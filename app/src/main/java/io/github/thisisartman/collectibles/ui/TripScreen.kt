@@ -69,9 +69,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -293,7 +296,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 Icon(
                     painterResource(if (part is TripPart.Road) R.drawable.ic_car else if (parts.size > 1) R.drawable.ic_type_station else R.drawable.ic_route),
                     contentDescription = stringResource(if (part is TripPart.Road) R.string.trip_by_car else R.string.trip_by_train),
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp),
+                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp).semantics { heading() },
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     when (part) {
@@ -635,13 +638,13 @@ private fun StopRow(
                 FilterChip(
                     selected = stop.getOff,
                     onClick = onToggle,
-                    label = { Text(stringResource(if (stop.road) R.string.trip_stop_chip else R.string.trip_get_off)) },
+                    label = { Text(stringResource(if (stop.road) R.string.trip_stop_chip else R.string.trip_get_off), Modifier.clearAndSetSemantics {}) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_walk), contentDescription = null, modifier = Modifier.size(18.dp)) },
                     modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = desc },
                 )
             }
-            if (changeName != null) Text(stringResource(R.string.trip_change_to, changeName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            if (changeMode != null) Text(stringResource(if (changeMode) R.string.trip_change_car else R.string.trip_change_train), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (changeName != null) Text(stringResource(R.string.trip_change_to, changeName), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            if (changeMode != null) Text(stringResource(if (changeMode) R.string.trip_change_car else R.string.trip_change_train), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             stop.things.filter { it !== own }.forEach { t ->
                 val r = t.row
                 Row(
@@ -664,7 +667,7 @@ private fun StopRow(
                 }
             }
             // By car, what is near the road on the way to the next stop: not counted, but one tap makes it a stop
-            if (stop.along.isNotEmpty()) Text(stringResource(R.string.trip_along), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (stop.along.isNotEmpty()) Text(stringResource(R.string.trip_along), Modifier.padding(top = 6.dp).semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             stop.along.forEach { t ->
                 val r = t.row
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -685,7 +688,7 @@ private fun StopRow(
                     if (!r.collected) {
                         val stopDesc = stringResource(R.string.trip_stop_here_at, r.item.displayName(ja))
                         TextButton(onClick = { onStopHere(t) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = stopDesc }) {
-                            Text(stringResource(R.string.trip_stop_here))
+                            Text(stringResource(R.string.trip_stop_here), Modifier.clearAndSetSemantics {})
                         }
                     }
                 }
@@ -877,8 +880,11 @@ private fun RoadField(part: TripPart.Road, onClick: () -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.trip_by_car), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
+        val car = stringResource(R.string.trip_by_car)
+        val desc = if (part.points.isEmpty()) "$car, " + stringResource(R.string.trip_road_add)
+            else "$car, " + pluralStringResource(R.plurals.trip_road_desc, part.points.size, part.points.size, part.points.joinToString(", ") { it.name })
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).clearAndSetSemantics { contentDescription = desc }, verticalAlignment = Alignment.CenterVertically) {
+            Text(car, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
             Text(
                 if (part.points.isEmpty()) stringResource(R.string.trip_road_add) else part.points.joinToString(" → ") { it.name },
                 style = MaterialTheme.typography.bodyLarge,
@@ -935,8 +941,10 @@ private fun RoadDialog(
             LazyColumn(Modifier.heightIn(max = 480.dp)) {
                 itemsIndexed(pts, key = { n, p -> "$n:${p.id}" }) { n, p ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${n + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(24.dp))
-                        Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${n + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(24.dp))
+                            Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                         IconButton(onClick = { pts = pts.filterIndexed { j, _ -> j != n } }) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_road_remove, p.name))
                         }

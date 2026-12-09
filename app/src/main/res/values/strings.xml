@@ -962,6 +962,10 @@
     <string name="trip_summary_stops">%1$d stops, %2$d to collect</string>
     <string name="trip_road_more">Add at least two stops for the drive.</string>
     <string name="trip_road_title">Stops by car</string>
+    <plurals name="trip_road_desc">
+        <item quantity="one">%1$d stop: %2$s</item>
+        <item quantity="other">%1$d stops: %2$s</item>
+    </plurals>
     <string name="trip_road_add">Add a stop</string>
     <string name="trip_road_search">Search places</string>
     <string name="trip_road_here">Where you are</string>
