@@ -210,6 +210,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
     // The route on a map: on a phone above the stops, on a tablet behind the sheet (upright) or beside the plan
     @Composable
     fun RouteMap(modifier: Modifier, inCard: Boolean, bottomInset: androidx.compose.ui.unit.Dp) = MeguriMap(
+        description = stringResource(R.string.trip_map_desc),
         pins = routePins,
         here = here.fix?.let { it.lat to it.lng },
         route = routePts,
@@ -271,7 +272,7 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                         if (r == SnackbarResult.ActionPerformed) { partsText = was.parts; resetOff = false; getOff = was.getOff }
                     }
                 }) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_clear))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_clear_desc))
                 }
                 IconButton(onClick = { nav.navigate("trip-report") }) {
                     Icon(painterResource(R.drawable.ic_assessment), contentDescription = stringResource(R.string.trip_report))
@@ -287,18 +288,36 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
         @Composable
         fun Editor() = Column(Modifier.fillMaxWidth()) {
         parts.forEachIndexed { i, part ->
-            Row(
+            val car = part is TripPart.Road
+            // Each part on its own: a header line saying what it is, with its one action, and the fields at full width
+            // below (owner, 2026-12-10: the parts were cramped between the icon column and the buttons)
+            Column(
                 Modifier.fillMaxWidth().then(if (i == 0) Modifier.tourTarget(TourStep.TRIP).tipAnchor(TipId.TRIP) else Modifier)
-                    .padding(start = 16.dp, top = if (i == 0) 0.dp else 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(start = 16.dp, end = 4.dp, top = if (i == 0) 0.dp else 12.dp),
             ) {
                 if (i == 0) TipHost(TipId.TRIP, lines = listOf(TipLine(androidx.compose.material.icons.Icons.Outlined.Route, null, stringResource(R.string.tip_trip))))
-                Icon(
-                    painterResource(if (part is TripPart.Road) R.drawable.ic_car else if (parts.size > 1) R.drawable.ic_type_station else R.drawable.ic_route),
-                    contentDescription = stringResource(if (part is TripPart.Road) R.string.trip_by_car else R.string.trip_by_train),
-                    tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp).semantics { heading() },
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(if (car) R.drawable.ic_car else if (parts.size > 1) R.drawable.ic_type_station else R.drawable.ic_route),
+                        contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(if (car) R.string.trip_part_car else R.string.trip_part_train),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    )
+                    when {
+                        // A later part can be taken off again
+                        i > 0 -> IconButton(onClick = { setParts(parts.filterIndexed { j, _ -> j != i }) }) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(if (car) R.string.trip_remove_car else R.string.trip_remove_train))
+                        }
+                        part is TripPart.Rail -> IconButton(enabled = part.from != null || part.to != null, onClick = { setPart(i, part.copy(from = part.to, to = part.from)) }) {
+                            Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = stringResource(R.string.trip_swap))
+                        }
+                    }
+                }
+                Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (part) {
                         is TripPart.Rail -> {
                             StationField(stringResource(R.string.trip_from), part.from?.let { byId[it] }, ja) { picking = i to true }
@@ -307,53 +326,52 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                         is TripPart.Road -> RoadField(part) { editingRoad = i }
                     }
                 }
-                when {
-                    // A later part can be taken off again
-                    i > 0 -> IconButton(onClick = { setParts(parts.filterIndexed { j, _ -> j != i }) }) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trip_remove_part))
-                    }
-                    part is TripPart.Rail -> IconButton(enabled = part.from != null || part.to != null, onClick = { setPart(i, part.copy(from = part.to, to = part.from)) }) {
-                        Icon(painterResource(R.drawable.ic_swap_vert), contentDescription = stringResource(R.string.trip_swap))
-                    }
-                    else -> Spacer(Modifier.width(48.dp))
-                }
-            }
-            // Fast or local lines, when they differ
-            if (part is TripPart.Rail && part.from != null && part.to != null) {
-                val fast = remember(graph, part.from, part.to) { graph.route(part.from, part.to) }
-                val local = remember(graph, part.from, part.to) { graph.route(part.from, part.to, avoid = setOf(RailGraph.SHINKANSEN)) }
-                if (fast != null && local != null && fast != local) {
-                    Row(Modifier.padding(start = 48.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !part.localOnly, onClick = { setPart(i, part.copy(localOnly = false), defaults = false) }, label = { Text(stringResource(R.string.trip_shinkansen)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(18.dp)) })
-                        FilterChip(selected = part.localOnly, onClick = { setPart(i, part.copy(localOnly = true), defaults = false) }, label = { Text(stringResource(R.string.trip_local)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(18.dp)) })
+                // Fast or local lines, when they differ
+                if (part is TripPart.Rail && part.from != null && part.to != null) {
+                    val fast = remember(graph, part.from, part.to) { graph.route(part.from, part.to) }
+                    val local = remember(graph, part.from, part.to) { graph.route(part.from, part.to, avoid = setOf(RailGraph.SHINKANSEN)) }
+                    if (fast != null && local != null && fast != local) {
+                        val fastDesc = stringResource(R.string.trip_shinkansen_desc)
+                        val localDesc = stringResource(R.string.trip_local_desc)
+                        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = !part.localOnly, onClick = { setPart(i, part.copy(localOnly = false), defaults = false) },
+                                label = { Text(stringResource(R.string.trip_shinkansen), Modifier.clearAndSetSemantics {}) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                modifier = Modifier.semantics { contentDescription = fastDesc })
+                            FilterChip(selected = part.localOnly, onClick = { setPart(i, part.copy(localOnly = true), defaults = false) },
+                                label = { Text(stringResource(R.string.trip_local), Modifier.clearAndSetSemantics {}) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                modifier = Modifier.semantics { contentDescription = localDesc })
+                        }
                     }
                 }
             }
         }
         // A Google Maps link fills the part being planned, so it sits with the parts (owner, T1 C, #324); once every
-        // part is planned, the trip can go on by train or by car (owner, 2026-12-09)
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 40.dp)) {
+        // part is planned, the trip can go on by train or by car (owner, 2026-12-09), from where it ends
+        val lastName = plan?.stops?.lastOrNull()?.let { stopName(it) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 4.dp, top = 8.dp)) {
             if (parts.any { !it.complete }) TextButton(onClick = { linkOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_link), contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.trip_link_paste))
             }
             else if (plan != null) {
-                TextButton(onClick = { continueBy(train = true) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                val byTrain = if (lastName != null) stringResource(R.string.trip_continue_train_from, lastName) else stringResource(R.string.trip_continue_train)
+                val byCar = if (lastName != null) stringResource(R.string.trip_continue_car_from, lastName) else stringResource(R.string.trip_continue_car)
+                TextButton(onClick = { continueBy(train = true) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = byTrain }) {
                     Icon(painterResource(R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.trip_continue_train))
+                    Text(stringResource(R.string.trip_continue_train), Modifier.clearAndSetSemantics {})
                 }
-                TextButton(onClick = { continueBy(train = false) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                TextButton(onClick = { continueBy(train = false) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = byCar }) {
                     Icon(painterResource(R.drawable.ic_car), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.trip_continue_car))
+                    Text(stringResource(R.string.trip_continue_car), Modifier.clearAndSetSemantics {})
                 }
             }
         }
-        // How far from a stop counts as near, for the list, the counts and the map (owner, 2026-12-09)
+        // How far from a stop counts as near, for the list, the counts, the alerts and the map (owner, 2026-12-09)
         if (parts.all { it.complete }) RadiusRow(radiusM) { radiusM = it }
         if (routing) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         }
@@ -380,10 +398,11 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                     item(key = "summary") {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(if (hasRoad) R.string.trip_summary_stops else R.string.trip_summary, p.stops.size, p.toCollect), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                            OutlinedButton(onClick = onAlready, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                            val alreadyDesc = stringResource(R.string.trip_already_desc)
+                            OutlinedButton(onClick = onAlready, contentPadding = PaddingValues(horizontal = 12.dp), modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = alreadyDesc }) {
                                 Icon(painterResource(R.drawable.ic_history), contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text(stringResource(R.string.trip_already))
+                                Text(stringResource(R.string.trip_already), Modifier.clearAndSetSemantics {})
                             }
                         }
                     }
@@ -403,17 +422,18 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
                 HorizontalDivider()
                 if (tripOn) Text(stringResource(R.string.trip_on_note, until), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val startDesc = stringResource(if (tripOn) R.string.trip_stop_trip_desc else R.string.trip_start_desc)
                 Button(
                     onClick = {
                         if (tripOn) TripModeService.stop(context)
                         else if (!startTrip(context, alerts, askFirst = true)) tripPerms.launch(foregroundAlertPermissions())
                         tick++
                     },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = startDesc },
                 ) {
                     Icon(painterResource(if (tripOn) R.drawable.ic_stop else R.drawable.ic_type_station), contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (tripOn) R.string.trip_stop_trip else R.string.trip_start))
+                    Text(stringResource(if (tripOn) R.string.trip_stop_trip else R.string.trip_start), Modifier.clearAndSetSemantics {})
                 }
             }
         }
@@ -531,13 +551,23 @@ fun TripScreen(vm: MainViewModel, nav: NavHostController, snackbar: SnackbarHost
 
 @Composable
 private fun RadiusRow(radiusM: Double, onPick: (Double) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(stringResource(R.string.trip_radius), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TripRules.RADII.forEach { m ->
-            FilterChip(selected = m == radiusM, onClick = { onPick(m) }, label = { Text(radiusLabel(m)) })
+    // Owner, 2026-12-10: "Within" alone said nothing; it is how far from each stop counts and gets alerts
+    val about = stringResource(R.string.trip_radius_about)
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Text(
+            stringResource(R.string.trip_radius),
+            Modifier.padding(horizontal = 16.dp).clearAndSetSemantics { heading(); contentDescription = about },
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TripRules.RADII.forEach { m ->
+                val d = stringResource(R.string.trip_radius_chip, radiusLabel(m))
+                FilterChip(selected = m == radiusM, onClick = { onPick(m) }, label = { Text(radiusLabel(m), Modifier.clearAndSetSemantics {}) },
+                    modifier = Modifier.semantics { contentDescription = d })
+            }
         }
     }
 }
@@ -571,10 +601,10 @@ private fun NoLines(onRegions: () -> Unit) {
 @Composable
 private fun StationField(label: String, station: ItemRow?, ja: Boolean, onClick: () -> Unit) {
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .tapShape(RoundedCornerShape(12.dp), onClickLabel = stringResource(R.string.trip_pick_again), role = Role.Button, onClick = onClick),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
@@ -596,6 +626,7 @@ private fun StopRow(
     onToggle: () -> Unit, onOpen: (String) -> Unit, onStopHere: (TripThing) -> Unit,
 ) {
     val rail = MaterialTheme.colorScheme.primary
+    val openLabel = stringResource(R.string.trip_open_item)
     // Intrinsic height, so the line between the dots fills the row (it was missing in the first review)
     Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp)) {
         // The line: a dot per station, larger where you get off
@@ -614,7 +645,7 @@ private fun StopRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // At least 48 dp tall, so the name is as easy to tap as the chip beside it (#275)
                 Column(
-                    Modifier.weight(1f).heightIn(min = 48.dp).then(if (own != null) Modifier.tapShape(role = Role.Button) { onOpen(stop.stationId) } else Modifier),
+                    Modifier.weight(1f).heightIn(min = 48.dp).then(if (own != null) Modifier.tapShape(role = Role.Button, onClickLabel = openLabel) { onOpen(stop.stationId) } else Modifier),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
@@ -634,7 +665,7 @@ private fun StopRow(
                     }
                     own?.takeIf { !it.row.collected }?.let { ClosedWarning(it.row.item) }
                 }
-                val desc = stringResource(if (stop.road) R.string.trip_stop_here_at else R.string.trip_get_off_at, name)
+                val desc = stringResource(if (stop.road) R.string.trip_stop_desc else R.string.trip_get_off_desc, name)
                 FilterChip(
                     selected = stop.getOff,
                     onClick = onToggle,
@@ -648,7 +679,7 @@ private fun StopRow(
             stop.things.filter { it !== own }.forEach { t ->
                 val r = t.row
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 40.dp).tapShape(role = Role.Button) { onOpen(r.item.id) }.alpha(if (t.counts || r.collected) 1f else 0.6f),
+                    Modifier.fillMaxWidth().heightIn(min = 40.dp).tapShape(role = Role.Button, onClickLabel = openLabel) { onOpen(r.item.id) }.alpha(if (t.counts || r.collected) 1f else 0.6f),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Mark(r, 24.dp)
@@ -671,7 +702,7 @@ private fun StopRow(
             stop.along.forEach { t ->
                 val r = t.row
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).heightIn(min = 48.dp).tapShape(role = Role.Button) { onOpen(r.item.id) }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).heightIn(min = 48.dp).tapShape(role = Role.Button, onClickLabel = openLabel) { onOpen(r.item.id) }, verticalAlignment = Alignment.CenterVertically) {
                         Mark(r, 24.dp)
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
@@ -686,7 +717,7 @@ private fun StopRow(
                         }
                     }
                     if (!r.collected) {
-                        val stopDesc = stringResource(R.string.trip_stop_here_at, r.item.displayName(ja))
+                        val stopDesc = stringResource(R.string.trip_stop_here_desc, r.item.displayName(ja))
                         TextButton(onClick = { onStopHere(t) }, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = stopDesc }) {
                             Text(stringResource(R.string.trip_stop_here), Modifier.clearAndSetSemantics {})
                         }
@@ -875,22 +906,23 @@ private fun StopWhileOn(tripOn: Boolean, until: String, onStop: () -> Unit) {
 @Composable
 private fun RoadField(part: TripPart.Road, onClick: () -> Unit) {
     Surface(
-        onClick = onClick,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .tapShape(RoundedCornerShape(12.dp), onClickLabel = stringResource(R.string.trip_road_change), role = Role.Button, onClick = onClick),
     ) {
         val car = stringResource(R.string.trip_by_car)
         val desc = if (part.points.isEmpty()) "$car, " + stringResource(R.string.trip_road_add)
             else "$car, " + pluralStringResource(R.plurals.trip_road_desc, part.points.size, part.points.size, part.points.joinToString(", ") { it.name })
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).clearAndSetSemantics { contentDescription = desc }, verticalAlignment = Alignment.CenterVertically) {
-            Text(car, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
-            Text(
-                if (part.points.isEmpty()) stringResource(R.string.trip_road_add) else part.points.joinToString(" → ") { it.name },
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (part.complete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3, overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).clearAndSetSemantics { contentDescription = desc }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (part.points.isEmpty()) Text(stringResource(R.string.trip_road_add), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            part.points.forEachIndexed { n, p ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${n + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(24.dp))
+                    Text(p.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (part.points.size == 1) Text(stringResource(R.string.trip_road_add), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

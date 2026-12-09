@@ -289,7 +289,7 @@
     <string name="trip_link_far">アプリの路線で一番近い駅は%1$sです（リンクの場所から%2$s）。</string>
     <string name="trip_link_mode">リンクは%1$sの経路です。アプリは2つの駅の間の電車を計画します。</string>
     <string name="trip_empty">路線の駅の近くで集められるものを表示します。</string>
-    <string name="trip_radius">範囲</string>
+    <string name="trip_radius">停車地からの距離</string>
     <string name="nearby_trip_only">降りる駅の近く</string>
     <string name="nearby_trip_all">すべて表示</string>
     <string name="trip_no_lines">この端末にはまだ路線がありません。路線は地域と一緒にダウンロードされます。</string>
@@ -939,6 +939,27 @@
     <string name="trip_summary_stops">%1$d か所・未取得%2$d</string>
     <string name="trip_road_more">車の区間に立ち寄り先を2か所以上追加してください。</string>
     <string name="trip_road_title">車で立ち寄る場所</string>
+    <string name="trip_part_train">電車で</string>
+    <string name="trip_part_car">車で</string>
+    <string name="trip_remove_train">電車の区間を削除</string>
+    <string name="trip_remove_car">車の区間を削除</string>
+    <string name="trip_pick_again">別の駅を選ぶ</string>
+    <string name="trip_road_change">立ち寄り先を変更</string>
+    <string name="trip_continue_train_from">%1$sから電車で続ける</string>
+    <string name="trip_continue_car_from">%1$sから車で続ける</string>
+    <string name="trip_radius_about">停車地からの距離。この範囲内のものがトリップに数えられ、通知されます。</string>
+    <string name="trip_radius_chip">各停車地から%1$s以内</string>
+    <string name="trip_shinkansen_desc">新幹線を使うルート</string>
+    <string name="trip_local_desc">在来線だけのルート</string>
+    <string name="trip_already_desc">行った：このトリップでもう持っているものに印を付ける</string>
+    <string name="trip_get_off_desc">%1$sで降りる：近くのものを数える</string>
+    <string name="trip_stop_desc">%1$sに寄る：近くのものを数える</string>
+    <string name="trip_stop_here_desc">%1$sに寄る：車の立ち寄り先に追加</string>
+    <string name="trip_open_item">ページを開く</string>
+    <string name="trip_start_desc">トリップ開始：停車地と近くのものを通知</string>
+    <string name="trip_stop_trip_desc">トリップ終了：トリップの通知をオフ</string>
+    <string name="trip_clear_desc">トリップをクリア</string>
+    <string name="trip_map_desc">トリップのルートと停車地の地図</string>
     <plurals name="trip_road_desc">
         <item quantity="other">%1$dか所：%2$s</item>
     </plurals>

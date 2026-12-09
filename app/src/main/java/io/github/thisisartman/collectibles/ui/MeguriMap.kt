@@ -104,6 +104,8 @@ fun MeguriMap(
     viewKey: String? = null,
     // One-handed mode (#306): My location and a lone pin also centre above [bottomInset], not only beside the sheet
     padMoves: Boolean = false,
+    // What a screen reader says for the map, in place of MapLibre's "Showing a Map created with MapLibre" (TalkBack, 2026-12-10)
+    description: String? = null,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -605,7 +607,7 @@ fun MeguriMap(
         m.easeCamera(to(LatLng(f.first, f.second), zoom, bottomPx = fitInsetPx), 900)
     }
     androidx.compose.foundation.layout.Box(modifier) {
-        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize(), update = { v -> if (description != null) v.contentDescription = description })
         if (interactive && !inCard) MapCreditsButton(Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(start = 4.dp, top = 116.dp))
     }
 }
