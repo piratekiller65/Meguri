@@ -130,6 +130,12 @@ object WideLayout {
     fun foldable(context: Context): Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
 
+    /** Docked with the list hidden: how many tiles of [tileDp] fit in the column between [topDp] and [belowDp] from its ends. */
+    fun railFit(heightDp: Float, topDp: Float, belowDp: Float, tileDp: Float): Int =
+        if (tileDp <= 0f) 0 else ((heightDp - topDp - belowDp) / tileDp).toInt().coerceIn(0, RAIL_MAX)
+    /** The most nearby tiles the hidden list's column shows (owner of this branch, 2026-12-10). */
+    const val RAIL_MAX = 4
+
     /** Docked, the list's share of the window's width, kept between a readable and a useful width. */
     const val DOCK_PANEL_SHARE = 0.4f
     /** Below this a place page's action row cuts its labels ("Add photo") and tile names break mid-word. */
@@ -595,10 +601,12 @@ private fun IslandPlus(label: String, onClick: () -> Unit, onHold: () -> Unit, h
 @Composable
 fun WideNearbySheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
+    /** Docked with the list hidden: what the island's column shows under the arrow, given how many tiles fit. */
+    rail: (@Composable ColumnScope.(fit: Int) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = WideDragSheet(
     wide, hand, side = true, stop, onStop, canStow, showLabel = stringResource(R.string.wide_sheet_show),
-    hideLabel = stringResource(R.string.wide_sheet_hide), content = content,
+    hideLabel = stringResource(R.string.wide_sheet_hide), rail = rail, content = content,
 )
 
 /**
@@ -615,10 +623,12 @@ fun WideDragSheet(
     showLabel: String, keepContent: Boolean = false, onSettled: (Int) -> Unit = {},
     /** Docked (a Fold sideways), the label of the arrow that hides the sheet. */
     hideLabel: String = showLabel,
+    /** Docked with the sheet hidden: what the island's column shows under the arrow, given how many tiles fit. */
+    rail: (@Composable ColumnScope.(fit: Int) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (side && wide.docked && !wide.portrait) {
-        Box(Modifier.fillMaxSize()) { DockedSheet(wide, hand, stop, onStop, canStow, showLabel, hideLabel, keepContent, onSettled, content) }
+        Box(Modifier.fillMaxSize()) { DockedSheet(wide, hand, stop, onStop, canStow, showLabel, hideLabel, keepContent, onSettled, rail, content) }
         return
     }
     // imePadding: with the keyboard up, the sheet's stops are measured over the room above it, so the search field and
@@ -780,6 +790,7 @@ fun sideSheetTop(wide: Wide, side: Boolean): Dp =
 private fun BoxScope.DockedSheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     showLabel: String, hideLabel: String, keepContent: Boolean, onSettled: (Int) -> Unit,
+    rail: (@Composable ColumnScope.(fit: Int) -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val left = WideLayout.sheetOnLeft(hand)
@@ -810,6 +821,19 @@ private fun BoxScope.DockedSheet(
                             .then(if (gone) Modifier.clearAndSetSemantics {} else Modifier),
                     ) { content() }
                 }
+                // Hidden, the column's empty top shows the nearest few under the arrow (owner of this branch, 2026-12-10)
+                if (gone && rail != null) {
+                    // Only as many as fit between the arrow and My location over the island, so none sits under them
+                    val density = LocalDensity.current
+                    val islandPx = if (left) Islands.leftPx.intValue else Islands.rightPx.intValue
+                    val below = (if (islandPx > 0) with(density) { islandPx.toDp() } else 200.dp) + RAIL_LOCATION
+                    val shownH = with(density) { shownPx.toDp() }
+                    val fit = WideLayout.railFit(shownH.value, RAIL_TOP.value, below.value, RAIL_TILE.value)
+                    Column(
+                        Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd).width(CORNER_W).padding(top = RAIL_TOP),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { rail(fit) }
+                }
                 if (canStow) {
                     // Right-hand: points right to put the list away, left to bring it out; mirrored for the left hand
                     val out = if (left) hidden else !hidden
@@ -829,3 +853,11 @@ private fun BoxScope.DockedSheet(
         }
     }
 }
+
+/**
+ * The hidden list's column: room above the tiles for the arrow, below them for My location (48 dp and its 8 dp gap
+ * over the island), and one tile's height as drawn at 52 dp (ring, two-line name, distance; 106 dp on a Fold 8).
+ */
+private val RAIL_TOP = 64.dp
+private val RAIL_LOCATION = 64.dp
+private val RAIL_TILE = 106.dp

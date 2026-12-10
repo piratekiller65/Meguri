@@ -1076,7 +1076,19 @@ fun NearbyScreen(
                 ),
             ) else mapView(inset)
             // Not pulled down to its handle while a place shows: that would drop the place's open card
-            WideNearbySheet(wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding && placeId == null) {
+            WideNearbySheet(
+                wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding && placeId == null,
+                // Docked with the list hidden (a Fold sideways): the nearest places with something still to get, up to
+                // four, in the island's column; a tap opens one in the sheet, as from the list
+                rail = if (!wide.docked || here.fix == null) null else ({ fit ->
+                    nearestPlaces(places, fit) { placeDist(it) }.forEach { p ->
+                        PlaceTile(
+                            p, 52.dp, Places.name(p, ja), distanceText(placeDist(p)),
+                            onOpen = { tick(); openHere(p.id, Places.toOpen(p)) },
+                        )
+                    }
+                }),
+            ) {
                 val shownPlace = placeId
                 // The list stays composed under an open place, so Back finds it as it was (scroll, tabs, search);
                 // hidden and silent meanwhile. A place fills the sheet, upright too
@@ -1419,3 +1431,11 @@ internal fun stationPair(rows: List<ItemRow>, id: String): Pair<ItemRow, ItemRow
         else -> null
     }
 }
+
+/**
+ * The [n] nearest places with something still to get (not all collected, not all marked "none here"), nearest first;
+ * none without a distance.
+ */
+internal fun nearestPlaces(places: List<Place>, n: Int, dist: (Place) -> Double?): List<Place> =
+    places.asSequence().filter { p -> p.things.any { !it.collected && !it.noneHere } }.mapNotNull { p -> dist(p)?.let { p to it } }
+        .sortedBy { it.second }.take(n).map { it.first }.toList()

@@ -119,6 +119,14 @@ class WideLayoutTest {
         assertEquals(0.dp, WideLayout.pageCover(false, side = true, SheetStop.STOWED, 0.dp, sideLeft = false).side)
     }
 
+    @Test fun `the hidden list's column shows up to four, as many as fit`() {
+        // Fold 8 at full height (813 dp): four fit; with a pinned taskbar (725 dp) three; never more than four
+        assertEquals(4, WideLayout.railFit(813f, 64f, 242f, 112f))
+        assertEquals(3, WideLayout.railFit(725f, 64f, 242f, 112f))
+        assertEquals(4, WideLayout.railFit(2000f, 64f, 242f, 112f))
+        assertEquals(0, WideLayout.railFit(200f, 64f, 242f, 112f))
+    }
+
     @Test fun `the sheet follows the hand`() {
         assertFalse(WideLayout.sheetOnLeft(Hand.RIGHT))
         assertTrue(WideLayout.sheetOnLeft(Hand.LEFT))
