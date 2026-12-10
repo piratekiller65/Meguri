@@ -97,8 +97,11 @@ object WideLayout {
      */
     fun isWide(widthDp: Int, smallestWidthDp: Int): Boolean = smallestWidthDp >= TABLET_SW_DP && widthDp >= MIN_WIDTH_DP
 
-    /** Widest shape, sideways, that still counts as a near-square foldable screen (Fold 8 open: 1088 by 821 dp, 1.33). */
-    const val DOCK_MAX_RATIO = 1.45f
+    /**
+     * Widest shape, sideways, that still counts as a foldable's inner screen: Fold 8 open is 1088 by 821 dp (1.33), and
+     * with a pinned taskbar 1088 by 733 (1.48). Only devices with a hinge dock ([docks]), so this need not rule tablets out.
+     */
+    const val DOCK_MAX_RATIO = 1.6f
     /** Tallest sideways window that docks: a 4:3 tablet such as a OnePlus Pad (about 1400 by 1000 dp) keeps the islands. */
     const val DOCK_MAX_HEIGHT_DP = 900
 

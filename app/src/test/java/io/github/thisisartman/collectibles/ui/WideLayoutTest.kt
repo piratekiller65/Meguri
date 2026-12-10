@@ -34,6 +34,8 @@ class WideLayoutTest {
         // Z Fold 8 open, sideways: 1088 by 821 dp; Pixel Fold open: about 841 by 701 dp
         assertTrue(WideLayout.isDocked(widthDp = 1088, heightDp = 821))
         assertTrue(WideLayout.isDocked(widthDp = 841, heightDp = 701))
+        // Fold 8 open with a pinned taskbar: less tall
+        assertTrue(WideLayout.isDocked(widthDp = 1088, heightDp = 733))
     }
 
     @Test fun `tablets and upright windows keep the floating panel`() {
@@ -60,8 +62,8 @@ class WideLayoutTest {
     @Test fun `docking stops at the height and shape limits`() {
         assertTrue(WideLayout.isDocked(widthDp = 1000, heightDp = 899))
         assertFalse(WideLayout.isDocked(widthDp = 1000, heightDp = 900))
-        assertTrue(WideLayout.isDocked(widthDp = 1159, heightDp = 800))   // 1.449
-        assertFalse(WideLayout.isDocked(widthDp = 1160, heightDp = 800))  // 1.45
+        assertTrue(WideLayout.isDocked(widthDp = 1279, heightDp = 800))   // 1.599
+        assertFalse(WideLayout.isDocked(widthDp = 1280, heightDp = 800))  // 1.6
     }
 
     @Test fun `one-handed mode never docks`() {
