@@ -385,6 +385,8 @@ fun NearbyScreen(
         pinOpen = picked != null, placeOpen = placeId != null, searching = searching || searchFocused || searchOpen,
         // One-handed sideways (#306) and docked (a Fold sideways) the sheet is always full height: nothing to lower
         full = wideStop == SheetStop.FULL && !(wide.oneHanded && !wide.portrait) && !wide.docked, inOnboarding = inOnboarding,
+        // Docked with the list hidden, Back brings the list back before leaving the app (owner, 2026-12-10)
+        stowed = wide.docked && wideStop == SheetStop.STOWED,
     )
     androidx.activity.compose.BackHandler(enabled = wideBack != null) {
         when (wideBack) {
@@ -392,6 +394,7 @@ fun NearbyScreen(
             WideBack.PLACE -> leavePlace()
             WideBack.SEARCH -> clearSearch()
             WideBack.LOWER -> wideStop = SheetStop.HALF
+            WideBack.SHOW -> wideStop = SheetStop.HALF
             null -> {}
         }
     }

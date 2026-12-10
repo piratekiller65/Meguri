@@ -171,14 +171,17 @@ object WideLayout {
 
     /**
      * What Back does on a tablet's Nearby, one step at a time (#151, #288): close a pin's card, leave the place back
-     * to the list, clear the search, lower a full sheet to half; null leaves it to the app (the onboarding has its own).
+     * to the list, clear the search, lower a full sheet to half, bring a hidden docked list back; null leaves it to the
+     * app (the onboarding has its own). Only Nearby docked (a Fold sideways) passes [stowed] (owner, 2026-12-10: "make
+     * Back bring the list back first"), like a page's sheet ([pageBackStep]) and the phone's sheet.
      */
-    fun backStep(pinOpen: Boolean, placeOpen: Boolean, searching: Boolean, full: Boolean, inOnboarding: Boolean): WideBack? = when {
+    fun backStep(pinOpen: Boolean, placeOpen: Boolean, searching: Boolean, full: Boolean, inOnboarding: Boolean, stowed: Boolean = false): WideBack? = when {
         inOnboarding -> null
         pinOpen -> WideBack.PIN
         placeOpen -> WideBack.PLACE
         searching -> WideBack.SEARCH
         full -> WideBack.LOWER
+        stowed -> WideBack.SHOW
         else -> null
     }
 
@@ -376,7 +379,7 @@ object WideRoutes {
 }
 
 /** One step of Back on a tablet's Nearby ([WideLayout.backStep]). */
-enum class WideBack { PIN, PLACE, SEARCH, LOWER }
+enum class WideBack { PIN, PLACE, SEARCH, LOWER, SHOW }
 
 /** One step of Back in Collection check on a tablet ([WideLayout.checkBack]): to the prefectures, to the categories, or out. */
 enum class CheckBack { PREFECTURES, CATEGORIES, LEAVE }

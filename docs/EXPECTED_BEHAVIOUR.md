@@ -238,7 +238,7 @@ A small card that rises from just above + (`ui/LogSheet.kt`).
 Shared behaviour:
 - Reacts to Back, one step at a time:
   - Phone (`PhoneSheet.kt:34-41`, `NearbyScreen.kt:351-364`): pin card → search → full sheet down to resting → stowed sheet back up → leave the app.
-  - Tablet (`WideLayout.kt:123-130`, `NearbyScreen.kt:367-380`): pin card → place open in the sheet → search → full sheet down to half → leave. One-handed sideways never lowers. Docked never lowers either, as there is no half to lower to, so Back goes straight to the next step (`WideBack.LOWER` skipped: `full = ... && !wide.docked`, `NearbyScreen.kt`).
+  - Tablet (`WideLayout.kt:123-130`, `NearbyScreen.kt:367-380`): pin card → place open in the sheet → search → full sheet down to half → leave. One-handed sideways never lowers. Docked never lowers either, as there is no half to lower to (`WideBack.LOWER` skipped: `full = ... && !wide.docked`, `NearbyScreen.kt`). Docked with the list hidden, Back brings the list back before leaving (`WideBack.SHOW`, owner 2026-12-10); other tablets still leave.
 - Reacts to search: see Search below.
 - Reacts to the onboarding:
   - The onboarding runs inside this sheet and sizes it step by step (`:291-294`).

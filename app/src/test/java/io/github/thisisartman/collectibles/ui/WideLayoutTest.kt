@@ -171,6 +171,15 @@ class WideLayoutTest {
         assertEquals(WideBack.SEARCH, WideLayout.backStep(pinOpen = false, placeOpen = false, searching = true, full = false, inOnboarding = false))
     }
 
+    @Test fun `back on a hidden docked list brings it back before leaving`() {
+        assertEquals(WideBack.SHOW, WideLayout.backStep(pinOpen = false, placeOpen = false, searching = false, full = false, inOnboarding = false, stowed = true))
+        // Anything open still goes first
+        assertEquals(WideBack.PIN, WideLayout.backStep(pinOpen = true, placeOpen = false, searching = false, full = false, inOnboarding = false, stowed = true))
+        assertEquals(WideBack.SEARCH, WideLayout.backStep(pinOpen = false, placeOpen = false, searching = true, full = false, inOnboarding = false, stowed = true))
+        // The onboarding has its own Back
+        assertNull(WideLayout.backStep(pinOpen = false, placeOpen = false, searching = false, full = false, inOnboarding = true, stowed = true))
+    }
+
     @Test fun `a place takes the sheet to half at least`() {
         // Sideways: full height
         assertEquals(SheetStop.FULL, WideLayout.placeStop(SheetStop.STOWED, portrait = false))
