@@ -603,10 +603,12 @@ fun WideNearbySheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     /** Docked with the list hidden: what the island's column shows under the arrow, given how many tiles fit. */
     rail: (@Composable ColumnScope.(fit: Int) -> Unit)? = null,
+    /** Docked: show [rail] with the sheet up too (a place open there leaves the column otherwise empty). */
+    railShown: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) = WideDragSheet(
     wide, hand, side = true, stop, onStop, canStow, showLabel = stringResource(R.string.wide_sheet_show),
-    hideLabel = stringResource(R.string.wide_sheet_hide), rail = rail, content = content,
+    hideLabel = stringResource(R.string.wide_sheet_hide), rail = rail, railShown = railShown, content = content,
 )
 
 /**
@@ -625,10 +627,11 @@ fun WideDragSheet(
     hideLabel: String = showLabel,
     /** Docked with the sheet hidden: what the island's column shows under the arrow, given how many tiles fit. */
     rail: (@Composable ColumnScope.(fit: Int) -> Unit)? = null,
+    railShown: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (side && wide.docked && !wide.portrait) {
-        Box(Modifier.fillMaxSize()) { DockedSheet(wide, hand, stop, onStop, canStow, showLabel, hideLabel, keepContent, onSettled, rail, content) }
+        Box(Modifier.fillMaxSize()) { DockedSheet(wide, hand, stop, onStop, canStow, showLabel, hideLabel, keepContent, onSettled, rail, railShown, content) }
         return
     }
     // imePadding: with the keyboard up, the sheet's stops are measured over the room above it, so the search field and
@@ -791,6 +794,7 @@ private fun BoxScope.DockedSheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     showLabel: String, hideLabel: String, keepContent: Boolean, onSettled: (Int) -> Unit,
     rail: (@Composable ColumnScope.(fit: Int) -> Unit)?,
+    railShown: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val left = WideLayout.sheetOnLeft(hand)
@@ -821,8 +825,8 @@ private fun BoxScope.DockedSheet(
                             .then(if (gone) Modifier.clearAndSetSemantics {} else Modifier),
                     ) { content() }
                 }
-                // Hidden, the column's empty top shows the nearest few under the arrow (owner of this branch, 2026-12-10)
-                if (gone && rail != null) {
+                // Hidden, or with a place open, the column's empty top shows the nearest few (owner of this branch, 2026-12-10)
+                if ((gone || (railShown && !hidden)) && rail != null) {
                     // Only as many as fit between the arrow and My location over the island, so none sits under them
                     val density = LocalDensity.current
                     val islandPx = if (left) Islands.leftPx.intValue else Islands.rightPx.intValue

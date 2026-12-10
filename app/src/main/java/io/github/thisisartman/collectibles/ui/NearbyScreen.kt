@@ -1078,10 +1078,13 @@ fun NearbyScreen(
             // Not pulled down to its handle while a place shows: that would drop the place's open card
             WideNearbySheet(
                 wide, hand, wideStop, onStop = { wideStop = it }, canStow = !inOnboarding && placeId == null,
+                // With a place open the arrow is gone (stowing would drop the place), so the column shows the nearest
+                railShown = placeId != null,
                 // Docked with the list hidden (a Fold sideways): the nearest places with something still to get, up to
                 // four, in the island's column; a tap opens one in the sheet, as from the list
                 rail = if (!wide.docked || here.fix == null) null else ({ fit ->
-                    nearestPlaces(places, fit) { placeDist(it) }.forEach { p ->
+                    // The place open in the sheet is already on show, so not again beside it
+                    nearestPlaces(places.filter { it.id != placeId }, fit) { placeDist(it) }.forEach { p ->
                         PlaceTile(
                             p, 52.dp, Places.name(p, ja), distanceText(placeDist(p)),
                             onOpen = { tick(); openHere(p.id, Places.toOpen(p)) },
