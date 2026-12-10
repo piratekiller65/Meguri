@@ -75,6 +75,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.unit.dp
 import io.github.thisisartman.collectibles.R
 import kotlinx.coroutines.launch
@@ -95,6 +97,19 @@ object WideLayout {
      * on a tablet: a large phone held sideways is over 840 dp wide too, and phones must keep the phone layout.
      */
     fun isWide(widthDp: Int, smallestWidthDp: Int): Boolean = smallestWidthDp >= TABLET_SW_DP && widthDp >= MIN_WIDTH_DP
+
+    /** Widest shape, sideways, that still counts as a near-square foldable screen (Fold 8 open: 1088 by 821 dp, 1.33). */
+    const val DOCK_MAX_RATIO = 1.45f
+    /** Tallest sideways window that docks: a 4:3 tablet such as a OnePlus Pad (about 1400 by 1000 dp) keeps the islands. */
+    const val DOCK_MAX_HEIGHT_DP = 900
+
+    /**
+     * A foldable's inner screen held sideways (Z Fold 8): near square and short, so the panel floating beside the
+     * island leaves map on both sides of it. There the hand's-side sheet docks: full height against the edge, the
+     * island inside its bottom corner. Galaxy Tab S9 (1280 by 800, 1.6) and larger tablets keep the floating panel.
+     */
+    fun isDocked(widthDp: Int, heightDp: Int): Boolean =
+        widthDp > heightDp && heightDp < DOCK_MAX_HEIGHT_DP && widthDp < heightDp * DOCK_MAX_RATIO
 
     /** Nearby's sheet sits on the side of the hand: right-handed on the right (the default). */
     fun sheetOnLeft(hand: Hand): Boolean = hand == Hand.LEFT
@@ -346,7 +361,7 @@ enum class Hand { LEFT, RIGHT }
  * one-handed mode they do sideways too, since the sheet is a panel wide.
  */
 @Immutable
-data class Wide(val portrait: Boolean, val oneHanded: Boolean = false, val hand: Hand = Hand.RIGHT) {
+data class Wide(val portrait: Boolean, val oneHanded: Boolean = false, val hand: Hand = Hand.RIGHT, val docked: Boolean = false) {
     val singlePane: Boolean get() = portrait || oneHanded
 }
 
@@ -359,7 +374,11 @@ fun rememberWideLayout(): Wide? {
     val oneHanded = OneHandedMode.on(ctx)
     val hand = Handedness.hand(ctx)
     return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp, oneHanded, hand) {
-        if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand) else null
+        if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(
+            portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand,
+            // One-handed mode keeps its own one island and panel
+            docked = !oneHanded && WideLayout.isDocked(c.screenWidthDp, c.screenHeightDp),
+        ) else null
     }
 }
 
@@ -557,7 +576,7 @@ fun WideDragSheet(
         val scope = rememberCoroutineScope()
         val peekPx = with(density) { PEEK.toPx() }
         val halfPx = with(density) { (maxHeight * WideLayout.HALF).toPx() }
-        val top = (if (side) WideLayout.SIDE_TOP_DP else WideLayout.PAGE_TOP_DP).dp
+        val top = sideSheetTop(wide, side)
         val fullPx = with(density) { (if (wide.portrait) maxHeight * WideLayout.FULL_UPRIGHT else maxHeight - top).toPx() }
         fun px(s: SheetStop) = when (s) { SheetStop.STOWED -> peekPx; SheetStop.HALF -> halfPx; SheetStop.FULL -> fullPx }
         val sheetH = remember { Animatable(px(stop)) }
@@ -576,12 +595,7 @@ fun WideDragSheet(
                 else oneHandSheet(wide).height(heightDp)
             wide.portrait -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth()
                 .heightIn(max = heightDp).wrapContentHeight(Alignment.Bottom)
-            side -> {
-                val left = WideLayout.sheetOnLeft(hand)
-                Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
-                    .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
-                    .width(PANEL_W).height(heightDp)
-            }
+            side -> sidePlace(wide, hand).height(heightDp)
             else -> Modifier.align(Alignment.BottomCenter).padding(horizontal = CORNER_W).fillMaxWidth().height(heightDp)
         }
         val handleLabel = stringResource(R.string.wide_sheet_handle)
@@ -593,7 +607,7 @@ fun WideDragSheet(
         }
         // The app's one sheet (#309): the same surface as My book's and Settings', so a change of tab keeps it
         SheetSurface(place.onSizeChanged { shownPx = it.height }) {
-            Column {
+            Column(dockRail(wide, hand, side)) {
                 // The handle: drag up or down; let go and it settles at the nearest stop. Upright, a sheet shorter than
                 // its stop drags from where it shows
                 Box(
@@ -630,7 +644,9 @@ fun BoxScope.WideLocationButton(wide: Wide, hand: Hand, onClick: () -> Unit) {
     val left = WideLayout.locationOnLeft(hand, wide.portrait)
     val density = LocalDensity.current
     val islandPx = if (left) Islands.leftPx.intValue else Islands.rightPx.intValue
-    val pad = if (wide.portrait) {
+    // Docked (Fold sideways) with the sheet on My location's side: in the sheet's island column, above the island
+    val inRail = wide.docked && left == WideLayout.sheetOnLeft(hand)
+    val pad = if (wide.portrait || inRail) {
         val side = (CORNER_W - 48.dp) / 2
         // Until the island has been measured, a height that clears it
         val above = if (islandPx > 0) with(density) { islandPx.toDp() } + 8.dp else 200.dp
@@ -671,3 +687,30 @@ fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {
     stop == SheetStop.FULL -> (screenHeightDp * 0.9f).dp   // the portrait sheet's cap at full height
     else -> (screenHeightDp * 0.45f).dp
 }
+
+/**
+ * Where a sheet on the hand's side sits sideways (Nearby's, and a page's on that side): a panel wide beside the island;
+ * docked ([Wide.docked], a Fold held sideways), flush against the edge and as wide as panel and island together, so the
+ * island sits inside its bottom corner. Either way it covers [CORNER_W] + [PANEL_W] of the map from that edge. The
+ * caller adds its height.
+ */
+fun BoxScope.sidePlace(wide: Wide, hand: Hand): Modifier {
+    val left = WideLayout.sheetOnLeft(hand)
+    val edge = Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+    return if (wide.docked) edge.width(CORNER_W + PANEL_W)
+    else edge.padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W).width(PANEL_W)
+}
+
+/** Inside a docked side sheet, the content keeps a panel's width and leaves the island's column clear. */
+fun dockRail(wide: Wide, hand: Hand, side: Boolean): Modifier =
+    if (wide.docked && side && !wide.portrait) {
+        val left = WideLayout.sheetOnLeft(hand)
+        Modifier.padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
+    } else Modifier
+
+/** The gap above a full sheet sideways: docked, only the status bar and a little air; otherwise as before. */
+@Composable
+fun sideSheetTop(wide: Wide, side: Boolean): Dp =
+    if (wide.docked && side && !wide.portrait) androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues().calculateTopPadding() + 8.dp
+    else (if (side) WideLayout.SIDE_TOP_DP else WideLayout.PAGE_TOP_DP).dp

@@ -30,6 +30,22 @@ class WideLayoutTest {
         assertFalse(WideLayout.isWide(widthDp = 599, smallestWidthDp = 600))
     }
 
+    @Test fun `a foldable's near-square inner screen docks the sheet sideways`() {
+        // Z Fold 8 open, sideways: 1088 by 821 dp; Pixel Fold open: about 841 by 701 dp
+        assertTrue(WideLayout.isDocked(widthDp = 1088, heightDp = 821))
+        assertTrue(WideLayout.isDocked(widthDp = 841, heightDp = 701))
+    }
+
+    @Test fun `tablets and upright windows keep the floating panel`() {
+        // Galaxy Tab S9 sideways (1280 by 800): too wide for its height
+        assertFalse(WideLayout.isDocked(widthDp = 1280, heightDp = 800))
+        // A 4:3 tablet such as a OnePlus Pad (about 1400 by 1000): near square but tall
+        assertFalse(WideLayout.isDocked(widthDp = 1400, heightDp = 1000))
+        // The Fold upright, and a square window
+        assertFalse(WideLayout.isDocked(widthDp = 821, heightDp = 1088))
+        assertFalse(WideLayout.isDocked(widthDp = 800, heightDp = 800))
+    }
+
     @Test fun `the sheet follows the hand`() {
         assertFalse(WideLayout.sheetOnLeft(Hand.RIGHT))
         assertTrue(WideLayout.sheetOnLeft(Hand.LEFT))
