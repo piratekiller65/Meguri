@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import kotlin.math.roundToInt
 import androidx.compose.material3.BottomSheetDefaults
@@ -1083,12 +1084,23 @@ fun NearbyScreen(
                 // Docked with the list hidden (a Fold sideways): the nearest places with something still to get, up to
                 // four, in the island's column; a tap opens one in the sheet, as from the list
                 rail = if (!wide.docked || here.fix == null) null else ({ fit ->
-                    // The place open in the sheet is already on show, so not again beside it
-                    nearestPlaces(places.filter { it.id != placeId }, fit) { placeDist(it) }.forEach { p ->
-                        PlaceTile(
-                            p, 52.dp, Places.name(p, ja), distanceText(placeDist(p)),
-                            onOpen = { tick(); openHere(p.id, Places.toOpen(p)) },
-                        )
+                    // The same nearest stay put while one of them is open in the sheet, that one marked (owner of this
+                    // branch, 2026-12-10)
+                    nearestPlaces(places, fit) { placeDist(it) }.forEach { p ->
+                        val open = p.id == placeId
+                        Box(
+                            Modifier.padding(horizontal = 6.dp)
+                                .then(
+                                    if (open) Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(16.dp))
+                                        .semantics { selected = true }
+                                    else Modifier,
+                                ),
+                        ) {
+                            PlaceTile(
+                                p, 52.dp, Places.name(p, ja), distanceText(placeDist(p)),
+                                onOpen = { tick(); if (!open) openHere(p.id, Places.toOpen(p)) },
+                            )
+                        }
                     }
                 }),
             ) {
