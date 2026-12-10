@@ -75,8 +75,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.unit.dp
 import io.github.thisisartman.collectibles.R
 import kotlinx.coroutines.launch
@@ -226,6 +224,8 @@ object WideLayout {
     /** Sideways, the gap above a full sheet on the hand's side (Nearby's) and above one between the islands. */
     const val SIDE_TOP_DP = 72
     const val PAGE_TOP_DP = 64
+    /** Docked (a Fold sideways), the gap above a full sheet on the hand's side. */
+    const val DOCK_TOP_DP = 8
 
     /** Where the + card sits above the left island (#302): its height, or a height that clears it until measured. */
     fun plusCardBottomDp(islandDp: Float): Float = if (islandDp > 0f) islandDp else 200f
@@ -708,9 +708,6 @@ fun dockRail(wide: Wide, hand: Hand, side: Boolean): Modifier =
         Modifier.padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W)
     } else Modifier
 
-/** The gap above a full sheet sideways: docked, only the status bar and a little air; otherwise as before. */
-@Composable
+/** The gap above a full sheet sideways (the sheets' box already starts under the status bar): docked, a little air. */
 fun sideSheetTop(wide: Wide, side: Boolean): Dp =
-    if (wide.docked && side && !wide.portrait) androidx.compose.foundation.layout.WindowInsets.statusBars
-        .asPaddingValues().calculateTopPadding() + 8.dp
-    else (if (side) WideLayout.SIDE_TOP_DP else WideLayout.PAGE_TOP_DP).dp
+    (if (wide.docked && side && !wide.portrait) WideLayout.DOCK_TOP_DP else if (side) WideLayout.SIDE_TOP_DP else WideLayout.PAGE_TOP_DP).dp
