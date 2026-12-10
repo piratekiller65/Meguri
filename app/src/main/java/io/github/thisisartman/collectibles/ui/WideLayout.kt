@@ -623,8 +623,8 @@ fun WideNearbySheet(
 fun WideDragSheet(
     wide: Wide, hand: Hand, side: Boolean, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     showLabel: String, keepContent: Boolean = false, onSettled: (Int) -> Unit = {},
-    /** Docked (a Fold sideways), the label of the arrow that hides the sheet. */
-    hideLabel: String = showLabel,
+    /** Docked (a Fold sideways), the label of the arrow that hides the sheet: a page's unless Nearby's says otherwise. */
+    hideLabel: String = stringResource(R.string.wide_sheet_hide_page),
     /** Docked with the sheet hidden: what the island's column shows under the arrow, given how many tiles fit. */
     rail: (@Composable ColumnScope.(fit: Int) -> Unit)? = null,
     railShown: Boolean = false,

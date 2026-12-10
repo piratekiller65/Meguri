@@ -407,6 +407,7 @@ There is no separate item page. Opening a thing anywhere (a tile, a pin, a searc
   - Does: a tap opens that thing's card under the row, with a caret pointing at the tile. A second tap on the same tile closes the card (`PlaceScreen.kt:223`, `:343`).
   - Also: press and hold opens the Collect fan, as on Nearby (`:343`).
   - Reacts to: rotation keeps the open card (`open` is saveable, `:102`). Switching cards stays on the same page, so Back leaves the place in one step.
+  - Docked on a Fold held sideways: a place with one thing shows no tile row, and its card is always open; the page's gaps are a little tighter there (`PlaceScreen.kt`, `PlacePage.showsTiles`). Everywhere else, as above.
   - Haptic: none on a tap. Hold: as Nearby's tile.
   - Status: As built, to confirm. **Differs today:** no tick on a tap.
 
