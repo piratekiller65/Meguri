@@ -37,6 +37,8 @@ Contents, in the owner's order:
 - Instead, an arrow button at the top of the island's column hides the list, which slides away behind the column, and brings it back. It points toward the edge to hide and away from it to show, mirrored for Interface alignment Left. TalkBack: "Hide list" / "Show list" on Nearby, "Hide page" / "Show page" on a page (一覧を隠す / 一覧を表示, ページを隠す / ページを表示).
 - Hidden, the column stays (island, My location), and the map is framed clear of its 104 dp (`wideMapSideInset`, `pageCover`).
 - Hidden is the stowed stop, so whatever brings a stowed sheet back still does (the Nearby button, Back on a page, search, opening a place).
+- Showing or hiding the list moves the map sideways, so the spot in the middle of the uncovered map stays in the middle and pins beside the list don't end up under it (owner of this branch, 2026-12-10; `MeguriMap.kt`, the `sidePx` effect). The same applies when a tablet's sheet is stowed or comes back.
+- Nearby tapped again with the list showing and nothing open: the list scrolls back to its top, as it is already full height (`NearbyAgain.Step.TOP`, owner of this branch, 2026-12-10).
 - Pages that open between the islands are unchanged.
 
 ---
@@ -102,6 +104,7 @@ Shown only on Nearby and My book (`App.kt:290`, `:294`). Hidden on every other p
       - on a tablet, a place open in the sheet closes back to the list;
       - a search that has the sheet (field focused, results list open, or the one-handed bar open) closes, as Back does, and the list comes back;
       - otherwise the sheet goes to full height (phone: expanded; tablet: full). Already full: nothing.
+      - docked (a Fold sideways), where the list is always full height: the list scrolls back to its top instead.
     - Hold on Nearby, from any page: opens Nearby with the sheet at full (`App.kt` `onNearbyHold = expand`).
     - Searching from here: + › Search, the hold menu's "Search" (TalkBack) and the search bar itself.
     - TalkBack actions: "Search" and "Expand list" (`App.kt:312`).

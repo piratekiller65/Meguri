@@ -427,6 +427,8 @@ fun NearbyScreen(
     // Nearby tapped again on Nearby (owner, 2026-12-02): stowed comes back, a place goes back to the list, a search
     // steps aside (as Back does), else the sheet goes to full height. Each tick acts once, as focusSearch
     var againDone by rememberSaveable { mutableIntStateOf(nearbyAgain) }
+    // Each tick sends the list back to its top (docked's second tap on Nearby)
+    var listTop by remember { mutableIntStateOf(0) }
     LaunchedEffect(nearbyAgain) {
         if (nearbyAgain > againDone) {
             againDone = nearbyAgain
@@ -434,11 +436,12 @@ fun NearbyScreen(
             val full = if (wide != null) wideStop == SheetStop.FULL else sheet.bottomSheetState.currentValue == androidx.compose.material3.SheetValue.Expanded
             // Any search ends, also its "N found" sheet with the list closed (trial 0.8.2 F5.10, on all three phones: the
             // tap only raised the sheet and the search stayed)
-            when (NearbyAgain.step(stowed, wide != null && placeId != null, searchFocused || searching || searchOpen, full)) {
+            when (NearbyAgain.step(stowed, wide != null && placeId != null, searchFocused || searching || searchOpen, full, docked = wide?.docked == true)) {
                 NearbyAgain.Step.RAISE -> if (wide != null) wideStop = SheetStop.HALF else phoneStowed = false
                 NearbyAgain.Step.LEAVE_PLACE -> leavePlace()
                 NearbyAgain.Step.CLOSE_SEARCH -> clearSearch()
                 NearbyAgain.Step.FULL -> if (wide != null) wideStop = SheetStop.FULL else runCatching { sheet.bottomSheetState.expand() }
+                NearbyAgain.Step.TOP -> listTop++
                 NearbyAgain.Step.NONE -> Unit
             }
         }
@@ -736,7 +739,7 @@ fun NearbyScreen(
                         if (tiles.isEmpty() && loadedRows != null) EmptyNote()
                         // A new search starts at the top, as on Places (trial 0.8.2, S23: "Urawa" opened part-way down,
                         // Urawa Station out of sight, when the list had been scrolled before)
-                        else SheetGrid(columns, listOf(byName, k, columns, query), topKey = tiles.firstOrNull()?.item?.id) {
+                        else SheetGrid(columns, listOf(byName, k, columns, query), topKey = tiles.firstOrNull()?.item?.id, toTop = listTop) {
                             itemsIndexed(tiles, key = { _, r -> r.item.id }) { i, r ->
                                 // The first row's tallest tile sets the resting height; top padding 4 dp
                                 Box(if (i == 0 && page == pager.currentPage) firstRow else Modifier) {
@@ -754,7 +757,7 @@ fun NearbyScreen(
                 } else if ((if (placesShown) placeList.isEmpty() else shown.isEmpty()) && loadedRows != null) {
                     EmptyNote()
                 } else SheetGrid(columns, listOf(byName, query, view, grouped, columns),
-                    topKey = if (placesShown) placeList.firstOrNull()?.id else shown.firstOrNull()?.item?.id) {
+                    topKey = if (placesShown) placeList.firstOrNull()?.id else shown.firstOrNull()?.item?.id, toTop = listTop) {
                     // Places (#192): one tile per place; Group by type puts them under a heading per type, each
                     // folding on a tap and showing its nearest few, then a more tile (#225)
                     if (placesShown) {
@@ -1187,7 +1190,7 @@ private val SHEET_SIDE = 8.dp
 /** The sheet's tile grid, [columns] equal columns per row; a change in [resetKeys] (sort, filter, tile size) starts from the top. */
 @Composable
 private fun SheetGrid(
-    columns: Int, resetKeys: List<Any?>, topKey: Any? = null,
+    columns: Int, resetKeys: List<Any?>, topKey: Any? = null, toTop: Int = 0,
     content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
 ) {
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -1201,6 +1204,8 @@ private fun SheetGrid(
     // nearest, 24 km away, with the nearest above out of sight (trial 0.8.2, Poco F4.1). Back to the top, unless you
     // scrolled
     LaunchedEffect(topKey) { if (topKey != null && !scrolled) grid.scrollToItem(0) }
+    // Asked from outside ([toTop] ticks): back to the top, with a scroll you can see
+    LaunchedEffect(toTop) { if (toTop > 0) { scrolled = false; grid.animateScrollToItem(0) } }
     LazyVerticalGrid(
         state = grid,
         columns = GridCells.Fixed(columns),
