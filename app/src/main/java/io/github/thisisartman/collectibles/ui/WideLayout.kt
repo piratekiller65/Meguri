@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.imePadding
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -109,8 +110,17 @@ object WideLayout {
     fun isDocked(widthDp: Int, heightDp: Int): Boolean =
         widthDp > heightDp && heightDp < DOCK_MAX_HEIGHT_DP && widthDp < heightDp * DOCK_MAX_RATIO
 
-    /** Whether this window docks: one-handed mode keeps its own one island and panel. */
-    fun docks(widthDp: Int, heightDp: Int, oneHanded: Boolean): Boolean = !oneHanded && isDocked(widthDp, heightDp)
+    /**
+     * Whether this window docks: only on a device that folds ([foldable], it has a hinge sensor), so a big tablet with
+     * its display size turned up, or a near-square window on one, keeps the floating panel; and never in one-handed
+     * mode, which keeps its own one island and panel.
+     */
+    fun docks(widthDp: Int, heightDp: Int, oneHanded: Boolean, foldable: Boolean): Boolean =
+        foldable && !oneHanded && isDocked(widthDp, heightDp)
+
+    /** A device that folds: it has a hinge angle sensor (Galaxy Z Fold, Pixel Fold). */
+    fun foldable(context: Context): Boolean =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
 
     /** Docked, the list's share of the window's width, kept between a readable and a useful width. */
     const val DOCK_PANEL_SHARE = 0.4f
@@ -393,9 +403,10 @@ fun rememberWideLayout(): Wide? {
     // Read here, outside remember, so a change in Settings shows at once
     val oneHanded = OneHandedMode.on(ctx)
     val hand = Handedness.hand(ctx)
+    val foldable = remember(ctx) { WideLayout.foldable(ctx) }
     return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp, oneHanded, hand) {
         if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) {
-            val docked = WideLayout.docks(c.screenWidthDp, c.screenHeightDp, oneHanded)
+            val docked = WideLayout.docks(c.screenWidthDp, c.screenHeightDp, oneHanded, foldable)
             Wide(
                 portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand, docked = docked,
                 panelDp = if (docked) WideLayout.dockedPanelDp(c.screenWidthDp) else WideLayout.PANEL_W_DP,

@@ -65,8 +65,14 @@ class WideLayoutTest {
     }
 
     @Test fun `one-handed mode never docks`() {
-        assertTrue(WideLayout.docks(1088, 821, oneHanded = false))
-        assertFalse(WideLayout.docks(1088, 821, oneHanded = true))
+        assertTrue(WideLayout.docks(1088, 821, oneHanded = false, foldable = true))
+        assertFalse(WideLayout.docks(1088, 821, oneHanded = true, foldable = true))
+    }
+
+    @Test fun `only a device that folds docks`() {
+        // A 4:3 tablet with its display size turned up can be Fold-shaped, but has no hinge
+        assertFalse(WideLayout.docks(1200, 850, oneHanded = false, foldable = false))
+        assertTrue(WideLayout.docks(1200, 850, oneHanded = false, foldable = true))
     }
 
     @Test fun `a docked sheet covers the island column and the list from its edge`() {
