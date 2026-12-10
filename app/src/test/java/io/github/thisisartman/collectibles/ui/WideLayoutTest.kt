@@ -82,11 +82,41 @@ class WideLayoutTest {
         val docked = Wide(portrait = false, docked = true, panelDp = 435)
         assertEquals(539.dp, wideMapSideInset(docked, SheetStop.HALF))
         assertEquals(539.dp, wideMapSideInset(docked, SheetStop.FULL))
-        assertEquals(0.dp, wideMapSideInset(docked, SheetStop.STOWED))
-        assertEquals(539.dp, WideLayout.pageCover(false, side = true, SheetStop.FULL, 0.dp, sideLeft = false, panel = docked.panel).side)
-        assertEquals(0.dp, WideLayout.pageCover(false, side = true, SheetStop.STOWED, 0.dp, sideLeft = false, panel = docked.panel).side)
+        // Hidden, the island's column stays on that edge
+        assertEquals(104.dp, wideMapSideInset(docked, SheetStop.STOWED))
+        assertEquals(539.dp, WideLayout.pageCover(false, side = true, SheetStop.FULL, 0.dp, sideLeft = false, panel = docked.panel, docked = true).side)
+        assertEquals(104.dp, WideLayout.pageCover(false, side = true, SheetStop.STOWED, 0.dp, sideLeft = false, panel = docked.panel, docked = true).side)
         // A tablet's floating panel is unchanged
         assertEquals(524.dp, wideMapSideInset(Wide(portrait = false), SheetStop.HALF))
+    }
+
+    @Test fun `a hidden docked list leaves the island column, on either hand`() {
+        for (left in listOf(true, false)) {
+            val c = WideLayout.pageCover(portrait = false, side = true, SheetStop.STOWED, PEEK, sideLeft = left, panel = 435.dp, docked = true)
+            assertEquals(SheetCover(0.dp, CORNER_W, left), c)
+        }
+        assertEquals(CORNER_W, wideMapSideInset(Wide(portrait = false, hand = Hand.LEFT, docked = true, panelDp = 400), SheetStop.STOWED))
+    }
+
+    @Test fun `only a docked sheet keeps its column when hidden`() {
+        // Not docked, a stowed side sheet asks for nothing
+        assertEquals(0.dp, WideLayout.pageCover(false, side = true, SheetStop.STOWED, PEEK, sideLeft = false, panel = 435.dp, docked = false).side)
+        assertEquals(0.dp, wideMapSideInset(Wide(portrait = false, panelDp = 435), SheetStop.STOWED))
+        // Between the islands, docked or not, a page asks for nothing
+        for (s in SheetStop.values()) {
+            assertEquals(0.dp, WideLayout.pageCover(false, side = false, s, 700.dp, sideLeft = false, panel = 435.dp, docked = true).side)
+        }
+        // Upright, docked never applies to the side
+        assertEquals(0.dp, wideMapSideInset(Wide(portrait = true, docked = true, panelDp = 435), SheetStop.STOWED))
+    }
+
+    @Test fun `a tablet's floating panel frames the map as before`() {
+        val tablet = Wide(portrait = false)
+        assertEquals(0.dp, wideMapSideInset(tablet, SheetStop.STOWED))
+        assertEquals(524.dp, wideMapSideInset(tablet, SheetStop.HALF))
+        assertEquals(524.dp, wideMapSideInset(tablet, SheetStop.FULL))
+        assertEquals(524.dp, WideLayout.pageCover(false, side = true, SheetStop.FULL, 0.dp, sideLeft = false).side)
+        assertEquals(0.dp, WideLayout.pageCover(false, side = true, SheetStop.STOWED, 0.dp, sideLeft = false).side)
     }
 
     @Test fun `the sheet follows the hand`() {
@@ -123,6 +153,14 @@ class WideLayoutTest {
         assertNull(step())
         // The onboarding has its own Back
         assertNull(step(pin = true, place = true, onb = true))
+    }
+
+    @Test fun `back on a docked sheet with nothing open leaves`() {
+        // Docked, Nearby passes full = false (the sheet is always full height), so there is no lowering step
+        assertNull(WideLayout.backStep(pinOpen = false, placeOpen = false, searching = false, full = false, inOnboarding = false))
+        // A place or search still steps back first
+        assertEquals(WideBack.PLACE, WideLayout.backStep(pinOpen = false, placeOpen = true, searching = false, full = false, inOnboarding = false))
+        assertEquals(WideBack.SEARCH, WideLayout.backStep(pinOpen = false, placeOpen = false, searching = true, full = false, inOnboarding = false))
     }
 
     @Test fun `a place takes the sheet to half at least`() {
