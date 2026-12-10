@@ -32,7 +32,7 @@ Contents, in the owner's order:
 
 "Docked" is the tablet layout on a foldable's near-square inner screen held sideways: a device with a hinge sensor (`WideLayout.foldable`), wider than tall, under 900 dp tall, and less than 1.6 times as wide as tall (so a pinned taskbar still counts) (`WideLayout.isDocked`, `WideLayout.docks`). For example a Galaxy Z Fold 8 open (1088 by 821 dp) or a Pixel Fold. Not docked: one-handed mode, upright, and larger tablets (a Galaxy Tab S9 at 1280 by 800 dp, a 4:3 tablet over 900 dp tall, or any tablet without a hinge, even with its display size turned up), which keep the floating panel beside the island (`WideLayout.kt`, `rememberWideLayout`).
 - Docked, the sheet on the hand's side (Nearby's, and a page that opens on that side) sits flush against the screen edge at full height, 8 dp below the top (`DOCK_TOP_DP`, `sideSheetTop`).
-- Its list is 40 % of the window's width, kept between 300 and 480 dp (`dockedPanelDp`; Fold 8: 435 dp), plus the island's 104 dp column. The corner island on that side sits inside the sheet's bottom corner (`sidePlace`, `dockRail`).
+- Its list is 40 % of the window's width, kept between 400 and 480 dp (`dockedPanelDp`; Fold 8: 435 dp), plus the island's 104 dp column. The corner island on that side sits inside the sheet's bottom corner (`sidePlace`, `dockRail`).
 - Stowed and half heights work as before. Pages that open between the islands are unchanged.
 
 ---
@@ -224,7 +224,7 @@ A small card that rises from just above + (`ui/LogSheet.kt`).
 
 **Tablet** (`WideLayout.kt:530-619`):
 - Sideways: a panel on the hand's side. Upright: between the islands.
-- Docked (a foldable sideways, see the top): flush against the edge, its list 40 % of the window wide (300 to 480 dp) plus the island's column, with the island inside its bottom corner (`sidePlace`, `dockedPanelDp`).
+- Docked (a foldable sideways, see the top): flush against the edge, its list 40 % of the window wide (400 to 480 dp) plus the island's column, with the island inside its bottom corner (`sidePlace`, `dockedPanelDp`).
 - Three stops: stowed (handle, 36 dp), half (45 %), full (90 % upright; up to 72 dp from the top sideways; 8 dp docked) (`WideLayout.kt:205-213`, `sideSheetTop`).
 - Drag the handle and let go: it settles at the nearest stop (`:585-590`). A tap on a stowed handle brings it to half (`:608`).
 - Its stop is saved, so a turn of the tablet keeps it (`NearbyScreen.kt:135`).

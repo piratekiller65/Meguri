@@ -127,12 +127,13 @@ object WideLayout {
 
     /** Docked, the list's share of the window's width, kept between a readable and a useful width. */
     const val DOCK_PANEL_SHARE = 0.4f
-    const val DOCK_PANEL_MIN_DP = 300
+    /** Below this a place page's action row cuts its labels ("Add photo") and tile names break mid-word. */
+    const val DOCK_PANEL_MIN_DP = 400
     const val DOCK_PANEL_MAX_DP = 480
 
     /**
      * The list's width in a docked sheet, from the window's width, so each foldable gets a pane its own size (Fold 8:
-     * 435 dp of 1088; Pixel Fold: 336 of 841) and the map keeps the rest. The island's column comes on top.
+     * 435 dp of 1088; Pixel Fold: 400 of 841, its floor) and the map keeps the rest. The island's column comes on top.
      */
     fun dockedPanelDp(widthDp: Int): Int =
         kotlin.math.round(widthDp * DOCK_PANEL_SHARE).toInt().coerceIn(DOCK_PANEL_MIN_DP, DOCK_PANEL_MAX_DP)
