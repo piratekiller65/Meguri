@@ -57,6 +57,29 @@ class WideLayoutTest {
         assertEquals(435, WideLayout.sheetWidthDp(1088, portrait = false, panelDp = 435))
     }
 
+    @Test fun `docking stops at the height and shape limits`() {
+        assertTrue(WideLayout.isDocked(widthDp = 1000, heightDp = 899))
+        assertFalse(WideLayout.isDocked(widthDp = 1000, heightDp = 900))
+        assertTrue(WideLayout.isDocked(widthDp = 1159, heightDp = 800))   // 1.449
+        assertFalse(WideLayout.isDocked(widthDp = 1160, heightDp = 800))  // 1.45
+    }
+
+    @Test fun `one-handed mode never docks`() {
+        assertTrue(WideLayout.docks(1088, 821, oneHanded = false))
+        assertFalse(WideLayout.docks(1088, 821, oneHanded = true))
+    }
+
+    @Test fun `a docked sheet covers the island column and the list from its edge`() {
+        val docked = Wide(portrait = false, docked = true, panelDp = 435)
+        assertEquals(539.dp, wideMapSideInset(docked, SheetStop.HALF))
+        assertEquals(539.dp, wideMapSideInset(docked, SheetStop.FULL))
+        assertEquals(0.dp, wideMapSideInset(docked, SheetStop.STOWED))
+        assertEquals(539.dp, WideLayout.pageCover(false, side = true, SheetStop.FULL, 0.dp, sideLeft = false, panel = docked.panel).side)
+        assertEquals(0.dp, WideLayout.pageCover(false, side = true, SheetStop.STOWED, 0.dp, sideLeft = false, panel = docked.panel).side)
+        // A tablet's floating panel is unchanged
+        assertEquals(524.dp, wideMapSideInset(Wide(portrait = false), SheetStop.HALF))
+    }
+
     @Test fun `the sheet follows the hand`() {
         assertFalse(WideLayout.sheetOnLeft(Hand.RIGHT))
         assertTrue(WideLayout.sheetOnLeft(Hand.LEFT))

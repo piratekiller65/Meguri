@@ -109,6 +109,9 @@ object WideLayout {
     fun isDocked(widthDp: Int, heightDp: Int): Boolean =
         widthDp > heightDp && heightDp < DOCK_MAX_HEIGHT_DP && widthDp < heightDp * DOCK_MAX_RATIO
 
+    /** Whether this window docks: one-handed mode keeps its own one island and panel. */
+    fun docks(widthDp: Int, heightDp: Int, oneHanded: Boolean): Boolean = !oneHanded && isDocked(widthDp, heightDp)
+
     /** Docked, the list's share of the window's width, kept between a readable and a useful width. */
     const val DOCK_PANEL_SHARE = 0.4f
     const val DOCK_PANEL_MIN_DP = 300
@@ -392,8 +395,7 @@ fun rememberWideLayout(): Wide? {
     val hand = Handedness.hand(ctx)
     return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp, oneHanded, hand) {
         if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) {
-            // One-handed mode keeps its own one island and panel
-            val docked = !oneHanded && WideLayout.isDocked(c.screenWidthDp, c.screenHeightDp)
+            val docked = WideLayout.docks(c.screenWidthDp, c.screenHeightDp, oneHanded)
             Wide(
                 portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand, docked = docked,
                 panelDp = if (docked) WideLayout.dockedPanelDp(c.screenWidthDp) else WideLayout.PANEL_W_DP,
@@ -656,8 +658,8 @@ fun WideDragSheet(
 }
 
 /**
- * My location on a wide window: landscape, beside the island on the other side from the sheet; upright, above the
- * island on the hand's side.
+ * My location on a wide window, always on the right ([WideLayout.locationOnLeft]): sideways, beside the right island;
+ * docked with the sheet on the right, in the sheet's island column above the island; upright, above the island.
  */
 @Composable
 fun BoxScope.WideLocationButton(wide: Wide, hand: Hand, onClick: () -> Unit) {
