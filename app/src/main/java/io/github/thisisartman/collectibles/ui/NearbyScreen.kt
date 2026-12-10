@@ -382,8 +382,8 @@ fun NearbyScreen(
     // sheet, the search, then a full sheet down to half
     val wideBack = if (wide == null) null else WideLayout.backStep(
         pinOpen = picked != null, placeOpen = placeId != null, searching = searching || searchFocused || searchOpen,
-        // One-handed sideways (#306) the sheet is always full height, so there is nothing to lower
-        full = wideStop == SheetStop.FULL && !(wide.oneHanded && !wide.portrait), inOnboarding = inOnboarding,
+        // One-handed sideways (#306) and docked (a Fold sideways) the sheet is always full height: nothing to lower
+        full = wideStop == SheetStop.FULL && !(wide.oneHanded && !wide.portrait) && !wide.docked, inOnboarding = inOnboarding,
     )
     androidx.activity.compose.BackHandler(enabled = wideBack != null) {
         when (wideBack) {

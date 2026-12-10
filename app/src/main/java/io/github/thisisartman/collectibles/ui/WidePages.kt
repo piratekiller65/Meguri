@@ -207,8 +207,8 @@ fun WidePageSheet(
             backdrop()
             WideDragSheet(
                 wide, hand, side, stop, onStop = { stop = it }, canStow = true,
-                showLabel = stringResource(R.string.wide_sheet_show_page), keepContent = true,
-                onSettled = { px -> publish(WideLayout.pageCover(wide.portrait, side, stop, with(density) { px.toDp() }, WideLayout.sheetOnLeft(hand), wide.panel)) },
+                showLabel = stringResource(R.string.wide_sheet_show_page), hideLabel = stringResource(R.string.wide_sheet_hide_page), keepContent = true,
+                onSettled = { px -> publish(WideLayout.pageCover(wide.portrait, side, stop, with(density) { px.toDp() }, WideLayout.sheetOnLeft(hand), wide.panel, wide.docked)) },
                 content = content,
             )
         }

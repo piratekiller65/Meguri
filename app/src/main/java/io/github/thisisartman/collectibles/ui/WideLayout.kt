@@ -3,6 +3,9 @@ package io.github.thisisartman.collectibles.ui
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.imePadding
 import android.content.Context
@@ -36,6 +39,8 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Place
@@ -232,9 +237,11 @@ object WideLayout {
      * nothing once stowed; a sheet between the islands covers nearly all of the map, so it asks for nothing (a fit into
      * the strip above it would not fit at all).
      */
-    fun pageCover(portrait: Boolean, side: Boolean, stop: SheetStop, shown: Dp, sideLeft: Boolean, panel: Dp = PANEL_W): SheetCover = when {
+    fun pageCover(portrait: Boolean, side: Boolean, stop: SheetStop, shown: Dp, sideLeft: Boolean, panel: Dp = PANEL_W, docked: Boolean = false): SheetCover = when {
         portrait -> SheetCover(bottom = shown, side = 0.dp, sideLeft = sideLeft)
         side && stop != SheetStop.STOWED -> SheetCover(bottom = 0.dp, side = CORNER_W + panel, sideLeft = sideLeft)
+        // Docked and hidden, the island's column stays on that side
+        side && docked -> SheetCover(bottom = 0.dp, side = CORNER_W, sideLeft = sideLeft)
         else -> SheetCover(bottom = 0.dp, side = 0.dp, sideLeft = sideLeft)
     }
 
@@ -589,7 +596,10 @@ private fun IslandPlus(label: String, onClick: () -> Unit, onHold: () -> Unit, h
 fun WideNearbySheet(
     wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     content: @Composable ColumnScope.() -> Unit,
-) = WideDragSheet(wide, hand, side = true, stop, onStop, canStow, showLabel = stringResource(R.string.wide_sheet_show), content = content)
+) = WideDragSheet(
+    wide, hand, side = true, stop, onStop, canStow, showLabel = stringResource(R.string.wide_sheet_show),
+    hideLabel = stringResource(R.string.wide_sheet_hide), content = content,
+)
 
 /**
  * A tablet sheet you drag by its handle (#151, #309): Nearby's, and every page's since the owner asked for them all to
@@ -603,8 +613,14 @@ fun WideNearbySheet(
 fun WideDragSheet(
     wide: Wide, hand: Hand, side: Boolean, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
     showLabel: String, keepContent: Boolean = false, onSettled: (Int) -> Unit = {},
+    /** Docked (a Fold sideways), the label of the arrow that hides the sheet. */
+    hideLabel: String = showLabel,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (side && wide.docked && !wide.portrait) {
+        Box(Modifier.fillMaxSize()) { DockedSheet(wide, hand, stop, onStop, canStow, showLabel, hideLabel, keepContent, onSettled, content) }
+        return
+    }
     // imePadding: with the keyboard up, the sheet's stops are measured over the room above it, so the search field and
     // its results sit on the keyboard instead of behind it (owner, 2026-12-01, portrait search)
     // Less the navigation bar the sheet already keeps clear of, so it sits on the keyboard with no gap
@@ -715,7 +731,12 @@ fun BoxWithConstraintsScope.oneHandSheet(wide: Wide): Modifier {
  * beside it; none upright, or with the sheet pulled down to its handle.
  */
 fun wideMapSideInset(wide: Wide, stop: SheetStop): Dp =
-    if (wide.portrait || stop == SheetStop.STOWED) 0.dp else CORNER_W + wide.panel
+    when {
+        wide.portrait -> 0.dp
+        // Docked and hidden, the island's column stays on that side
+        stop == SheetStop.STOWED -> if (wide.docked) CORNER_W else 0.dp
+        else -> CORNER_W + wide.panel
+    }
 
 /** The map's lower part covered by the sheet upright (none beside it in landscape), for framing pins above it. */
 fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {
@@ -748,3 +769,63 @@ fun dockRail(wide: Wide, hand: Hand, side: Boolean): Modifier =
 /** The gap above a full sheet sideways (the sheets' box already starts under the status bar): docked, a little air. */
 fun sideSheetTop(wide: Wide, side: Boolean): Dp =
     (if (wide.docked && side && !wide.portrait) WideLayout.DOCK_TOP_DP else if (side) WideLayout.SIDE_TOP_DP else WideLayout.PAGE_TOP_DP).dp
+
+/**
+ * The hand's-side sheet docked on a Fold held sideways: fixed at full height against the edge, no handle and no drag
+ * (owner of this branch, 2026-12-10). An arrow at the top of the island's column hides the list, which slides away
+ * behind that column, and brings it back; the column (island, My location) stays. Hidden is [SheetStop.STOWED], so
+ * everything that brings a stowed sheet back (Nearby, Back, search, a place) shows it again; any other stop is full.
+ */
+@Composable
+private fun BoxScope.DockedSheet(
+    wide: Wide, hand: Hand, stop: SheetStop, onStop: (SheetStop) -> Unit, canStow: Boolean,
+    showLabel: String, hideLabel: String, keepContent: Boolean, onSettled: (Int) -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val left = WideLayout.sheetOnLeft(hand)
+    val hidden = stop == SheetStop.STOWED
+    val width by androidx.compose.animation.core.animateDpAsState(
+        if (hidden) CORNER_W else CORNER_W + wide.panel, androidx.compose.animation.core.tween(250), label = "dock",
+    )
+    // Fully out of sight: not drawn (or, kept for a draft's sake, not read out)
+    val gone = hidden && width <= CORNER_W + 1.dp
+    var shownPx by remember { mutableIntStateOf(0) }
+    val settled by androidx.compose.runtime.rememberUpdatedState(onSettled)
+    LaunchedEffect(shownPx, stop) { if (shownPx > 0) settled(shownPx) }
+    // As Nearby's sheet does, it stays clear of the keyboard
+    Box(Modifier.matchParentSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.ime.exclude(androidx.compose.foundation.layout.WindowInsets.navigationBars))) {
+        SheetSurface(
+            Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
+                .padding(top = WideLayout.DOCK_TOP_DP.dp).width(width).fillMaxHeight()
+                .onSizeChanged { shownPx = it.height },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                if (!gone || keepContent) {
+                    // The list keeps its width and slides behind the island's column, rather than squeezing
+                    Column(
+                        Modifier.fillMaxHeight()
+                            .padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W, top = 12.dp)
+                            .wrapContentWidth(if (left) Alignment.Start else Alignment.End, unbounded = true)
+                            .width(wide.panel)
+                            .then(if (gone) Modifier.clearAndSetSemantics {} else Modifier),
+                    ) { content() }
+                }
+                if (canStow) {
+                    // Right-hand: points right to put the list away, left to bring it out; mirrored for the left hand
+                    val out = if (left) hidden else !hidden
+                    androidx.compose.material3.IconButton(
+                        onClick = { onStop(if (hidden) SheetStop.HALF else SheetStop.STOWED) },
+                        modifier = Modifier.align(if (left) Alignment.TopStart else Alignment.TopEnd)
+                            .padding(top = 8.dp, start = if (left) (CORNER_W - 48.dp) / 2 else 0.dp, end = if (left) 0.dp else (CORNER_W - 48.dp) / 2)
+                            .size(48.dp),
+                    ) {
+                        Icon(
+                            if (out) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = if (hidden) showLabel else hideLabel,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
