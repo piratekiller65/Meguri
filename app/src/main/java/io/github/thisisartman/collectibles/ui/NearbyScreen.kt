@@ -701,7 +701,7 @@ fun NearbyScreen(
             // Tiles per row from − and + (#225): the tile fills its cell, less the gaps and the name's side room
             // On a tablet, the sheet's own width (#151)
             val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-            val sheetWidth = (wide?.let { if (it.oneHanded) OneHanded.sheetWidthDp(screenW) else WideLayout.sheetWidthDp(screenW, it.portrait) } ?: minOf(screenW, 640)).dp
+            val sheetWidth = (wide?.let { if (it.oneHanded) OneHanded.sheetWidthDp(screenW) else WideLayout.sheetWidthDp(screenW, it.portrait, it.panelDp) } ?: minOf(screenW, 640)).dp
             val cell = SheetLayout.cellWidth(sheetWidth.value, columns, gap = SHEET_GAP.value, padding = SHEET_SIDE.value * 2).dp
             val tile = (cell - 20.dp).coerceIn(36.dp, 120.dp)
             // Each Group by type section shows the nearest few, about half the screen, so the next title stays in view

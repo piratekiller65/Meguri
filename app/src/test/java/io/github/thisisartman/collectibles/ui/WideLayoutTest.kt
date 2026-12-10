@@ -46,6 +46,17 @@ class WideLayoutTest {
         assertFalse(WideLayout.isDocked(widthDp = 800, heightDp = 800))
     }
 
+    @Test fun `a docked pane takes its width from the fold it runs on`() {
+        // Fold 8 open (1088 dp) and Pixel Fold open (841 dp): 40 percent of the window each
+        assertEquals(435, WideLayout.dockedPanelDp(1088))
+        assertEquals(336, WideLayout.dockedPanelDp(841))
+        // Kept readable on a small window and from growing past a useful width on a big one
+        assertEquals(300, WideLayout.dockedPanelDp(700))
+        assertEquals(480, WideLayout.dockedPanelDp(1300))
+        // Tile sizes follow the same width sideways
+        assertEquals(435, WideLayout.sheetWidthDp(1088, portrait = false, panelDp = 435))
+    }
+
     @Test fun `the sheet follows the hand`() {
         assertFalse(WideLayout.sheetOnLeft(Hand.RIGHT))
         assertTrue(WideLayout.sheetOnLeft(Hand.LEFT))

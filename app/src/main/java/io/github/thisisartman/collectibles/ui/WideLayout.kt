@@ -109,6 +109,18 @@ object WideLayout {
     fun isDocked(widthDp: Int, heightDp: Int): Boolean =
         widthDp > heightDp && heightDp < DOCK_MAX_HEIGHT_DP && widthDp < heightDp * DOCK_MAX_RATIO
 
+    /** Docked, the list's share of the window's width, kept between a readable and a useful width. */
+    const val DOCK_PANEL_SHARE = 0.4f
+    const val DOCK_PANEL_MIN_DP = 300
+    const val DOCK_PANEL_MAX_DP = 480
+
+    /**
+     * The list's width in a docked sheet, from the window's width, so each foldable gets a pane its own size (Fold 8:
+     * 435 dp of 1088; Pixel Fold: 336 of 841) and the map keeps the rest. The island's column comes on top.
+     */
+    fun dockedPanelDp(widthDp: Int): Int =
+        kotlin.math.round(widthDp * DOCK_PANEL_SHARE).toInt().coerceIn(DOCK_PANEL_MIN_DP, DOCK_PANEL_MAX_DP)
+
     /** Nearby's sheet sits on the side of the hand: right-handed on the right (the default). */
     fun sheetOnLeft(hand: Hand): Boolean = hand == Hand.LEFT
 
@@ -121,8 +133,8 @@ object WideLayout {
     fun locationOnLeft(hand: Hand, portrait: Boolean): Boolean = false
 
     /** The sheet's width for tile sizes: a fixed panel in landscape, the room between the islands upright. */
-    fun sheetWidthDp(screenWidthDp: Int, portrait: Boolean): Int =
-        if (portrait) (screenWidthDp - 2 * CORNER_W_DP).coerceAtLeast(0) else PANEL_W_DP
+    fun sheetWidthDp(screenWidthDp: Int, portrait: Boolean, panelDp: Int = PANEL_W_DP): Int =
+        if (portrait) (screenWidthDp - 2 * CORNER_W_DP).coerceAtLeast(0) else panelDp
 
     /** Where a let-go sheet settles: the nearest of its stops ([canStow] false leaves out the handle-only stop). */
     fun nearestStop(heightPx: Float, peekPx: Float, halfPx: Float, fullPx: Float, canStow: Boolean = true): SheetStop =
@@ -203,9 +215,9 @@ object WideLayout {
      * nothing once stowed; a sheet between the islands covers nearly all of the map, so it asks for nothing (a fit into
      * the strip above it would not fit at all).
      */
-    fun pageCover(portrait: Boolean, side: Boolean, stop: SheetStop, shown: Dp, sideLeft: Boolean): SheetCover = when {
+    fun pageCover(portrait: Boolean, side: Boolean, stop: SheetStop, shown: Dp, sideLeft: Boolean, panel: Dp = PANEL_W): SheetCover = when {
         portrait -> SheetCover(bottom = shown, side = 0.dp, sideLeft = sideLeft)
-        side && stop != SheetStop.STOWED -> SheetCover(bottom = 0.dp, side = CORNER_W + PANEL_W, sideLeft = sideLeft)
+        side && stop != SheetStop.STOWED -> SheetCover(bottom = 0.dp, side = CORNER_W + panel, sideLeft = sideLeft)
         else -> SheetCover(bottom = 0.dp, side = 0.dp, sideLeft = sideLeft)
     }
 
@@ -361,8 +373,13 @@ enum class Hand { LEFT, RIGHT }
  * one-handed mode they do sideways too, since the sheet is a panel wide.
  */
 @Immutable
-data class Wide(val portrait: Boolean, val oneHanded: Boolean = false, val hand: Hand = Hand.RIGHT, val docked: Boolean = false) {
+data class Wide(
+    val portrait: Boolean, val oneHanded: Boolean = false, val hand: Hand = Hand.RIGHT, val docked: Boolean = false,
+    /** The hand's-side panel's width sideways: fixed on a tablet, from the window's width when [docked]. */
+    val panelDp: Int = WideLayout.PANEL_W_DP,
+) {
     val singlePane: Boolean get() = portrait || oneHanded
+    val panel: Dp get() = panelDp.dp
 }
 
 /** The wide layout for this window, or null on phones (and narrow windows): the one check every wide path uses. */
@@ -374,11 +391,14 @@ fun rememberWideLayout(): Wide? {
     val oneHanded = OneHandedMode.on(ctx)
     val hand = Handedness.hand(ctx)
     return remember(c.screenWidthDp, c.screenHeightDp, c.smallestScreenWidthDp, oneHanded, hand) {
-        if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) Wide(
-            portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand,
+        if (WideLayout.LARGE_SCREENS && WideLayout.isWide(c.screenWidthDp, c.smallestScreenWidthDp)) {
             // One-handed mode keeps its own one island and panel
-            docked = !oneHanded && WideLayout.isDocked(c.screenWidthDp, c.screenHeightDp),
-        ) else null
+            val docked = !oneHanded && WideLayout.isDocked(c.screenWidthDp, c.screenHeightDp)
+            Wide(
+                portrait = c.screenHeightDp > c.screenWidthDp, oneHanded = oneHanded, hand = hand, docked = docked,
+                panelDp = if (docked) WideLayout.dockedPanelDp(c.screenWidthDp) else WideLayout.PANEL_W_DP,
+            )
+        } else null
     }
 }
 
@@ -678,7 +698,7 @@ fun BoxWithConstraintsScope.oneHandSheet(wide: Wide): Modifier {
  * beside it; none upright, or with the sheet pulled down to its handle.
  */
 fun wideMapSideInset(wide: Wide, stop: SheetStop): Dp =
-    if (wide.portrait || stop == SheetStop.STOWED) 0.dp else CORNER_W + PANEL_W
+    if (wide.portrait || stop == SheetStop.STOWED) 0.dp else CORNER_W + wide.panel
 
 /** The map's lower part covered by the sheet upright (none beside it in landscape), for framing pins above it. */
 fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {
@@ -691,14 +711,14 @@ fun wideMapInset(wide: Wide, stop: SheetStop, screenHeightDp: Int): Dp = when {
 /**
  * Where a sheet on the hand's side sits sideways (Nearby's, and a page's on that side): a panel wide beside the island;
  * docked ([Wide.docked], a Fold held sideways), flush against the edge and as wide as panel and island together, so the
- * island sits inside its bottom corner. Either way it covers [CORNER_W] + [PANEL_W] of the map from that edge. The
+ * island sits inside its bottom corner. Either way it covers [CORNER_W] + [Wide.panel] of the map from that edge. The
  * caller adds its height.
  */
 fun BoxScope.sidePlace(wide: Wide, hand: Hand): Modifier {
     val left = WideLayout.sheetOnLeft(hand)
     val edge = Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd)
-    return if (wide.docked) edge.width(CORNER_W + PANEL_W)
-    else edge.padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W).width(PANEL_W)
+    return if (wide.docked) edge.width(CORNER_W + wide.panel)
+    else edge.padding(start = if (left) CORNER_W else 0.dp, end = if (left) 0.dp else CORNER_W).width(wide.panel)
 }
 
 /** Inside a docked side sheet, the content keeps a panel's width and leaves the island's column clear. */
